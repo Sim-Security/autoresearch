@@ -1,0 +1,20 @@
+// node --test tests/finance.test.mjs   The ledger must tie out to the project bible, to the dollar.
+import test from 'node:test'; import assert from 'node:assert/strict'; import * as d from '../src/apps/finance_data.js';
+const sum = (l, f) => l.reduce((t, x) => t + f(x), 0), eq = assert.equal;
+test('cost report matches the bible', () => { const T = d.totals(); eq(d.COST_LINES.length, 28); eq(T.original, 186000000); eq(T.approved, 3400000); eq(T.transfers, 0); eq(T.revised, 189400000); eq(d.CONTRACT_NOW, 189400000); });
+test('contingency, change and subcontract counts', () => { eq(d.CONTINGENCY_LEFT, 2900000); eq(d.CHANGES.length, 38); eq(d.PENDING_TOTAL, 1900000); eq(d.SUBCONTRACTS.length, 31); eq(new Set(d.SUBCONTRACTS.map((s) => s.no)).size, 31); });
+test('logs run in date order, before today', () => { for (const list of [d.CHANGES, d.CONTINGENCY]) list.forEach((c, i) => { assert.ok(c.date <= d.PERIOD_END); if (i) assert.ok(c.date >= list[i - 1].date, c.title); }); });
+test('every change points at a real code and the right subcontract', () => { for (const c of [...d.CHANGES, ...d.CONTINGENCY]) { assert.ok(d.line(c.code), c.code); if (c.sc) eq(d.SUBCONTRACTS.find((s) => s.no === c.sc)?.code, c.code, c.title); } });
+test('no line is committed or spent past its projected final', () => { for (const l of d.WORK_LINES) { assert.ok(l.committed <= l.projected + 1, l.code + ' committed'); assert.ok(l.spent < l.projected, l.code + ' spent'); assert.ok(l.toGo > 0); } });
+test('labour trend adds up to the cost report', () => { eq(d.LABOUR.spentHours * d.LABOUR.rate, 2709980); eq(d.LABOUR.earnedHours / d.LABOUR.budgetHours, .52); assert.ok(d.LABOUR.finals.left < d.LABOUR.finals.budget && d.LABOUR.finals.budget < d.LABOUR.finals.actual && d.LABOUR.finals.actual < d.LABOUR.finals.trend); });
+test('specialties scope equals the subcontract plus the gap', () => { eq(sum(d.SPECIALTY_ITEMS.filter((i) => i.bought), (i) => i.value), d.line('10-000').committed); });
+test('the pending change carries the mechanical claim plus fee', () => { eq(d.PENDING.find((p) => p.no === 40).value, d.NORTHFORK_CLAIM * (1 + d.TERMS.feeOnChanges)); });
+test('corrected overrun still fits in contingency', () => { assert.ok(d.TRUE_OVER > 0 && d.TRUE_OVER < d.CONTINGENCY_LEFT); });
+test('earned value story: behind and slightly over cost', () => { assert.ok(d.EV.ev < d.EV.ac && d.EV.ac < d.EV.pv); eq(d.EV.cpi.toFixed(2), '0.98'); eq(d.EV.spi.toFixed(2), '0.95'); });
+test('S-curves only climb', () => { for (const k of ['plan', 'actual', 'earned', 'forecast']) { const v = d.CURVE[k].filter((x) => x != null); v.forEach((x, i) => i && assert.ok(x >= v[i - 1], k + ' ' + i)); } });
+test('pay application arithmetic', () => { const p = d.PAYAPP; eq(p.completed - p.held - p.paidBefore, p.due); eq(p.contract - p.earnedLessHeld, p.balance); });
+test('CO-041 price', () => { eq(d.CO41_PRICE.total, 1338990); assert.ok(d.priceCO41().total !== d.CO41_PRICE.total); });
+test('progress claim adds up to the subcontract', () => { const c = d.CLAIM; eq(sum(c.lines, (l) => l.value), c.sc.current); eq(c.gross - c.held - c.prevNet, c.due); });
+test('bid levelling reverses the order', () => { const [p, h, c] = d.BIDS.bidders; assert.ok(h.price < c.price && c.price < p.price && c.levelled < p.levelled && p.levelled < h.levelled); });
+test('notice deadlines', () => { eq(d.noticeDeadline('ca'), '2026-10-16'); eq(d.noticeDeadline('us'), '2026-10-22'); });
+test('procurement: bible dates and lead times', () => { const g = (n) => d.PROCUREMENT.find((p) => p.item.startsWith(n)); eq(g('Main switchgear').ref, 'PO-0117'); eq(g('Main switchgear').weeks, 52); eq(d.addDays(g('MRI').ship, g('MRI').travel), '2027-01-18'); eq(g('Curtain').slip, 21); for (const p of d.PROCUREMENT) assert.ok(Math.abs(d.daysBetween(p.ordered, p.first) - p.weeks * 7) <= 7, p.item); });

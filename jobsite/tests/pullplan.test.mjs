@@ -1,0 +1,24 @@
+// Proves every pull plan board can be solved and that its documents agree with each other.
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import app, { PULL, PEOPLE, PAPER, CONS, PPC, REASONS, TAKT, TASKS, judgePull, judgeTakt, taktBlock, taktDays, ppcOf } from '../src/apps/pullplan.js';
+export const SOLUTION = { above: 29, grid: 27, paint: 25, tape: 21, board: 18, insul: 17, inwall: 16, mgtest: 15, lv: 14, elec: 10, plumb: 11, gas: 11, backing: 10, studs: 6, sprk: 6, enclose: 13, duct: 2 };
+const HIDDEN = PULL.work.filter((w) => w.hidden).map((w) => w.id);
+
+test('pull plan: the reference wall is ready, with two days spare', () => { const j = judgePull(SOLUTION, HIDDEN); assert.deepEqual(j.late, []); assert.deepEqual(j.clashes, []); assert.deepEqual(j.crowd, []); assert.equal(j.ready, true); assert.equal(j.first, 2); });
+test('pull plan: moving the spare in front of the board stays valid', () => { const p = Object.fromEntries(Object.entries(SOLUTION).map(([k, v]) => [k, v < SOLUTION.board ? v - 2 : v])); assert.equal(judgePull(p, HIDDEN).ready, true); });
+test('pull plan: every missing sticky shows up as an open need of something already known', () => { let found = []; for (let i = 0; i < 9; i++) { const o = judgePull({}, found).open.map((l) => l.from); if (!o.length) break; found = [...new Set([...found, ...o])]; } assert.deepEqual([...found].sort(), [...HIDDEN].sort()); for (const id of HIDDEN) assert.equal(PULL.find[id].options.filter((o) => o.ok).length, 1); });
+test('pull plan: mistakes are caught', () => { assert.equal(judgePull({ ...SOLUTION, board: 15 }, HIDDEN).ready, false); assert.ok(judgePull({ ...SOLUTION, backing: 9 }, HIDDEN).clashes.length); assert.ok(judgePull({ ...SOLUTION, sprk: 11 }, HIDDEN).crowd.length); assert.ok(judgePull(SOLUTION, []).open.length); });
+test('constraints: one right owner and date per constraint, none for clear tasks', () => {
+  for (const t of CONS.tasks) { assert.equal(t.ev.length, 6, t.id); if (t.bad < 0) { assert.ok(!t.own); continue; } assert.equal(t.own.filter((o) => o[1] === 2).length, 1, t.id); assert.equal(t.date.filter((o) => o[2] === 2).length, 1, t.id); }
+  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], check = (s) => { const [d, n, m] = s.split(' '); assert.equal(days[new Date(`${n} ${m} 2026 12:00 UTC`).getUTCDay()], d, s); }; for (const t of CONS.tasks) { check(t.start); for (const d of t.date || []) check(d[0] + ' ' + d[1]); } for (const w of CONS.weeks) check('Mon ' + w); check('Fri 9 Oct');
+  for (const r of CONS.release) { assert.ok(CONS.tasks.some((t) => t.id === r.task)); assert.deepEqual(Object.keys(r.why).sort(), ['back', 'go', 'hold', 'part']); }
+});
+test('weekly plan: PPC is 58, and the history and reasons add up', () => {
+  assert.deepEqual(ppcOf(PPC.promises), { kept: 7, made: 12, ppc: 58 }); const missed = PPC.history.reduce((s, [, k, m]) => s + m - k, 0); assert.equal(missed, 28); assert.equal(Object.values(PPC.tally).reduce((a, b) => a + b), missed); assert.deepEqual(PPC.history.at(-1).slice(1), [7, 12]);
+  assert.equal(PPC.misses.length, PPC.tally.mat); const hoist = PPC.misses.filter((m) => m[4] === 'Hoist'); assert.equal(hoist.length, 9); assert.equal(new Set(hoist.map((m) => m[0])).size, 6); assert.equal(new Set(hoist.map((m) => m[2])).size, 3); assert.equal(new Set(PPC.misses.map((m) => m[0])).size, 7); for (const p of PPC.promises) if (!p.done) { assert.ok(REASONS[p.reason]); assert.equal(p.whys.length, 3); }
+});
+test('takt: starts broken, has a clean answer at 4 days with 8 wagons, and no shortcut at 3 or 5', () => {
+  assert.equal(taktDays(8, 6, 4), 52); const j0 = judgeTakt(TAKT.start, 5); assert.equal(j0.order.length, 0); assert.ok(j0.late && j0.over.length);
+  const best = judgeTakt([['track', 'hang'], ['duct'], ['sprk', 'tray'], ['dins', 'studs'], ['back', 'gas', 'elec'], ['plumb', 'lv', 'insp'], ['batt', 'board'], ['tape', 'prime']], 4); assert.ok(best.ok); assert.equal(best.tight.length, 0);
+  assert.equal(taktBlock(TAKT.start, 'board', 0).id, 'board'); assert.equal(taktBlock(TAKT.start, 'duct', 7).id !== 'duct', true); assert.ok(TAKT.packs.some((p) => p.d > 3 * TAKT.spare)); const sum = TAKT.packs.reduce((s, p) => s + p.d, 0); assert.ok(sum > 5 * 5, 'five 5-day wagons must not be enough'); });
+test('text: names exist, no em dashes, tasks exposed', () => { const src = fs.readFileSync(new URL('../src/apps/pullplan.js', import.meta.url), 'utf8'); assert.ok(!/[\u2013\u2014]/.test(src)); for (const w of [...PULL.work, ...CONS.tasks, ...PPC.promises, ...TAKT.packs]) { assert.ok(PEOPLE[w.by], w.id); if (w.paper) assert.ok(PAPER[w.paper], w.id); } assert.deepEqual(TASKS.map((t) => t.id), ['pull-l3', 'constraints', 'weekly-ppc', 'takt']); assert.equal(app.id, 'pullplan'); });
