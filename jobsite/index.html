@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hospital Jobsite Simulator</title>
+<meta name="claude:search" content="First-person 3D construction site simulator for phones. Walk a hospital being built floor by floor, spot deficiencies as a project coordinator, field coordinator, superintendent, project manager, safety, quality, BIM or scheduling lead, operate cranes and excavators with real physics, resolve BIM clashes, and practise critical path scheduling in a P6-style Gantt app. A construction management training game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#14171a">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="./src/ui/styles.css">
+<style>
+#boot{position:fixed;inset:0;z-index:50;background:#ffe100;color:#15181a;display:flex;flex-direction:column;justify-content:flex-end;padding:calc(24px + env(safe-area-inset-top)) 24px calc(32px + env(safe-area-inset-bottom));font-family:'Barlow Condensed',system-ui,sans-serif;transition:opacity .5s}
+#boot.out{opacity:0;pointer-events:none}#boot h1{font-size:clamp(44px,13vw,96px);line-height:.92;margin:0 0 18px;font-weight:700;max-width:9em}#boot p{font:600 18px 'Barlow',system-ui,sans-serif;margin:0 0 10px;min-height:1.4em}#boot .track{height:14px;background:#15181a22}#boot-bar{height:100%;width:0;background:#15181a;transition:width .25s}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="touch"></div>
+<div id="ui"></div>
+<div id="boot"><h1>Hospital Jobsite Simulator</h1><p id="boot-msg">Opening the gate</p><div class="track"><div id="boot-bar"></div></div></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

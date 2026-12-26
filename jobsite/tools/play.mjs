@@ -1,0 +1,6 @@
+// Scripted play-test. node tools/play.mjs script.mjs   — the script default-exports async ({page, sim(fn,arg), step(frames), shot(name), log}) => {}
+import path from 'node:path'; import fs from 'node:fs'; import { pathToFileURL } from 'node:url'; import { open } from './browser.mjs';
+const a = process.argv.slice(2), get = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }; const mod = (await import(pathToFileURL(path.resolve(a[0])))).default; const out = path.resolve(get('out', '/tmp/shots')); fs.mkdirSync(out, { recursive: true });
+const s = await open({ size: get('size', '390x844').split('x').map(Number), dpr: Number(get('dpr', 1)), query: get('query', 'skip=1&fresh=1&q=low') }); let code = 0;
+try { await mod({ page: s.page, sim: (fn, arg) => s.page.evaluate(fn, arg), step: (n = 60) => s.page.evaluate((n) => window.__sim.step(n), n), shot: async (name) => { const f = path.join(out, name + '.png'); await s.page.screenshot({ path: f, timeout: 120000 }); console.log(f); }, log: console.log }); } catch (e) { console.log('FAIL', e.stack || e); code = 1; }
+const errs = await s.page.evaluate(() => window.__sim?.errors || []).catch(() => []); for (const e of [...errs, ...s.errors].slice(0, 20)) console.log('ERR', e.slice(0, 700)); await s.close(); process.exit(code || (errs.length || s.errors.length ? 2 : 0));
