@@ -36,7 +36,7 @@ async function start() {
   const list = MODULES.filter((m) => !only || only.includes(m.id)); let n = 0;
   const loaded = await Promise.all(list.map(async (m) => { try { const mod = (await import(m.path)).default; progress(.08 + .4 * (++n / list.length)); return { m, mod }; } catch (e) { n++; if (/Failed to fetch dynamically|error loading dynamically|Importing a module/i.test(String(e))) { sim.missing.push(m.id); console.warn('module not loaded:', m.id); } else sim.fault('import ' + m.id, e); return null; } }));
   n = 0; const live = []; const LINES = { structure: 'Pouring slabs', facade: 'Hanging curtain wall', l1: 'Finishing Level 1', towercrane: 'Climbing the tower crane', npc: 'Signing in the trades', schedule: 'Loading the baseline schedule', 'content-trades': 'Printing the drawings' };
-  for (const it of loaded.filter(Boolean)) { const { m, mod } = it; if (!mod) { sim.fault('module ' + m.id, 'no default export'); continue; } try { const t0 = performance.now(); await mod.init?.(sim); mod._ms = Math.round(performance.now() - t0); sim.modules.set(m.id, mod); if (mod.update) live.push([m.id, mod]); } catch (e) { sim.fault('init ' + m.id, e); } progress(.48 + .4 * (++n / loaded.length), LINES[m.id]); if (n % 2) await breathe(); }
+  for (const it of loaded.filter(Boolean)) { const { m, mod } = it; if (!mod) { sim.fault('module ' + m.id, 'no default export'); continue; } try { const t0 = performance.now(); await mod.init?.(sim); mod._ms = Math.round(performance.now() - t0); sim.modules.set(m.id, mod); if (mod.update || mod.fixed) live.push([m.id, mod]); } catch (e) { sim.fault('init ' + m.id, e); } progress(.48 + .4 * (++n / loaded.length), LINES[m.id]); if (n % 2) await breathe(); }
   if (sim.missing.includes('structure') || (only && !only.includes('terrain'))) fallbackGround();
   progress(.9, 'Walking the site');
   const pq = params.get('pos')?.split(',').map(Number); const sp = cfg.SITE.spawn; if (pq) sim.player.teleport(pq[0], pq[1], pq[2], (Number(params.get('yaw')) || 0) * Math.PI / 180, (Number(params.get('pitch')) || 0) * Math.PI / 180); else sim.player.teleport(sp.x, cfg.GRADE + .1, sp.z, sp.yaw);
@@ -49,7 +49,7 @@ async function start() {
     const covered = sim.ui.openApp && !document.body.classList.contains('see-through');
     try {
       if (!sim.time.paused && !sim.ui.blocking) sim.time.minutes += dt * sim.time.scale * .5; // 1 real second = 0.5 site minutes
-      if (!sim.ui.blocking) { sim.player.update(dt); sim.physics.step(dt, (h) => { sim.player.fixed(h); for (const [id, m] of live) if (m.fixed) { try { m.fixed(h, sim); } catch (e) { sim.fault('fixed ' + id, e); m.fixed = null; } } }); sim.player.syncCamera(sim.physics.alpha, dt); sim.interact.update(dt); sim.zones.update(dt); }
+      if (!sim.ui.blocking) { sim.player.update(dt); sim.physics.step(dt, (h) => { for (const [id, m] of live) if (m.fixed) { try { m.fixed(h, sim); } catch (e) { sim.fault('fixed ' + id, e); m.fixed = null; } } sim.player.fixed(h); }); sim.player.syncCamera(sim.physics.alpha, dt); sim.interact.update(dt); sim.zones.update(dt); }
       for (const [id, m] of live) if (m.update) { try { m.update(dt, sim); } catch (e) { sim.fault('update ' + id, e); m.faults = (m.faults || 0) + 1; if (m.faults > 5) m.update = null; } }
       sim.ui.update(dt); sim.input.endFrame(); if (!covered || forced) sim.engine.render(dt); if (!forced) sim.engine.govern(raw);
     } catch (e) { sim.fault('frame', e); }

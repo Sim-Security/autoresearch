@@ -5,8 +5,14 @@ export function createPlayer(sim) {
   const { RAPIER, world } = sim.physics; const R = .28, HALF = .55, EYE = 1.66, CROUCH = 1.05;
   const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 1, 0)); const col = world.createCollider(RAPIER.ColliderDesc.capsule(HALF, R).setCollisionGroups(GROUPS.player).setFriction(0), body); sim.physics.meta.set(col.handle, { tag: 'player' });
   const cc = world.createCharacterController(.02); cc.enableAutostep(.42, .18, true); cc.enableSnapToGround(.35); cc.setMaxSlopeClimbAngle(50 * Math.PI / 180); cc.setMinSlopeSlideAngle(55 * Math.PI / 180); cc.setApplyImpulsesToDynamicBodies(true); cc.setCharacterMass(85); cc.setSlideEnabled(true);
-  const pos = new THREE.Vector3(), prev = new THREE.Vector3(), v = new THREE.Vector3(), eye = new THREE.Vector3(), dir = new THREE.Vector3(), want = new THREE.Vector3(); const ladders = []; let bob = 0, step = 0, peakY = 0, eyeH = EYE, plat = null, held = null, roll = 0;
-  const FOOT = HALF + R;
+  const pos = new THREE.Vector3(), prev = new THREE.Vector3(), v = new THREE.Vector3(), eye = new THREE.Vector3(), dir = new THREE.Vector3(), want = new THREE.Vector3(), push = new THREE.Vector3(); const ladders = []; let bob = 0, step = 0, peakY = 0, eyeH = EYE, plat = null, held = null, roll = 0;
+  const FOOT = HALF + R; const down = { x: 0, y: -1, z: 0 }, rel = new THREE.Vector3(), dq = new THREE.Quaternion(), carried = new THREE.Vector3();
+  // Ride a kinematic platform: take exactly the motion it will make this step (modules' fixed() ran just before us), including its turning.
+  function carry(d) {
+    carried.set(0, 0, 0); if (!plat.next) return; const t = body.translation(); rel.set(t.x, t.y, t.z).sub(plat.cur.p); dq.copy(plat.cur.q).invert().premultiply(plat.next.q); const yaw = 2 * Math.atan2(dq.y, dq.w); if (Math.abs(yaw) > 1e-6) { api.yaw += yaw; rel.applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw); } rel.add(plat.next.p);
+    carried.set(rel.x - t.x, rel.y - t.y, rel.z - t.z); // applied directly: the controller would treat the rising floor as an obstacle
+    body.setTranslation({ x: t.x + carried.x, y: t.y + carried.y, z: t.z + carried.z }, true); sim.physics.world.propagateModifiedBodyPositionsToColliders();
+  }
   const api = {
     body, collider: col, pos, vel: v, yaw: 0, pitch: 0, grounded: true, crouch: false, ladder: null, enabled: true, speed: 3.1, held: null, eye, forward: dir, platform: null, frozen: false, surface: 'concrete', godmode: false,
     // Feet position. yaw 0 looks toward -Z (north); positive yaw turns LEFT (three.js convention)
@@ -24,13 +30,18 @@ export function createPlayer(sim) {
       }
       const sp = api.speed * (api.crouch ? .5 : sim.input.sprint ? 1.65 : 1); want.set(m.x * c - m.y * s, 0, -m.x * s - m.y * c).multiplyScalar(sp); const k = api.grounded ? 14 : 3; v.x += (want.x - v.x) * Math.min(1, k * dt); v.z += (want.z - v.z) * Math.min(1, k * dt);
       if (api.grounded && sim.input.pressed('jump') && !api.crouch) { v.y = 3.6; api.grounded = false; sim.bus.emit('player:jump'); } else v.y = api.grounded ? Math.max(v.y, -.5) - 9.81 * dt : v.y - 9.81 * dt; v.y = Math.max(v.y, -40);
-      const d = { x: v.x * dt, y: v.y * dt, z: v.z * dt }; if (plat) { d.x += plat.cur.p.x - plat.prev.p.x; d.y += plat.cur.p.y - plat.prev.p.y; d.z += plat.cur.p.z - plat.prev.p.z; }
-      cc.computeColliderMovement(col, d, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, GROUPS.player); const o = cc.computedMovement(); const t = body.translation(); const nx = t.x + o.x, ny = t.y + o.y, nz = t.z + o.z; body.setNextKinematicTranslation({ x: nx, y: ny, z: nz }); const was = api.grounded; api.grounded = cc.computedGrounded(); if (v.y > 0 && o.y < d.y * .5) v.y = 0;
+      const d = { x: v.x * dt, y: v.y * dt, z: v.z * dt }; if (plat) carry(d);
+      let touching = false; cc.computeColliderMovement(col, d, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, GROUPS.player); const o = cc.computedMovement();
+      // The controller pushes dynamic bodies but never wakes sleeping ones, so settled props would feel bolted down.
+      for (let i = 0, n = cc.numComputedCollisions(); i < n; i++) { const b = cc.computedCollision(i)?.collider?.parent(); if (!b || !b.isDynamic()) continue; if (b.isSleeping()) b.wakeUp(); touching = true; }
+      // Lean on it: people push with their hands at chest height, about 300 N, which is what tips tall stacks and drums.
+      if (touching && (want.x || want.z)) { push.set(want.x, 0, want.z).normalize(); const c = body.translation(); const hit = sim.physics.ray({ x: c.x, y: c.y + .35, z: c.z }, push, R + .3, { excludeBody: body, groups: GROUPS.dynamicRay }); if (hit?.body?.isDynamic()) hit.body.applyImpulseAtPoint({ x: push.x * 300 * dt, y: 0, z: push.z * 300 * dt }, hit.point, true); }
+      const t = body.translation(); const nx = t.x + o.x, ny = t.y + o.y, nz = t.z + o.z; body.setNextKinematicTranslation({ x: nx, y: ny, z: nz }); const was = api.grounded; api.grounded = cc.computedGrounded(); if (v.y > 0 && o.y < d.y * .5) v.y = 0;
       const px = pos.x, pz = pos.z; pos.set(nx, ny - FOOT, nz); if (!api.grounded) peakY = Math.max(peakY, pos.y);
       if (api.grounded) { if (!was) { const fall = peakY - pos.y; if (fall > .5) sim.bus.emit('player:land', { height: fall }); if (fall > 2.4 && !api.godmode) sim.bus.emit('player:fall', { height: fall, pos: pos.clone() }); v.y = 0; } peakY = pos.y; }
       if (pos.y < -30) { sim.bus.emit('player:void'); api.teleport(sim.cfg.SITE.spawn.x, sim.cfg.GRADE + .1, sim.cfg.SITE.spawn.z, 0); return; }
-      if (sim.physics.steps % 6 === 0) { const g = sim.physics.ray({ x: nx, y: pos.y + .3, z: nz }, { x: 0, y: -1, z: 0 }, .9, { excludeBody: body }); api.surface = g?.info?.surface || 'concrete'; const ud = g?.body?.userData; plat = ud && ud.platform ? ud : null; api.platform = plat; }
-      const moved = Math.hypot(pos.x - px - (plat ? plat.cur.p.x - plat.prev.p.x : 0), pos.z - pz); if (api.grounded) { step += moved; bob += moved; if (step > .78) { step = 0; sim.bus.emit('player:step', { surface: api.surface, sprint: sim.input.sprint }); } }
+      if (sim.physics.steps % 6 === 0 || plat) { const g = sim.physics.ray({ x: nx, y: pos.y + 1, z: nz }, down, 1.6, { excludeBody: body }); if (g && g.body?.userData?.platform && api.grounded) { const lift = g.point.y + .02 - pos.y; if (lift > .001 && lift < .6) { pos.y += lift; body.setNextKinematicTranslation({ x: nx, y: pos.y + FOOT, z: nz }); } } api.surface = g?.info?.surface || 'concrete'; const ud = g?.body?.userData; plat = ud && ud.platform ? ud : null; api.platform = plat; }
+      const moved = Math.hypot(pos.x - px - (plat ? carried.x : 0), pos.z - pz - (plat ? carried.z : 0)); if (api.grounded) { step += moved; bob += moved; if (step > .78) { step = 0; sim.bus.emit('player:step', { surface: api.surface, sprint: sim.input.sprint }); } }
       if (held) { const it = held, e = api.eyePoint(); const want2 = new THREE.Vector3(0, -.35, -1.15).applyQuaternion(sim.camera.quaternion).add(e); const bp = it.body.translation(); const dv = want2.sub(new THREE.Vector3(bp.x, bp.y, bp.z)).multiplyScalar(12); if (dv.length() > 14) dv.setLength(14); it.body.setLinvel(dv, true); const av = it.body.angvel(); it.body.setAngvel({ x: av.x * .8, y: av.y * .8, z: av.z * .8 }, true); if (dv.length() > 13.5) api.drop(); }
     },
     eyePoint: () => new THREE.Vector3(pos.x, pos.y + eyeH, pos.z),

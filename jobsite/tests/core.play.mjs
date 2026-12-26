@@ -1,0 +1,21 @@
+// Core gameplay physics: rigid-body props, carrying and throwing, moving platforms, ladders, tap input.
+export default async ({ page, sim, step, log }) => {
+  const ok = (name, c, v) => { log((c ? 'PASS ' : 'FAIL ') + name, JSON.stringify(v)); if (!c) throw new Error(name); };
+  await sim(() => {
+    const S = window.__sim; S.props.define('t-box', { size: [.4, .4, .4], mass: 12, carry: true, label: 'crate', build(k) { k.box('ply', 0, 0, 0, .4, .4, .4); } });
+    S.zones.define({ id: 't-zone', name: 'Test', bounds: { min: [-1, -.1, -1], max: [56, 4.4, 37] }, lazy: true, build(k) { window.T = { boxes: [] }; for (let i = 0; i < 5; i++) T.boxes.push(k.dyn('t-box', 14, .02 + i * .42, 4, { sleep: false })); T.lone = k.dyn('t-box', 20, .5, 4, { sleep: false }); k.ladder(30, 0, 3, 3, 0, { visual: false }); k.box('ply', 30, 2.9, 1.6, 2, .1, 2, { solid: true }); } });
+    const g = new S.THREE.Group(); S.scene.add(g); T0: { window.P = { y: .1 }; P.k = S.physics.kinematic(g, { pos: new S.THREE.Vector3(40, .1, 4), colliders: [{ box: [1.2, .1, 1.2] }], platform: true, tag: 'lift' }); S.modules.set('t', {}); const f = S.player.fixed; S.player.fixed = (h) => { if (P.go && P.y < 3) P.y += h * .8; P.k.move(new S.THREE.Vector3(40, P.y, 4)); f(h); }; }
+    S.goto(14, .02, 7, 0);
+  });
+  await step(150); const h = await sim(() => T.boxes.map((b) => +b.pos().y.toFixed(2))); ok('stack of five settles upright', h[4] > 1.7 && h[4] < 2, h);
+  await sim(() => { window.__sim.goto(20, .02, 5.6, 0); window.__sim.player.lookAt(...T.lone.pos().toArray()); }); await step(20); const c = await sim(() => window.__sim.interact.current?.label); ok('offers to pick up the crate', /Pick up crate/.test(c || ''), c);
+  await sim(() => window.__sim.interact.use()); await step(60); const held = await sim(() => ({ held: !!window.__sim.player.held, y: +T.lone.pos().y.toFixed(2) })); ok('crate is carried', held.held && held.y > .5, held);
+  await sim(() => { window.__sim.player.pitch = .2; }); await step(40); await sim(() => window.__sim.player.drop(true)); await step(90); const thrown = await sim(() => +T.lone.pos().z.toFixed(2)); ok('crate is thrown forward', thrown < 3, thrown);
+  await sim(() => { window.__sim.goto(14, .02, 6, 0); window.__sim.input.synthetic = { move: { x: 0, y: 1 }, sprint: true }; }); await step(90); await sim(() => { window.__sim.input.synthetic = null; }); await step(90); const k = await sim(() => T.boxes.map((b) => +b.pos().y.toFixed(2))); ok('walking into the stack knocks it over', Math.max(...k) < 1.7, k);
+  await sim(() => window.__sim.goto(40, .25, 4, 0)); await step(30); await sim(() => { P.go = true; }); await step(260); const r = await sim(() => ({ py: +window.__sim.player.pos.y.toFixed(2), plat: +P.y.toFixed(2) })); ok('platform carries the player', Math.abs(r.py - r.plat - .1) < .12 && r.plat > 2.9, r);
+  await sim(() => { window.__sim.goto(30, .02, 3.6, 0); window.__sim.input.synthetic = { move: { x: 0, y: 1 } }; }); await step(260); await sim(() => { window.__sim.input.synthetic = null; }); await step(20); const l = await sim(() => window.__sim.player.pos.toArray().map((v) => +v.toFixed(2))); ok('ladder climbs to the platform', Math.abs(l[1] - 3) < .12, l);
+  // real touch: left thumb drives the stick, right thumb looks
+  await sim(() => window.__sim.goto(8, .02, 20, 0)); await step(10); const b0 = await sim(() => window.__sim.player.pos.z); const fire = (type, id, x, y) => page.evaluate(([type, id, x, y]) => document.getElementById('touch').dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, isPrimary: id === 1 })), [type, id, x, y]);
+  const vp = page.viewportSize(); await fire('pointerdown', 1, 80, vp.height - 160); await fire('pointermove', 1, 80, vp.height - 215); await step(60); const y0 = await sim(() => window.__sim.player.yaw); await fire('pointerdown', 2, vp.width - 80, 300); await fire('pointermove', 2, vp.width - 150, 300); await step(4); const y1 = await sim(() => window.__sim.player.yaw); await fire('pointerup', 1, 80, 200); await fire('pointerup', 2, 200, 300); const b1 = await sim(() => window.__sim.player.pos.z);
+  ok('thumb stick walks north', b0 - b1 > 1.5, [b0, b1]); ok('dragging left turns left', y1 - y0 > .2, [y0, y1]);
+};

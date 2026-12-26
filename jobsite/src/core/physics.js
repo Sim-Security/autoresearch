@@ -7,7 +7,7 @@ const ALL = 0xffff;
 const pack = (m, f) => ((m & 0xffff) << 16) | (f & 0xffff);
 export const GROUPS = {
   static: pack(G.STATIC, ALL), terrain: pack(G.TERRAIN, ALL), dynamic: pack(G.DYNAMIC, ALL & ~G.SENSOR), player: pack(G.PLAYER, G.STATIC | G.DYNAMIC | G.MACHINE | G.TERRAIN),
-  machine: pack(G.MACHINE, ALL & ~G.SENSOR), npc: pack(G.NPC, G.DYNAMIC | G.PLAYER | G.MACHINE), ray: pack(ALL, G.STATIC | G.DYNAMIC | G.MACHINE | G.TERRAIN | G.NPC), solidRay: pack(ALL, G.STATIC | G.TERRAIN | G.MACHINE),
+  machine: pack(G.MACHINE, ALL & ~G.SENSOR), npc: pack(G.NPC, G.DYNAMIC | G.PLAYER | G.MACHINE), ray: pack(ALL, G.STATIC | G.DYNAMIC | G.MACHINE | G.TERRAIN | G.NPC), dynamicRay: pack(ALL, G.DYNAMIC), solidRay: pack(ALL, G.STATIC | G.TERRAIN | G.MACHINE),
 };
 const _q = new THREE.Quaternion(), _v = new THREE.Vector3();
 export async function createPhysics() {

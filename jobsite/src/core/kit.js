@@ -28,7 +28,7 @@ export class Kit {
   at(x, y, z, ry, fn) { this.push(x, y, z, ry || 0); fn(this); this.pop(); return this; }
   world(x, y, z) { return new THREE.Vector3(x, y, z).applyMatrix4(this.M); }   // local -> world point
   _buf(mat, wx, wz, cast, shell) { const cx = Math.floor(wx / this.chunk[0]), cz = Math.floor(wz / this.chunk[1]); const key = `${shell ? 'shell' : this.bucket}|${mat}|${cx}|${cz}|${cast ? 1 : 0}`; let b = this.bufs.get(key); if (!b) { b = new Buf(); b.mat = mat; b.cast = cast; b.shell = !!shell || this.bucket === 'shell'; this.bufs.set(key, b); } return b; }
-  _tile(mat) { return typeof mat === 'string' ? (this.sim.mats.get(mat).userData.tile || 1) : 1; }
+  _tile(mat) { if (mat.startsWith?.('signs')) return 1; return typeof mat === 'string' ? (this.sim.mats.get(mat).userData.tile || 1) : 1; }
   _collide(halfs, center, q, o, type = 'box') {
     if (this.noPhysics) { this.colliders.push({ type, halfs, center: center.clone(), q: q.clone() }); return; }
     const info = { zone: this.zone, tag: o.tag, surface: o.surface || o._mat, ...(o.info || {}) };
