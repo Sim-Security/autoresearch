@@ -29,7 +29,7 @@ const SHOTS = [
   { a: [64, 41, -10], b: [44, 37, -14], la: [22, 23, 18], lb: [20, 22, 20], s: 16, notes: [[[14, 22.6, 14], .05, .07, 'Seven floors, seven stages', 'Walk down through the building and watch it finish itself.'], [[27, 9, -6], .5, .74, 'Link bridge', 'Patients on the other side. Keep the dust on ours.', 1]] },
   { a: [-54, 11, 52], b: [-34, 9, 47], la: [-22, 1, 6], lb: [-12, 4, 6], s: 16, notes: [[[-30, -4, 6], .06, .72, 'Excavation', 'Five metres deep. Sit in the excavator and dig.'], [[0, 15.4, 20], .5, .06, 'Level 4', 'Duct, drain and tray in one ceiling. Go and find them.', 1]] },
 ];
-const LINE = { x0: 66.2, dx: 1.55, z: 36 };                          // where the eight stand for the role screen
+const LINE = { x0: 86, dx: 1.55, z: 40 };                             // where the eight stand for the role screen: the open court south of the steel, nothing within 3 m of anybody
 
 const CSS = `
 .tt-root{position:absolute;inset:0;--f:15px;--l:calc(var(--f) + var(--sl));--r:calc(var(--f) + var(--sr));--t:calc(var(--f) + var(--st));--b:calc(var(--f) + var(--sb));pointer-events:none!important;color:var(--ink);transition:opacity .3s;-webkit-text-size-adjust:100%;text-size-adjust:100%}.rs-body,.rs-who{-webkit-text-size-adjust:calc(100%*var(--ts,1));text-size-adjust:calc(100%*var(--ts,1))}.tt-root button,.tt-root input,.tt-root .rs-body{pointer-events:auto}.tt-root.gone{opacity:0}.tt-root .rs-root.wait *{pointer-events:none}
@@ -163,7 +163,7 @@ export default {
     }
     // Remember where the player is. Not on a moving hoist, not in the air, not in free walk
     let rt = 0; function remember(dt) { rt += dt; if (rt < 4) return; rt = 0; const p = sim.player; if (!sim.playMode || sim.playMode === 'walk' || sim.input.mode !== 'walk' || !p.enabled || !p.grounded || p.ladder || p.platform || !sim.state.get('role')) return; const r = (n) => Math.round(n * 100) / 100; sim.state.set('pos', { x: r(p.pos.x), y: r(p.pos.y), z: r(p.pos.z), yaw: r(p.yaw) }); sim.state.set('time', { ...(sim.state.get('time') || {}), day: sim.time.day, minutes: Math.floor(sim.time.minutes) }); }
-    sim.title = { open: open.bind(this), get active() { return st.on; }, st, roles: showRoles, play, shots: SHOTS };
+    sim.title = { open: open.bind(this), get active() { return st.on; }, st, roles: showRoles, play, shots: SHOTS, line: LINE };
     sim.bus.on('boot:title', sim.title.open);
   },
   update(dt) { this.tick?.(dt); },

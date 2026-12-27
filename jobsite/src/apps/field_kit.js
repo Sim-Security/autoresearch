@@ -69,6 +69,8 @@ export function createFieldKit(sim) {
     },
     // Something wider than the phone: it slides, and a faded edge says so while there is more to see
     xs(child) { const s = h('div', { class: 'fo-xs' }, child), w = h('div', { class: 'fo-xw' }, s), see = () => w.classList.toggle('more', s.scrollWidth - s.clientWidth - s.scrollLeft > 6); s.addEventListener('scroll', see, { passive: true }); new ResizeObserver(see).observe(s); return w; },
+    // A strip of chips that all fit does not have to slide, so a finger may pull them any way at once
+    still: (tray) => requestAnimationFrame(() => tray.classList.toggle('still', tray.scrollWidth <= tray.clientWidth + 1)),
     fxOn: true, fx(fx) { if (!fx || !k.fxOn) return; for (const key in fx) sim.score?.kpi?.(key, fx[key], 'Field office decision'); },
     timeBoard: (o) => timeBoard(k, o),
   };
@@ -107,7 +109,7 @@ function timeBoard(k, o) {
     }); return el;
   };
   function draw() {
-    const loose = o.items.filter((i) => !o.pos[i.id]); tray.replaceChildren(h('span', { class: 'fo-tray-l' }, loose.length ? o.trayLabel || 'Drag onto the board' : o.trayEmpty || 'Everything is on the board'), ...loose.map((i) => block(i, false)));
+    const loose = o.items.filter((i) => !o.pos[i.id]); tray.replaceChildren(h('span', { class: 'fo-tray-l' }, loose.length ? o.trayLabel || 'Drag onto the board' : o.trayEmpty || 'Everything is on the board'), ...loose.map((i) => block(i, false))); k.still(tray);
     for (const [id, c] of cols) { c.replaceChildren(...(o.locks || []).filter((l) => l.lane === id).map((l) => h('div', { class: 'fo-lock ' + (l.kind || ''), style: { top: y(l.from) + 'px', height: (l.to - l.from) / o.step * rowH + 'px' } }, h('span', null, l.label))), ...o.items.filter((i) => o.pos[i.id]?.lane === id).map((i) => block(i, true))); }
   }
   // Tapping the tray with a placed block selected takes it off the board.

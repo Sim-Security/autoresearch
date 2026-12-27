@@ -59,7 +59,7 @@ export function createUI(sim) {
   const apps = new Map(), modals = []; let open = null, lock = null, wantLock = false, noLock = false, serial = 0; const waiting = [];
   const sync = () => { const block = !!open || modals.length > 0; document.body.classList.toggle('ui-open', block); document.body.classList.toggle('app-open', !!open); seat(); if (block !== sync.last) { sync.last = block; sim.bus.emit('ui:blocking', block); if (!block && waiting.length) setTimeout(later, 500); } };
   // Messages keep off the headline of what you are reading: at the bottom while a screen or a tall dialog is open, else at the top
-  const seat = () => { const top = modals[modals.length - 1]?.card; layers.toast.classList.toggle('low', open || top ? innerWidth > innerHeight || !top || top.offsetHeight > innerHeight - 190 : false); };
+  const seat = () => { const top = modals[modals.length - 1]?.card; layers.toast.classList.toggle('low', open || top ? innerWidth > innerHeight || !top || top.offsetHeight > innerHeight - 190 : false); layers.toast.classList.toggle('flat', !!open && !top); };
   const later = () => { if (open || modals.length || document.body.classList.contains('at-title')) return; const m = waiting.shift(); if (!m) return; if (performance.now() - m.t < 120000) ui.toast(m.text, m.o); if (waiting.length) setTimeout(later, 2600); };
   const still = () => !!sim.state?.get('settings.reducedMotion');
   const focusables = (el) => [...el.querySelectorAll('button,input,select,textarea,[tabindex="0"]')].filter((x) => !x.disabled && x.offsetParent !== null);

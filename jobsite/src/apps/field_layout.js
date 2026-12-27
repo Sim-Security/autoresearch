@@ -27,7 +27,7 @@ const WHO = [
 // Lift drawing for pour 14, also used by the pour plan
 export const LIFT = { outer: [33.6, -0.5, 54.5, 36.5], holes: [{ id: 'stair', t: 'Stair B', r: [41.7, 14.5, 44.7, 21.5] }, { id: 'shaft', t: 'Mech shaft', r: [34.5, 14.5, 38, 17.5] }, { id: 'bay', t: 'Loading bay leave-out', r: [49.5, 5, 54.5, 13.4] }], cols: [36, 45, 54].flatMap((x) => [0, 9, 18, 27, 36].map((z) => [x, z])).filter(([x, z]) => !(x === 54 && z === 9)) };
 // The whole drawing is 29 x 46 m. A short screen shows the north part down to a break line: every opening is on it, at a scale a thumb can use
-const FULL = [29.5, -5.5, 29, 46], NORTH = [29.5, -5.5, 29, 31.2], flat = () => matchMedia('(max-height:500px) and (orientation:landscape)').matches;
+const FULL = [29.5, -5.5, 29, 46], NORTH = [29.5, -5.5, 29, 32], flat = () => matchMedia('(max-height:500px) and (orientation:landscape)').matches;
 // Draws into host and again whenever its size changes. make(o) gets { box, px, w, h, crop }: px is how many metres one pixel of the screen covers
 export function liftView(host, make, crop) {
   const draw = () => { const w = host.clientWidth - 12; if (w < 60) return; const f = flat(), box = f && crop ? NORTH : FULL, tall = f ? (crop ? innerHeight - 70 : 1e4) : innerHeight * .56, k = Math.min(w / box[2], tall / box[3]); host.replaceChildren(make({ box, px: 1 / k, w: box[2] * k, h: box[3] * k, crop: box === NORTH })); };
@@ -52,7 +52,7 @@ export function liftSvg(ctx, o = {}) {
   }
   if (on.sleeves) for (const [x, z] of [[39.6, 4], [40.2, 4], [47.5, 7.6], [48, 25], [48.6, 25], [39, 29], [39.6, 29], [42.5, 33], [47.2, 31.5], [36.2, 20], [36.8, 20], [37.4, 20]]) g.push(svg('circle', { cx: x, cy: z, r: .32, fill: '#fff', stroke: '#1d57cf', 'stroke-width': .16 }), svg('path', { d: `M${x - .5} ${z}h1M${x} ${z - .5}v1`, stroke: '#1d57cf', 'stroke-width': .08 }));
   if (on.embeds) for (let z = 1.5; z < 36; z += 1.5) if (z < 4.6 || z > 13.8) g.push(svg('rect', { x: x1 - .45, y: z - .25, width: .4, height: .5, fill: '#1a8a4c' }));
-  if (crop) g.push(svg('rect', { x: box[0], y: 25.3, width: box[2], height: 8, fill: '#fff' }), svg('path', { d: `M${x0 - 1} 25.300H43.400l.4 -.8l.8 1.600l.4 -.8H${x1 + 1}`, stroke: '#15181a', 'stroke-width': .16, fill: 'none' }));
+  if (crop) g.push(svg('rect', { x: box[0], y: 25.9, width: box[2], height: 8, fill: '#fff' }), svg('path', { d: `M${x0 - 1} 25.900H50l.4 -.8l.8 1.600l.4 -.8H${x1 + 1}`, stroke: '#15181a', 'stroke-width': .16, fill: 'none' }));
   g.push(T(x0 - 5 * px, crop ? 14 : 27, 'Construction joint', { transform: `rotate(-90 ${x0 - 5 * px} ${crop ? 14 : 27})`, fill: '#b51f12' }));
   if (on.dims !== false) {
     const dim = (d, x, y, s, rot) => g.push(svg('path', { d, stroke: '#15181a', 'stroke-width': .12, fill: 'none' }), T(x, y, s, { 'font-weight': 700, transform: rot ? `rotate(-90 ${x} ${y})` : null })); const w = crop ? z0 - .9 : z1 + 2;

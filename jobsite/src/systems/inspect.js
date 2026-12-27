@@ -83,7 +83,7 @@ function shoot(x, y, wide = false) {
   if (far) { const side = closeBy(); say(side ? `Nothing here. ${side}` : h && h.dist < 60 ? 'Too far away to judge. Walk closer' : 'Nothing to inspect out there', x, y); return null; }
   const t = S.elapsed; misses.push(t); while (misses.length && t - misses[0] > 25) misses.shift();
   if (misses.length >= 6) { misses.length = 0; say('Slow down. Look first, then shoot', x, y, 'bad'); kpi('team', -1, 'Photos of everything and reports of nothing'); buzz([20, 60, 20]); return null; }
-  say(['Nothing wrong here', 'That one is fine', 'Looks right', 'Nothing to report here'][misses.length % 4], x, y); return null;
+  const fine = ['Nothing wrong here', 'That one is fine', 'Looks right', 'Nothing to report here'][misses.length % 4], side = wide && (hunt() || !Object.keys(found()).length) ? closeBy() : null; say(side ? `${fine}. ${side}` : fine, x, y); return null;
 }
 // Aiming over the top of something that lies at your feet: walking closer would only make it worse, so say which way to turn
 function closeBy() {

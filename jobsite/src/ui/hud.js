@@ -3,7 +3,7 @@
 //        look:true = something to look at, not to walk to: the arrow says which way to turn your head, the marker sits on the thing itself, no distance
 //   sim.ui.hud.tip(text, { who, steps:[done, total], action:{label, onClick}, sub, ms }) coaching card, returns {el, close()}      sim.ui.hud.tip(null) clears it
 //   sim.ui.hud.highlight('use|inspect|tablet|jump|crouch|torch|place|kpi|look|move'|null, {at})   points at a control. The ring round Use shows only while there is something to use.
-//        'look' with at:[x,y,z]|Vector3|()=>Vector3 (or an objective with a place) moves the thumb the way the player has to drag; the coaching card goes to the bottom so that it covers no sky
+//        'look' with at:[x,y,z]|Vector3|()=>Vector3 (else the objective's place, else the tower crane) moves the thumb the way the player has to drag; the coaching card goes to the bottom so that it covers no sky
 //   sim.ui.hud.visible(bool)   sim.ui.hud.torch(bool?)   sim.ui.hud.lock(['tablet', ...]|null) hides controls that are not taught yet
 //   sim.ui.hud.show('kpi') opens the five-measure sheet. A personal waypoint set in the map ('map:waypoint') shows in blue.
 // The big yellow button: when the job asks for the tablet or an answer (objective.action), that is what it does, and whatever stands in front of you gets the
@@ -25,6 +25,7 @@ const AREAS = [ // outdoor names, first match wins
   [[66.5, 66, 80, 76], 'Pedestrian gate'], [[SITE.trailers[0], SITE.trailers[1], SITE.trailers[2], SITE.trailers[3]], 'Site offices'], [SITE.pit, 'Excavation'], [SITE.pitRamp, 'Excavation ramp'], [SITE.steelWing, 'Steel wing'], [SITE.laydown, 'Laydown yard'],
   [SITE.apron, 'Truck road'], [SITE.roadIn, 'Gate A road'], [SITE.roadOut, 'Gate B road'], [[SITE.towerCrane.x - 6, SITE.towerCrane.z - 6, SITE.towerCrane.x + 6, SITE.towerCrane.z + 6], 'Tower crane base'], [[13, 36.6, 21, 40.5], 'Hoist'], [SITE.street, 'Riverside Drive'], [SITE.existingHospital, 'Existing hospital'],
 ];
+const CRANE = { at: [SITE.towerCrane.x, 34, SITE.towerCrane.z] };
 const near = (list, v) => { let b = 0; for (let i = 1; i < list.length; i++) if (Math.abs(list[i] - v) < Math.abs(list[b] - v)) b = i; return b; };
 // Where am I, the way people on site say it: level and nearest grid intersection, or the name of the yard
 export function whereAmI(p) {
@@ -195,7 +196,7 @@ export default {
     const turn = [0, 0]; function aimAt(at) { const c = sim.camera.position, pl = sim.player; turn[0] = ((Math.atan2(at.x - c.x, -(at.z - c.z)) + pl.yaw) * RAD % 360 + 540) % 360 - 180; turn[1] = (Math.atan2(at.y - c.y, Math.hypot(at.x - c.x, at.z - c.z)) - pl.pitch) * RAD; return turn; }
     // The look lesson: the thumb moves the way it has to be dragged
     function lookHint() {
-      const at = st.on === 'look' && st.lit && (point({ at: st.litAt }) || point(sim.objective)); if (!at) return st.lit?.classList.remove('aim'); const [side, y] = aimAt(at), up = y * (sim.state.get('settings.invertY') ? -1 : 1), len = Math.hypot(side, up); st.lit.classList.toggle('aim', len > 6);
+      const at = st.on === 'look' && st.lit && (point({ at: st.litAt }) || point(sim.objective) || point(CRANE)); if (!at) return st.lit?.classList.remove('aim'); const [side, y] = aimAt(at), up = y * (sim.state.get('settings.invertY') ? -1 : 1), len = Math.hypot(side, up); st.lit.classList.toggle('aim', len > 6);
       if (len > 6) { st.lit.style.setProperty('--ax', (side / len * 30).toFixed(0) + 'px'); st.lit.style.setProperty('--ay', (-up / len * 30).toFixed(0) + 'px'); st.lit.querySelector('.to').setAttribute('transform', `rotate(${(Math.atan2(side, up) * RAD).toFixed(0)} 55 62)`); }
     }
     this.tick = (dt) => {
