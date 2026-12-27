@@ -38,9 +38,9 @@ chain('', 'corner', 'court', 'lifts', 'east2', 'mobile'); chain('', 'court', 'st
 chain('', 'gate', 'aidW', 'aidS', 'talks', 'talksE'); link('aidS', 'aidFoot', ''); chain('aid', 'aidFoot', 'aidTop', 'aid'); link('gate', 'crossE', ''); link('bend', 'crossE', ''); link('crossE', 'crossW', 'cross'); chain('', 'crossW', 'yE', 'y1', 'y2', 'y3', 'y4', 'y5', 'y6', 'y7', 'y8', 'y9', 'gateA'); link('crossW', 'gateB', ''); chain('', 'y1', 'yard1', 'yard2', 'yard3', 'yard');
 link('pitTop', 'pitFoot', 'pit', 16); link('pitFoot', 'pitMid', ''); link('tower', 'steel2', 'tower', 14); link('steel2', 'steel3', 'tower', 14);
 // inside: the ring corridor and the two stairs on every level
-const NW = [7.35, 11.55], SE = [46.65, 24.45];
+const NW = [7.35, 11.55], SE = [46.65, 24.45], lane = (l) => (l === 'l4' ? 12.15 : NW[1]); // on Level 4 the scissor lift stands in the north half of the corridor
 for (const l of LV) {
-  const y = LEVELS[l].y; for (const [id, x, z, hard] of [['nw', ...NW], ['n', 25.6, NW[1]], ['ne', SE[0], NW[1]], ['bd', SE[0], 15.3], ['se', ...SE], ['sd', 42.9, SE[1]], ['sw', NW[0], SE[1]], ['ad', NW[0], 15.3], ['A', 10, 15.4, 1], ['B', 44, 15.4, 1]]) node(l + id, x, y, z, { view: l, hard: !!hard, stair: hard ? 'stair ' + id : null });
+  const y = LEVELS[l].y; for (const [id, x, z, hard] of [['nw', NW[0], lane(l)], ['n', 25.6, lane(l)], ['ne', SE[0], lane(l)], ['bd', SE[0], 15.3], ['se', ...SE], ['sd', 42.9, SE[1]], ['sw', NW[0], SE[1]], ['ad', NW[0], 15.3], ['A', 10, 15.4, 1], ['B', 44, 15.4, 1]]) node(l + id, x, y, z, { view: l, hard: !!hard, stair: hard ? 'stair ' + id : null });
   chain('hall', l + 'nw', l + 'n', l + 'ne', l + 'bd', l + 'se', l + 'sd', l + 'sw', l + 'ad', l + 'nw'); link(l + 'ad', l + 'A', 'hall'); link(l + 'bd', l + 'B', 'hall');
 }
 for (const [a, b] of [['b1', 'l1'], ['l1', 'l2'], ['l2', 'l3'], ['l3', 'l4'], ['l4', 'l5'], ['l5', 'l6']]) for (const s of 'AB') link(a + s, b + s, 'stair ' + s, 13);
@@ -67,20 +67,23 @@ function clear(sim, a, b) { // can you see from one to the other at waist height
   if (!sim?.physics) return false; if (a.view !== 'site' && sim.zones && !sim.zones.get(a.view)?.built) return false; const d = far(a, b); if (d < .6) return true; const u = { x: (b.x - a.x) / d, y: 0, z: (b.z - a.z) / d };
   for (const h of [.6, 1.3]) { const hit = sim.physics.ray({ x: a.x, y: Math.max(a.y, b.y) + h, z: a.z }, u, d, { groups: sim.physics.GROUPS.solidRay, excludeBody: sim.player?.body }); if (hit && hit.dist < d - .5) return false; } return true;
 }
+// Can somebody at `from` walk straight to `to`, on the same floor?
+export const straightTo = (sim, from, to) => { const a = { x: from[0], y: from[1], z: from[2], view: viewAt(...from) }, b = { x: to[0], y: to[1], z: to[2], view: viewAt(...to) }; return Math.abs(a.y - b.y) < .8 && !onSteps(a) === !onSteps(b) && open(a, b) && clear(sim, a, b); };
 const HALLS = [['x', NW[1], NW[0], SE[0], ['nw', 'n', 'ne']], ['x', SE[1], NW[0], SE[0], ['sw', 'sd', 'se']], ['z', NW[0], NW[1], SE[1], ['nw', 'ad', 'sw']], ['z', SE[0], NW[1], SE[1], ['ne', 'bd', 'se']]];
 const GREEN = [[68.1, 38, 69.9, 70.9], [31.4, 38, 68.1, 39.7], [21.2, 38.7, 31.4, 40.2]]; // the painted walkway, see yard.js
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), OUTSIDE = nodes.filter((n) => n.view === 'site' && n.y < 0 && n.y > -1);
 function join(p, make, add, sim) { // connects p to the graph with add(a, b, kind, metres)
   const up = onSteps(p); if (up) { for (const id of [up[2], up[3]]) { const n = ids.get(id); add(p, n, up[4], far(p, n) + Math.abs(p.y - n.y) * .5); } return; }
-  const r = region(p), near = (list, kind = '', f = 1.15) => { for (const n of list) add(p, n, !kind && GREEN.some((g) => inRect(g, p.x, p.z) && inRect(g, n.x, n.z)) ? 'walk' : kind, far(p, n) * f + Math.abs(p.y - n.y) * .5); };
+  const r = region(p), near = (list, kind = '', f = 1.15) => { for (const n of list) add(p, n, !kind && GREEN.some((g) => inRect(g, p.x, p.z, .9) && inRect(g, n.x, n.z)) ? 'walk' : kind, far(p, n) * f + Math.abs(p.y - n.y) * .5); };
   if (r === 'pit') return near([ids.get('pitFoot'), ids.get('pitMid')]); if (r === 'office') { const l = [ids.get('office'), ...DESKS].sort((a, b) => far(p, a) - far(p, b)), seen = l.slice(0, 7).filter((n) => clear(sim, p, n)); return near(seen.length ? seen.slice(0, 4) : l.slice(0, 2), 'in'); }
   if (r === 'aid' || r === 'steel2' || r === 'steel3' || r === 'ante' || r === 'ward') return near([ids.get(r)]);
   if (r === 'bridge') return near([ids.get('brDoor'), ids.get('br1'), ids.get('br2'), ids.get('br3')].filter((n) => far(p, n) < 14.5), 'hall');
   if (r === 'site') { const seen = OUTSIDE.filter((n) => open(p, n)).sort((a, b) => far(p, a) - far(p, b)).slice(0, 6); return near(seen.length ? seen : [...OUTSIDE].sort((a, b) => far(p, a) - far(p, b)).slice(0, 3)); }
   const s = stairOf(p), y = LEVELS[r].y; if (s && p.y - y > .5) { const i = LV.indexOf(r); add(p, ids.get(r + s), 'stair ' + s, (p.y - y) * 3); if (LV[i + 1]) add(p, ids.get(LV[i + 1] + s), 'stair ' + s, (y + 4.5 - p.y) * 3); return; }
-  if (s) add(p, ids.get(r + s), 'hall', far(p, ids.get(r + s)));
-  if (r === 'l1' && inRect([37, 25, 49, 37], p.x, p.z)) for (const id of ['door', 'l1sd']) add(p, ids.get(id), 'hall', far(p, ids.get(id)));
-  for (const [ax, c, lo, hi, on] of HALLS) { const q = ax === 'x' ? make(clamp(p.x, lo, hi), y, c) : make(c, y, clamp(p.z, lo, hi)); q.view = r; q.hall = r + ax + c; add(p, q, 'hall', far(p, q) * 1.3); for (const k of on) add(q, ids.get(r + k), 'hall', far(q, ids.get(r + k))); }
+  if (s) { add(p, ids.get(r + s), 'hall', far(p, ids.get(r + s))); add(p, ids.get(r + (s === 'A' ? 'ad' : 'bd')), 'hall', far(p, ids.get(r + (s === 'A' ? 'ad' : 'bd')))); return; } // out by its door
+  if (r === 'l1' && inRect([37, 25, 49, 37], p.x, p.z)) for (const id of ['door', 'l1sd']) add(p, ids.get(id), 'door', far(p, ids.get(id)));
+  if (r === 'l2' && p.z < 10.2 && p.x > 22 && p.x < 29.5) for (const id of ['brIn', 'brDoor']) if (clear(sim, p, ids.get(id))) add(p, ids.get(id), 'bridge', far(p, ids.get(id)));
+  for (const [ax, c0, lo, hi, on] of HALLS) { const c = ax === 'x' && c0 === NW[1] ? lane(r) : c0, q = ax === 'x' ? make(clamp(p.x, lo, hi), y, c) : make(c, y, clamp(p.z, lo, hi)); q.view = r; q.hall = r + ax + c; add(p, q, 'hall', far(p, q) * (clear(sim, p, q) ? 1.3 : 2.4)); for (const k of on) add(q, ids.get(r + k), 'hall', far(q, ids.get(r + k))); }
 }
 function path(from, to, o) { // [{ n, kind }] from the first point to the last, or null
   let no = nodes.length; const extra = new Map(), pt = (x, y, z) => ({ i: no++, x, y, z, view: viewAt(x, y, z) }), add = (a, b, kind, m) => { for (const [p, q] of [[a, b], [b, a]]) (extra.get(p) || extra.set(p, []).get(p)).push({ n: q, kind, m }); };
@@ -121,7 +124,7 @@ export function route(from, to, o = {}) {
       : l.kind === 'office' ? (z.id === 'office' || inOffice(z) ? 'Up the steps on the south side and in at the front door.' : 'Out at the front door and down the steps.')
       : l.kind === 'aid' ? (inAid(z) ? 'Up the steps on the south side of the first aid trailer and in at the door.' : 'Out at the door and down the steps.')
       : l.kind === 'pit' ? `${z.y < -2 ? 'Down' : 'Up'} the timber stair in the south-east corner of the pit.` : l.kind === 'tower' ? `Stair tower 1, on the west side of the steel, ${z.y > a.y ? 'up' : 'down'} to ${z.y > 7 ? 'the third floor of the wing' : z.y > 3 ? 'the second floor of the wing' : 'the ground'}.`
-      : l.kind === 'bridge' ? (z.z < a.z ? 'North through the plywood door and out on the link bridge.' : 'Back along the link bridge and in through the plywood door.') : l.kind === 'ward' ? (z.z < a.z ? 'Through doors 1 and 2 at the north end into the hospital corridor.' : 'Back through doors 2 and 1 onto the bridge.')
+      : l.kind === 'bridge' ? (z.z < a.z ? 'North through the plywood door and out on the link bridge.' : 'Back along the link bridge and in through the plywood door.') : l.kind === 'ward' ? (z.z < a.z ? 'Open door 1 at the north end, shut it behind you, then open door 2. Behind it is the hospital corridor.' : 'Back through door 2 and door 1 onto the bridge. One at a time.')
       : l.kind.startsWith('stair ') ? (() => { const up = z.y > a.y, n = Math.abs(num(z.view) - num(l.pts.find((p) => p.stair)?.view || a.view)), name = LEVELS[z.view].name, on = stairOf(a) && Math.abs(a.y - LEVELS[a.view].y) > .5; return on ? `Stay on ${l.kind}, ${up ? 'up' : 'down'} to ${name}.` : `${cap(l.kind)}, by line ${LINE[l.kind]}, ${up ? 'up' : 'down'} ${n} level${n > 1 ? 's' : ''} to ${name}.`; })()
       : next?.kind.startsWith('stair ') ? `${then}${m} m ${dir} to ${next.kind}, by line ${LINE[next.kind]}.` : next?.kind === 'door' ? `${then}${m} m ${dir} to the main entrance.` : `${then}${m} m ${dir}${l.kind === 'hall' && m > 12 && !last ? ' along the corridor' : ''}.`;
   });

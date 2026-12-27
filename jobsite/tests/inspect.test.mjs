@@ -1,6 +1,6 @@
 // Inspection rules without a browser: marking, place names, back-check outcomes and the list of visible repairs.   node --test tests/inspect.test.mjs
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path';
-import { mark, locate, areaAt, AREAS } from '../src/systems/inspect_rules.js'; import { agreed, fixState, visibleFix } from '../src/systems/inspect.js'; import { FIXES } from '../src/systems/inspect_fixes.js';
+import { mark, locate, areaAt, AREAS } from '../src/systems/inspect_rules.js'; import { agreed, fixState, visibleFix } from '../src/systems/inspect.js'; import { FIXES, AGREED } from '../src/systems/inspect_fixes.js';
 const src = path.resolve(import.meta.dirname, '../src'), read = (d) => fs.readdirSync(path.join(src, d)).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(src, d, f), 'utf8')).join('\n');
 const item = (o) => ({ id: 'x', title: 'Thing', kind: 'hazard', category: 'safety', severity: 2, trade: 'concrete', action: 'conversation', fix: 'Clean the edge.', ...o }), full = (d, o = {}) => ({ what: { ok: true }, action: d.action, trade: d.trade, sev: d.severity, ...o });
 
@@ -25,6 +25,10 @@ test('back-check: hazards are never hidden behind a finish, and what is agreed i
 test('a repair shows only when it was really made', () => {
   let good = 0, bad = 0; for (let i = 0; i < 300; i++) { const d = item({ id: 'r' + i, kind: 'deficiency', category: 'quality' }), s = fixState(d, 0), v = visibleFix(d, { st: 'ready', round: 0 }); if (s.bad === 'untouched' || s.bad === 'half') { bad++; assert.equal(v, false); } else { good++; assert.equal(v, true); } assert.equal(visibleFix(d, { st: 'open', round: 0 }), false); }
   assert.ok(good && bad); assert.equal(visibleFix(item({ kind: 'good' }), { st: 'closed' }), false);
+});
+test('what was agreed: written lines belong to real items and read like one', () => {
+  const world = read('world') + read('machines') + read('systems'); for (const [id, t] of Object.entries(AGREED)) { assert.ok(world.includes(`'${id}'`), id + ' is not in the world'); assert.match(t, /^[A-Z].{15,150}[.]$/s, id); assert.ok(!t.includes('\u2014')); }
+  assert.match(agreed({ id: 'str-hoistway-l5', fix: 'Keep people back.' }), /mid rail/);
 });
 test('every visible repair belongs to an item in the world, with boxes the right way round', () => {
   const world = read('world') + read('machines') + read('systems'); assert.ok(Object.keys(FIXES).length > 180);

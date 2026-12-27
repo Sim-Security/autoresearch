@@ -18,7 +18,7 @@ import { LEVELS } from '../config.js';
 import { rng } from '../core/rng.js';
 import { ACTIONS, SEVERITY, FIX_TIME, NOTHING, TRADES_NAME, actionOf, answerOptions, tradeOptions, crewOf, locate, absMinutes, siteDate, siteClock, mark } from './inspect_rules.js';
 import { CSS } from './inspect_css.js';
-import { createRepairs } from './inspect_repairs.js';
+import { createRepairs } from './inspect_repairs.js'; import { AGREED } from './inspect_fixes.js';
 
 const REACH = 12, FIRST_NO = 232, HINT_AFTER = 75, HINT_FOR = 30, MEM = 60;
 const SEE_THROUGH = new Set(['glass', 'chainlink', 'debrisNet', 'snowFence', 'rebar', 'poly']);
@@ -173,7 +173,7 @@ function resultView(d, a, res, ph, f) {
 const ODD = { photo: ['The new piece is a slightly different shade. The label says it is the same product from a newer batch.', 'There is dust and a boot print on it. The repair underneath is sound.'], paper: ['The date on the tag is written the wrong way round. The photo and the name are there.', 'The photo on the tag is crooked and a little dark, but you can see the finished repair and who did it.'] };
 const HIDDEN = new Set(['drywall', 'medical-gas', 'firestopping', 'steel-studs', 'plumbing', 'electrical', 'fire-alarm', 'low-voltage', 'medical-equipment', 'rebar', 'insulation', 'hvac', 'sprinkler', 'pipefitting', 'concrete', 'structural-steel']);
 const FIRST_AID = /^(stop|hold|keep|do not|don.t|nobody|no one|machines off|clear|close the (area|line|lobby)|raise|stand there|everybody|leave|block|take the blame|photograph|get (him|them|the)|bring him|barricade|tape it off|tag|pump off|out they|warn|call|send|put the area|then|area|quarantine|issue)\b/i;
-export const agreed = (d) => { const all = (d.fix || '').split(/(?<=[.!?])\s+/).filter(Boolean); return all.find((t) => t.length > 24 && !FIRST_AID.test(t)) || all[0] || ''; };
+export const agreed = (d) => { if (AGREED[d.id]) return AGREED[d.id]; const all = (d.fix || '').split(/(?<=[.!?])\s+/).filter(Boolean); return all.find((t) => t.length > 24 && !FIRST_AID.test(t)) || all[0] || ''; };
 export function fixState(d, round = 0) {
   const r = rng(`fix-${d.id}-${round}`), work = d.kind === 'deficiency' || d.kind === 'clash', wrong = ['untouched', 'half', ...(work ? ['next'] : []), ...(work && HIDDEN.has(d.trade) ? ['covered'] : [])]; const bad = round === 0 && r() < .36 ? r.pick(wrong) : null, odd = !bad && r() < .45 ? r.pick(work ? ['photo', 'paper'] : ['paper']) : null; const plan = agreed(d);
   const rows = [

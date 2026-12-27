@@ -220,7 +220,7 @@ export const CREW = {
       ['What do you check before a delivery?', 'The way in. Every door, every corner, the lift, what the floor can carry. Then power, water, air. Then I check who has the key.'],
       ['Why is there a steel plate in the ceiling?', 'A boom hangs from it with half a tonne of screens and gas, and a surgeon pulls on it all day. The plate has to be there before the ceiling. After the ceiling, it is a different job.']], bye: 'Please do not sit on the crate.' } },
   'crane-rigging': {
-    bark: ['Load is coming. Out from under.', 'Tag line. Hold it, do not wrap it.', 'That sling has a cut in it. Bin.', 'Up a hand. Stop. Look.', 'If you cannot see me, stop.', 'Fist up. Everybody stops.', 'Hook closed? Show me.'],
+    bark: ['Load is coming. Out from under.', 'Tag line. Hold it, do not wrap it.', 'That sling has a cut in it. Bin.', 'Up a hand. Stop. Look.', 'If you cannot see me, stop.', 'Arm out, palm down. Everybody stops.', 'Hook closed? Show me.'],
     talk: { open: 'My job is to be boring. If something exciting happens to a load, I did it wrong ten minutes earlier.', asks: [
       ['What are you looking at on that sling?', 'The tag, so I know what it can carry. Then cuts, burns, broken stitches. If the tag is gone, the sling is gone. It may be perfect, but nobody can tell me so.'],
       ['How do you know where the middle of a load is?', 'I guess, then I lift it a hand off the ground and look. If one side stays down, I guessed wrong. We put it back and move the slings. No shame in that.']],

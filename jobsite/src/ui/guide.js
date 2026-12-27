@@ -59,15 +59,15 @@ export function createGuide(sim) {
     }
     const legs = r.legs, on = (k) => legs[k]?.kind || ''; if (!legs.length || (legs.length === 1 && !on(0) && r.points.length < 3)) return null;
     // ---- outside, and through the doors of the trailers and the building: from point to point
-    const upTo = legs.findIndex((l) => l.view !== a), named = (k) => NAME[on(k)] || NAME[on(k + 1)] || null;
+    const upTo = legs.findIndex((l) => l.view !== a), up = P.y > GRADE + .3, name = (k) => (/^(office|aid)$/.test(on(k)) && legs[k].at[1] < GRADE + .3 ? (up ? 'Way out' : null) : NAME[on(k)]), named = (k) => name(k) || name(k + 1) || null; // going out of a trailer its door is the way out
     if (a === 'site') {
       const deck = P.y > GRADE + .25 && P.y < 2 && DECKS.find((k) => inRect(k.r, p[0], p[1])); if (deck) return inRect(deck.hut, t[0], t[1]) ? say(deck.door, P.y, deck.name, r.metres) : say(deck.foot, GRADE, 'Way out', r.metres);
       const list = r.points.filter((q, i, all) => !i || hyp(q[1] - all[i - 1][1], q[2] - all[i - 1][2]) > .1), stop = list.findIndex((q) => q[0] !== 'site'), way = (stop < 0 ? list : list.slice(0, stop + 1)).map((q) => [q[1], q[2]]); let i = 1;
       for (let k = way.length - 1; k > 1; k--) { const q = foot(p, way[k - 1], way[k]); if (hyp(q[0] - p[0], q[1] - p[1]) < 2.4 && !walled(p[0], p[1], q[0], q[1], P.y)) { i = k; break; } } // already on that stretch, or beside it
       while (i < way.length - 1 && hyp(way[i][0] - p[0], way[i][1] - p[1]) < 1.1) i++; if (i === way.length - 1 && stop < 0) return null; const q = way[i];
       if (P.y > 3) return inRect(SITE.steelWing, p[0], p[1], 3.2) && T.y < P.y - 3 && hyp(q[0] - p[0], q[1] - p[1]) > 3 ? say(q, P.y, 'Stair tower 1, down', r.metres) : null; if (T.y > 3 && hyp(TOWER[0] - p[0], TOWER[1] - p[1]) < 3.5) return null; // up on something, or about to climb
-      let label = /^(office|aid)$/.test(on(0)) && P.y > GRADE + .3 ? (legs[0].at[1] > GRADE + .3 ? NAME[on(0)] : 'Way out') : null; legs.forEach((l, k) => { if (!label && hyp(l.at[0] - q[0], l.at[2] - q[1]) < 2.6) label = named(k); });
-      return say(q, inRect(SITE.pit, ...q, -.5) ? SITE.pitDepth : P.y > GRADE + .3 && hyp(q[0] - p[0], q[1] - p[1]) < 3 ? P.y : GRADE, label || NAME[on(0)] || null, r.metres);
+      let label = up ? name(0) : null; legs.forEach((l, k) => { if (!label && hyp(l.at[0] - q[0], l.at[2] - q[1]) < 2.6) label = named(k); });
+      return say(q, inRect(SITE.pit, ...q, -.5) ? SITE.pitDepth : DECKS.some((k) => inRect(k.hut, ...q, .1) || inRect(k.r, ...q)) ? SITE.gcTrailer.floor : GRADE, label || name(0) || null, r.metres);
     }
     // ---- inside
     const floor = yOf(a), north = r.points.filter((q) => q[0] === a && !hall(q[2])).map((q) => [q[1], q[2]]); // points on the link bridge
@@ -80,8 +80,9 @@ export function createGuide(sim) {
     if (!hall(t[1])) { const list = [...inside(p, a, [25.6, 9.4]), [25.4, .8], ...north], i = lead(p, list, floor); return i >= list.length - 1 ? null : say(list[i], floor, i >= list.length - north.length - 3 ? 'Link bridge' : null, r.metres); }
     if (flat < 1.5 || !walled(p[0], p[1], t[0], t[1], floor)) return null; const list = inside(p, a, t), i = lead(p, list, floor); return i >= list.length - 1 ? null : say(list[i], floor, null, length(p, list.slice(i)));
   }
-  return function guide(slot, target, dt) {
-    let s = slots.get(slot); if (!s) slots.set(slot, s = { t: 0, res: null, x: 1e9, y: 0, z: 0, fails: 0 }); s.t -= dt; if (s.t > 0 && Math.abs(target.x - s.x) + Math.abs(target.y - s.y) + Math.abs(target.z - s.z) < 2) return s.res;
-    s.t = .6; s.x = target.x; s.y = target.y; s.z = target.z; if (s.fails > 3) return (s.res = null); try { s.res = plan(sim.player.pos, target); } catch (e) { s.res = null; if (!s.fails++) sim.fault('guide', e); } return s.res;
+  return function guide(slot, at, dt) {
+    let s = slots.get(slot); if (!s) slots.set(slot, s = { t: 0, res: null, fails: 0, x: 1e9, y: 0, z: 0, px: 1e9, py: 0, pz: 0 }); const p = sim.player.pos; s.t -= dt;
+    if (s.t > 0 && Math.abs(at.x - s.x) + Math.abs(at.y - s.y) + Math.abs(at.z - s.z) < 2 && Math.abs(p.x - s.px) + Math.abs(p.y - s.py) + Math.abs(p.z - s.pz) < 3) return s.res; // look again when the target moved or you were taken somewhere
+    s.t = .6; s.x = at.x; s.y = at.y; s.z = at.z; s.px = p.x; s.py = p.y; s.pz = p.z; if (s.fails > 3) return (s.res = null); try { s.res = plan(p, at); } catch (e) { s.res = null; if (!s.fails++) sim.fault('guide', e); } return s.res;
   };
 }

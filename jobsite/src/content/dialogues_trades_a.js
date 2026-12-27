@@ -189,7 +189,7 @@ export const PEOPLE_A = {
       ['What does the red box mean?', 'Landing zone. The load comes down and people stay out. Not at the edge of it. Out. A sling that breaks doesn\'t just fall. It whips.'],
       ['What is the rope on the load for?', 'Tag line. It keeps a long load from spinning. You hold it. You never wrap it round your hand. If the load wants to go, let the rope go. Ropes are cheap.']] },
     need: { q: 'What can I do for you?', a: 'Three people waved at Walt this morning. One of them was saying hello. I need everybody up here to know there\'s one signal person, and it\'s me.', ask: [
-      ['Show the signals at tomorrow\'s briefing, and I will say it with you: one person signals, anybody can stop.', 'Anybody can stop. You remembered the second half. Most people only tell them to keep their hands down, and then nobody dares to raise a fist.', 1, { safety: 2, team: 1 }],
+      ['Show the signals at tomorrow\'s briefing, and I will say it with you: one person signals, anybody can stop.', 'Anybody can stop. You remembered the second half. Most people only tell them to keep their hands down, and then nobody dares to give the stop.', 1, { safety: 2, team: 1 }],
       ['If somebody knows the right signal and has a better view than you, what is the harm?', 'That two right signals from two people make one wrong one. He shows left, I show down, and Walt has half a second to choose.', 0, { safety: -2 }],
       ['I will ask the forepersons to pass it on to their crews before the pour.', 'By Thursday that\'ll be "Tess doesn\'t like waving". They need to see my hands, once. It takes five minutes.', .5, {}]] },
     back: { q: 'Go on, test me.', a: 'Blind pick. I\'m on the radio. Down, two metres, one metre. Then nothing. No voice at all. What does Walt do?', ask: [
@@ -202,7 +202,7 @@ export const PEOPLE_A = {
       ['Why does the sling angle matter?', 'The flatter the slings, the harder they pull. Hanging straight, two legs share the load. Spread them wide enough and each leg pulls as hard as the whole load. So I use longer slings. Costs nothing.']] },
     tell: { q: 'What should I remember from you?', a: 'When you want to say "just quickly", close your mouth and count to three. I\'ve filled in forms about "just quickly". And learn the stop signal. The others you can look up. That one you need in your sleep.' },
     bye: 'Back the way you came. Eyes up.',
-    bark: ['Load coming. Out of the box, please.', 'One signal person. That\'s me.', 'Fist up means stop. Anybody can do it.'],
+    bark: ['Load coming. Out of the box, please.', 'One signal person. That\'s me.', 'Arm out, palm down, swinging: stop. Anybody can do it.'],
   },
   'scaf-manu': { // runs the hoist like a bus line, knows every name, counts braces
     learn: 'trade-scaffold',

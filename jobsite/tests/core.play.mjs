@@ -1,4 +1,5 @@
-// Core gameplay physics: rigid-body props, carrying and throwing, moving platforms, ladders, tap input.
+// Core gameplay physics: rigid-body props, carrying and throwing, moving platforms, ladders, tap input. Needs the empty site, its test floor stands where Level 1 is:
+//   node tools/play.mjs tests/core.play.mjs --size 844x390 --query "skip=1&fresh=1&q=low&only=materials"
 export default async ({ page, sim, step, log }) => {
   const ok = (name, c, v) => { log((c ? 'PASS ' : 'FAIL ') + name, JSON.stringify(v)); if (!c) throw new Error(name); };
   await sim(() => {

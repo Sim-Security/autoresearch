@@ -508,7 +508,7 @@ P('sched-grace', {
     ["No, wind is always our own problem.", "That's too kind of you. If it was really unusual and you gave notice in time, it can count. Read the contract before you give days away."]],
   job: ["The longest chain of things that can't wait for each other. Today: pour fourteen, the rest of the structure, the roof, then heat and permanent power, then the tests. If you're not on it, please finish on time anyway.",
     ["What is float?", "The days a task can slip before it hurts somebody else. Everybody thinks it belongs to them. It belongs to whoever uses it first, so I guard it.", { best: 1 }],
-    ["Can the path change?", "Every month. The switchgear is five days away from joining it. Watch the thing in second place, that's where the surprises live."]],
+    ["Can the path change?", "Every month. The switchgear is eight working days away from joining it. Watch the thing in second place, that's where the surprises live."]],
   wish: ["With the thing it depends on. \"The nineteenth\" is a number. \"The nineteenth, if the inspection is on the sixteenth\" is a date.",
     ["And when I'm not sure?", "Then give me two dates: the one you hope for, and the one you'd bet your lunch on. I use the second one.", { best: 1, schedule: 1 }],
     ["I would round it up to be safe.", "Everybody does. The foreperson adds a week, you add a week, Ray adds two. In the end nobody knows what's real. Give me the true one, and let me hold the reserve."]],
@@ -1096,12 +1096,13 @@ export default {
     this.update(0, sim);
   },
   // Floors are built when the player gets there, so people keep arriving. Each one gets their own conversation; a zone's local one becomes a question inside it.
-  // A mission may already have lent somebody its own conversation: then this waits until the mission has given it back.
+  // Name, title and company count from the first moment. Only the conversation waits, when a mission has lent somebody its own.
   update(dt, sim) {
     const list = sim.npc.list, last = list[list.length - 1]; if (this.seen === list.length && this.last === last) return; let waiting = false;
     for (const n of list) {
-      if (n.lead || !PEOPLE[n.id]) continue; const given = n.dialogue; if (given && given !== n.id && (/^m[a-z]-/.test(given) || sim.missions?.active?.step?.dialogue === given)) { waiting = true; continue; }
-      n.lead = true; if (given && given !== n.id) n.siteTalk = given; n.dialogue = n.id; [n.job, n.company] = TITLES[n.id] || [n.job, n.company];
+      if (n.lead || !PEOPLE[n.id]) continue; [n.job, n.company] = TITLES[n.id] || [n.job, n.company];
+      const given = n.dialogue; if (given && given !== n.id && (/^m[a-z]-/.test(given) || sim.missions?.active?.step?.dialogue === given)) { waiting = true; continue; }
+      n.lead = true; if (given && given !== n.id) n.siteTalk = given; n.dialogue = n.id;
     }
     this.last = last; this.seen = waiting ? -1 : list.length;
   },

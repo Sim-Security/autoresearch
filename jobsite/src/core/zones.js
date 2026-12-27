@@ -52,7 +52,7 @@ export function createZones(sim) {
       const outside = !active || active.exterior, q = sim.engine.quality, all = sim.engine.showAll;
       // Floors seen from outside. From the ground you only look a few metres past a slab edge, so the higher floors are left empty behind the glass.
       const peek = new Set(); if (outside) {
-        const near = []; for (const z of list) { if (!z.bounds || z.exterior || !z.nearDistance) continue; const b = z.bounds, d = dist(b, cam), keep = z.visible ? 1.1 : 1; if (d >= z.nearDistance * (q.near ?? 1) * keep) continue; const flat = Math.hypot(Math.max(b.min[0] - cam.x, 0, cam.x - b.max[0]), Math.max(b.min[2] - cam.z, 0, cam.z - b.max[2])), off = Math.max(b.min[1] - cam.y, cam.y - b.max[1], 0); if (off > 0 && (z.openTop ? flat / off * keep < 1.5 : 4.2 * flat / off * keep < 4.5)) continue; if (z.openTop && q.floors > 1) peek.add(z); else near.push([d * (z.visible ? .9 : 1), z]); }
+        const near = []; for (const z of list) { if (!z.bounds || z.exterior || !z.nearDistance) continue; const b = z.bounds, d = dist(b, cam), keep = z.visible ? 1.1 : 1; if (d >= z.nearDistance * (q.near ?? 1) * keep) continue; const flat = Math.hypot(Math.max(b.min[0] - cam.x, 0, cam.x - b.max[0]), Math.max(b.min[2] - cam.z, 0, cam.z - b.max[2])), off = Math.max(b.min[1] - cam.y, cam.y - b.max[1], 0); if (off > 0 && (z.openTop ? flat / off * keep < 1.5 : 4.2 * flat / off * keep < 7)) continue; if (z.openTop && q.floors > 1) peek.add(z); else near.push([d * (z.visible ? .9 : 1), z]); }
         near.sort((x, y) => x[0] - y[0]); for (const [, z] of near.slice(0, q.floors ?? 2)) peek.add(z);
       }
       for (const z of list) {

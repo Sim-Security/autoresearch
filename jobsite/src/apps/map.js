@@ -6,7 +6,7 @@ import { Pen, drawPen, SheetView, INK, WHITE, RED, BLUE, GREEN, HL, FACE } from 
 import { floor, drawWalls, drawDoor, drawShell } from './drawings_plan.js';
 import { PLACES, placeById, viewAt, gridName, isInside, onBridge, route, safeSpot, arrive, aimOf, BRIDGE } from './map_places.js';
 import { offered, xyz, belong, settle } from './map_stand.js';
-import { stairAt } from './map_ways.js';
+import { stairAt, straightTo } from './map_ways.js';
 export { PLACES, safeSpot };
 
 const LV = ['l6', 'l5', 'l4', 'l3', 'l2', 'l1', 'b1'], ORDER = ['site', ...LV];
@@ -212,10 +212,11 @@ export default {
     let on = null; // the walk you are on: { t, job, follow(), said, next, wait }
     const here = () => xyz(sim.player.pos), say = (text, title) => sim.ui.toast(text, { title, icon: 'target', ms: 6500 });
     function guide(first) { // where are we on the way, and what comes next?
-      const w = api.waypoint, p = here(); const to = on.follow?.(); if (to) w.at = to; w.stair = stairAt(p) || w.stair; const r = route(p, w.at, { sim, prefer: w.stair }), leg = r.legs[0]; w.stair ||= r.stair; if (!leg) return r; const key = leg.kind + leg.text.replace(/\d+ m\b/g, '');
+      const w = api.waypoint, p = here(); const to = on.follow?.(); if (to) { if (Math.hypot(to[0] - w.at[0], to[2] - w.at[2]) > 1) on.rest = null; w.at = to; } w.stair = stairAt(p) || w.stair; const r = route(p, w.at, { sim, prefer: w.stair }), leg = r.legs[0]; w.stair ||= r.stair; if (!leg) return r; const key = leg.kind + leg.text.replace(/\d+ m\b/g, '');
       const moved = !w.next || Math.hypot(w.next[0] - leg.mark[0], w.next[2] - leg.mark[2]) > .6 || Math.abs(w.next[1] - leg.mark[1]) > .6, fresh = on.said !== key; if (fresh && !first && ++on.wait < 2) return r; // it has to hold for two looks, or it flickers at a corner
-      on.wait = 0; w.next = leg.mark; w.step = leg.text; if (moved || fresh) sim.bus.emit('map:waypoint', { at: [...leg.mark], label: w.label, id: w.id, goal: [...w.at], step: leg.text });
-      if (fresh) { on.said = key; if (!first && !sim.ui.blocking) say(leg.text, w.title); } return r;
+      if (moved && w.next && on.rest != null) { const d = Math.hypot(p[0] - w.next[0], p[2] - w.next[2]); if (d > 1 && r.metres > d + on.rest - 2.5 && straightTo(sim, p, w.next)) return r; } // two ways are as good as each other: stay with the one you were told
+      if (moved) on.rest = /^(stair|tower|pit)/.test(leg.kind) ? null : route(leg.mark, w.at, { sim, prefer: w.stair }).metres; on.wait = 0; w.next = leg.mark; w.step = leg.text; if (moved || fresh) sim.bus.emit('map:waypoint', { at: [...leg.mark], label: w.label, id: w.id, goal: [...w.at], step: leg.text });
+      if (fresh) { const turn = on.kind !== leg.kind; on.said = key; on.kind = leg.kind; if (!first && !sim.ui.blocking && (turn || sim.elapsed - on.told > 7)) { on.told = sim.elapsed; say(leg.text, w.title); } } return r; // a new corner on the same path is shown by the marker, it does not need a message each time
     }
     const api = sim.map = {
       PLACES, places: PLACES, open: null, waypoint: null, route: (a, b, o) => route(a, b, { sim, ...o }), safeSpot: (at, yaw, o) => safeSpot(sim, at, yaw, o), standBy: (t) => arrive(sim, typeof t === 'string' ? placeById.get(t) : t), machines: () => machinesOf(sim),
@@ -223,7 +224,7 @@ export default {
       walkTo(t) {
         t = typeof t === 'string' ? placeById.get(t) : t; if (!t) return false; const o = sim.objective, job = nearBy(xyz(o?.at), t.at, 1.5) ? jobKey(o) : null, a = aimOf(sim, t), [x, y, z] = t.at;
         const feet = a.feet || (a.kind === 'machine' ? [x, under(...a.point), z] : a.kind === 'thing' ? [x, under(x, y - .1, z), z] : [x, y, z]); // signs hang on walls, but you walk to the floor under them
-        on = { t, job, wait: 0, follow: a.kind === 'person' ? () => { belong(sim, a.n); return a.n.hidden ? null : xyz(a.n.person?.pos || a.n.pos); } : null };
+        on = { t, job, wait: 0, told: sim.elapsed, follow: a.kind === 'person' ? () => { belong(sim, a.n); return a.n.hidden ? null : xyz(a.n.person?.pos || a.n.pos); } : null };
         api.waypoint = { at: [...feet], label: t.name, id: t.id || null, title: t.title || (job || t.kind === 'goal' ? 'This way' : 'Walk to ' + t.name), stair: job ? hinted(sim) : null }; const r = guide(true); if (!api.waypoint.next) sim.bus.emit('map:waypoint', { at: [...feet], label: t.name, id: t.id || null, goal: [...feet] });
         if (sim.ui.openApp === 'map') sim.ui.apps.close(); say(r.steps[0] || 'You are there.', api.waypoint.title); return true;
       },
