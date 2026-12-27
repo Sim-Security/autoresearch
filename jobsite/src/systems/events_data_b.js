@@ -34,7 +34,7 @@ export const EVENTS = [
     why: 'A person first, a gap in the fence second. If someone in slippers can get in, so can anyone. The barrier to an operating hospital needs a door that closes itself, a lock from their side and a daily check.' },
 
   { id: 'tv-crew', title: 'A camera at the gate', from: 'firstaid-omar', via: 'radio', place: 'ped-gate', learn: ['trade-owner', 'contract-gmp'], roles: ['project-manager', 'superintendent'],
-    when: { time: [450, 1010], day: [2] }, do: [['stage', 'camera']], say: 'Omar at the gate. Channel 4 is here with a camera. They ask if it is true that the hospital is late and that it costs taxpayers 40 million more. They are filming Luis while he waits for an answer from me.',
+    when: { time: [450, 1010], day: [2] }, do: [['stage', 'camera']], say: 'Omar at the gate. The local TV news is here with a camera. They ask if it is true that the hospital is late and that it costs taxpayers 40 million more. They are filming Luis while he waits for an answer from me.',
     options: [
       { t: 'Be friendly, say nothing. I come out, and I call Ruth now.', best: true, say: 'I have offered them coffee. Luis has been told to stop smiling at the camera.', fx: { team: 2 }, after: { in: 120, from: 'owner-ruth', say: 'I spoke to them. It was eleven days, not 40 million, and that is what they are broadcasting. Good that you called me first.', fx: { team: 2 } } },
       { t: 'I will tell them myself. We are only eleven days late, not more.', say: 'You just said eleven days late into a camera, boss.', fx: { team: -3 }, after: { in: 90, from: 'owner-ruth', say: 'I am watching you on television. Our board is watching too. We agreed that this comes from us.', fx: { team: -3, cost: -1 } } },
@@ -134,16 +134,16 @@ export const EVENTS = [
     miss: { say: 'Dee carried on until somebody told her to stop. It is now 17 rooms.', fx: { cost: -2, quality: -1 } },
     why: 'Wrong work with the right effort usually means a broken document trail. Stop, secure what each side was holding, and find the hole in the distribution before you talk about money. Then check who else is missing the same revision.' },
 
-  { id: 'rfi-answer', title: 'The answer to 0412', from: 'pc-jun', via: 'text', good: true, once: true, place: 'l4-clash', learn: ['process-rfi', 'process-mep-coordination'], roles: ['project-coordinator', 'field-coordinator', 'vdc'],
-    when: { time: [450, 1010], day: [2] }, say: 'Priya has answered RFI-0412! Duct goes down to 300 high at grid 4, drain stays, tray moves north. It is an email with a hand sketch. No stamp, no drawing number. Ben wants to start in an hour. Shall I pass it on?',
+  { id: 'rfi-answer', title: 'The answer to 0423', from: 'pc-jun', via: 'text', good: true, once: true, place: 'l4-corridor', learn: ['process-rfi', 'process-mep-coordination'], roles: ['project-coordinator', 'field-coordinator', 'vdc'],
+    when: { time: [450, 1010], day: [2] }, say: 'Priya answered RFI-0423, the east corridor! Duct goes down to 300 high at grid 6, the sprinkler main moves north. It is an email with a hand sketch. No stamp, no drawing number. Ben wants to start in an hour. Shall I pass it on?',
     options: [
-      { t: 'Send it to Ben for layout only. No cutting until it is signed.', best: true, say: 'I am calling Priya now for the stamp. Ben says he can lay out until three.', fx: { quality: 2, schedule: 2 }, after: { in: 90, say: 'Stamped, logged, sent to six trades. Sam is putting it in the model. 0412 is closed. I am having cake.', fx: { schedule: 1, team: 1 } } },
+      { t: 'Send it to Ben for layout only. No cutting until it is signed.', best: true, say: 'I am calling Priya now for the stamp. Ben says he can lay out until three.', fx: { quality: 2, schedule: 2 }, after: { in: 90, say: 'Stamped, logged, sent to six trades. Sam is putting it in the model. 0423 is closed. I am having cake.', fx: { schedule: 1, team: 1 } } },
       { t: 'Yes, tell him to go. We have waited long enough for this one.', say: 'He is already cutting.', fx: { schedule: 1, quality: -2 }, after: { day: 1, from: 'hvac-ben', say: 'The official answer came this morning. 325, not 300. I have nine pieces of duct here that nobody wants.', fx: { cost: -2, schedule: -1 } } },
       { t: 'Hold it back until it is official. A sketch is not an answer.', say: 'All right. Ben is asking me every ten minutes and I am not allowed to say why.', fx: { schedule: -1, team: -1 } }],
     miss: { say: 'Jun waited for the stamp and only then told Ben. Correct, and a day slow.', fx: { schedule: -1 } },
     why: 'A sketch is good for layout and bad for cutting. Share it early with a clear label, let the trade check it, and get the signed answer in the log the same day. Then tell everybody who touches that ceiling, not only the one who asked.' },
 
-  // ======== money and paper ====================================================================================
+  // ======== money and paper ============================================================================
   { id: 'fake-invoice', title: 'New bank details', from: 'pc-jun', via: 'text', place: 'gc-trailer', learn: ['doc-pay-application', 'contract-subcontracts'], roles: ['project-coordinator', 'project-manager'], weight: 1.2,
     when: { time: [450, 1010] }, say: 'Clearline has emailed: new bank account, please use it for this month\u2019s payment, 418,000. Letterhead looks right, signed by their accountant. Accounting pays out at 15:00 and wants a yes from us.',
     ask: [{ t: 'Which address did it come from?', say: 'clearline-glazing.co. Hm. Usually it ends in .com. I did not see that until now.' }],
@@ -164,13 +164,13 @@ export const EVENTS = [
     miss: { say: 'The eight tapers did not come back in the morning. Level 1 has a very quiet corridor.', fx: { schedule: -2, team: -1 } },
     why: 'Unpaid people three levels down still stop your job, and in most places they can put a lien on it. Listen, get the paper, promise only a time for your answer. The fix runs through the contract chain, for example a joint cheque.' },
 
-  { id: 'switchgear-slip', title: 'PO-0117 slips again', from: 'pc-jun', via: 'phone', place: 'b1-south', once: true, learn: ['process-procurement', 'schedule-critical-path', 'process-temporary-services'], roles: ['project-coordinator', 'project-manager', 'scheduler'], weight: 1.2,
-    when: { time: [460, 960], day: [2] }, say: 'The switchgear factory just wrote. Another three weeks. That would be the third slip. They say a breaker frame is missing. If so, permanent power on 15 March is gone. Do we tell the owner now, or wait for the new date in writing?',
+  { id: 'roof-units', title: 'The roof units slip', from: 'pc-jun', via: 'phone', place: 'gc-trailer', once: true, learn: ['process-procurement', 'schedule-critical-path', 'trade-hvac'], roles: ['project-coordinator', 'project-manager', 'scheduler'], weight: 1.2,
+    when: { time: [460, 960], day: [2] }, say: 'The factory for our roof units just wrote. AHU-3 and AHU-4 are three weeks late, they say a fan wheel is missing. Those two feed the operating rooms. Do we tell the owner now, or wait for the new date in writing?',
     ask: [{ t: 'Has anybody seen it with their own eyes?', say: 'No. We only ever get emails. The factory is a five hour drive away.' }],
     options: [
-      { t: 'Tell Ruth today what we know, and send Sunny to the factory.', best: true, say: 'I will ask Sunny for his best pair of eyes. And I am writing to Ruth now, two sentences.', fx: { schedule: 2, team: 2, cost: -1 }, after: { day: 2, from: 'elec-sunny', say: 'I was at the factory. The frame is there. It was standing behind the wrong order. They are shipping one week late, not three.', fx: { schedule: 2 } } },
+      { t: 'Tell Ruth today what we know, and send Ben to the factory.', best: true, say: 'Ben drives out tomorrow, he likes factories. And I am writing to Ruth now, two sentences.', fx: { schedule: 2, team: 2, cost: -1 }, after: { day: 2, from: 'hvac-ben', say: 'I was at the factory. The fan wheel is there, it was tagged for the wrong order. They ship one week late, not three.', fx: { schedule: 2 } } },
       { t: 'Wait for the date in writing. No need to upset anybody yet.', say: 'All right. I will put it on the list for next week.', fx: { schedule: -2 }, after: { day: 2, from: 'owner-ruth', say: 'The factory\u2019s salesman told me about the three weeks. At a dinner. Why did I hear that from him?', fx: { team: -4 } } },
-      { t: 'Send the factory a formal notice of delay with damages today.', ok: true, say: 'It goes out. That protects us. It does not build a breaker frame, though, so somebody should still call them.', fx: { cost: 1, team: -1 } }],
+      { t: 'Send the factory a formal notice of delay with damages today.', ok: true, say: 'It goes out. That protects us. It does not build a fan, though, so somebody should still call them.', fx: { cost: 1, team: -1 } }],
     miss: { say: 'Jun told Dana, and Dana told Ruth. They asked where you were.', fx: { team: -1 } },
     why: 'Bad news keeps getting worse with age. Tell the owner early, with what you know, what you do not know and when you will. Then go and look: a factory visit finds in one hour what twenty emails hide.' },
 
@@ -208,7 +208,7 @@ export const EVENTS = [
     when: { time: [540, 990], kpi: { schedule: [50, 100] } }, say: 'Rosa. You will not believe it: Level 3 south is done. Two days early, tested, cleaned up. My people want to know what now. And Tasha is not coming until Monday, because that is when it was planned.',
     ask: [{ t: 'Can Tasha come earlier?', say: 'I asked. She could move four people tomorrow, if the board gets a hoist slot.' }],
     options: [
-      { t: 'Walk it with Tasha today and sign it over. I get her a hoist slot.', best: true, say: 'She is coming down in ten minutes. And bring the thank you in person, they do not believe me.', fx: { schedule: 3, team: 2 }, after: { day: 1, from: 'dry-tasha', say: 'First boards were up at eight. I have never started a floor early in this building. What do I do with this feeling?', fx: { schedule: 1, team: 1 } } },
+      { t: 'Walk it with Tasha today and sign it over. I get her a hoist slot.', best: true, say: 'She is coming down in ten minutes. And come and tell my people yourself, they do not believe me.', fx: { schedule: 3, team: 2 }, after: { day: 1, from: 'dry-tasha', say: 'First boards were up at eight. I have never started a floor early in this building. What do I do with this feeling?', fx: { schedule: 1, team: 1 } } },
       { t: 'Good, then we have two days in reserve. Tasha comes on Monday.', say: 'And until Monday it stands empty. I will put a sign on it: reserve.', fx: { schedule: -1 } },
       { t: 'Then move your whole crew to Level 4 and start there right away.', say: 'Level 4? Where the duct and the drain are fighting for the same hole? My people are fast, but they are not magicians.', fx: { quality: -2, schedule: -1 } }],
     miss: { say: 'Rosa sent her crew to another site for two days. The floor is empty.', fx: { schedule: -1 } },

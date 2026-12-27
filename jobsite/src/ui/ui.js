@@ -53,7 +53,7 @@ export function createUI(sim) {
       const ic = o.icon || { good: 'check', bad: 'x', warn: 'warn' }[o.kind];
       const el = h('div', { class: 'toast toast-' + (o.kind || 'info'), role: 'status' }, ic && h('i', { class: 'toast-i' }, icon(ic, 20)), h('div', { class: 'toast-t' }, o.title && h('strong', null, o.title), h('span', null, text)));
       const same = [...layers.toast.children].find((x) => x.textContent === el.textContent && !x.classList.contains('out')); if (same) same.remove();
-      layers.toast.append(el); while (layers.toast.children.length > 3) layers.toast.firstChild.remove(); setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 350); }, o.ms || Math.max(3800, 1600 + String(text).length * 45)); return el;
+      layers.toast.append(el); while (layers.toast.children.length > (innerHeight > 600 && innerWidth > innerHeight ? 3 : 2)) layers.toast.firstChild.remove(); setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 350); }, o.ms || Math.max(3800, 1600 + String(text).length * 45)); return el;
     },
     // {title, kicker, body: Node|string|Node[], actions:[{label, kind:'primary|danger|plain|go', value, onClick, keep:true}], wide, tall, dismiss:true, onClose}
     modal(o) {

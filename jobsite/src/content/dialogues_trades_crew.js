@@ -9,18 +9,18 @@ export const CREW = {
       ['How do you know the first point is right?', 'I do not trust one point. I set up on two, shoot a third that I already know, and see if I land on it. If not, one of them moved. Usually somebody parked on it.'],
       ['What do the numbers beside the line mean?', 'Grid name, offset, date, initials. "One metre off C" means the wall is not here, it is one metre that way. People have built on the offset line. It was a lovely wall.']],
       pick: { q: 'Is something wrong?', a: 'My benchmark has a fresh scratch on it. It might have been hit. The framers want their lines in twenty minutes. Do I use it?', ask: [
-        ['No. Check it against another one first. I will tell the framers it is an hour.', 'Thank you. An hour now, or eight walls next week.', 1, { quality: 1 }],
-        ['It is only a scratch. Use it, they are waiting.', 'Then please write your name on the line instead of mine.', 0, { quality: -1 }],
-        ['Mark it with a question mark and carry on.', 'Nobody reads the question mark. They read the line.', .5, {}]] }, bye: 'Go around the tripod. No, the other way around.' } },
+        ['Not until you have checked it against another one. I will tell the framers it takes an hour.', 'Thank you. An hour now, or eight walls next week.', 1, { quality: 1 }],
+        ['It is only a scratch. Use it, they are waiting, and you can check it afterwards.', 'Then please write your name on the line instead of mine.', 0, { quality: -1 }],
+        ['Set out the lines, but mark them with a question mark until you have checked.', 'Nobody reads the question mark. They read the line.', .5, {}]] }, bye: 'Go around the tripod. No, the other way around.' } },
   'earthworks': {
     bark: ['Truck is backing. Look first.', 'Hand digging near the paint. Slowly.', 'Stay up there, please. It is soft at the edge.', 'Mud on the road is a phone call from the city.', 'Bucket down, engine off, then we talk.', 'Another load. Eleven to go.'],
     talk: { open: 'Stand where I can see you. Good. When the arm swings, the back of the machine swings as well, and that side has no window.', asks: [
       ['How do I walk past a machine safely?', 'Wait until the operator looks at you and puts the bucket on the ground. Then go. A wave from you is a question. A bucket on the ground is an answer.'],
       ['Why do you compact it in thin layers?', 'The roller only squeezes the top. Put a metre in at once and the bottom stays loose. Then the road sinks in spring, exactly in front of the emergency entrance.']],
       pick: { q: 'What is that yellow tape down there?', a: 'Good question. That is the tape somebody lays above a pipe. The drawing says there is nothing here. My next bucket is right on it.', ask: [
-        ['Stop there. Dig it out by hand and call the locator back before the machine moves.', 'Hands it is. A drawing has never hit a gas line, only a bucket has.', 1, { safety: 2 }],
-        ['It is probably an old one. Go carefully.', 'Carefully with one tonne of steel. I would rather have a shovel and an hour.', 0, { safety: -2 }],
-        ['Move two metres over and dig there.', 'And the pipe just stops here? It goes somewhere. Better to know where.', .5, { safety: -1 }]] }, bye: 'Go round behind the fence.' } },
+        ['Stop there. Dig by hand, and call the locator back.', 'Hands it is. A drawing has never hit a gas line, only a bucket has.', 1, { safety: 2 }],
+        ['It is probably an old one, if it is not on the drawing. Go carefully and keep watching.', 'Carefully with one tonne of steel. I would rather have a shovel and an hour.', 0, { safety: -2 }],
+        ['Move two metres over and dig there. We can come back to this spot tomorrow.', 'And the pipe just stops here? It goes somewhere. Better to know where.', .5, { safety: -1 }]] }, bye: 'Go round behind the fence.' } },
   'piling-shoring': {
     bark: ['Lagging goes in the same day we dig it.', 'Do not store anything along that edge.', 'The wall moved two millimetres. That is allowed.', 'Water behind the boards is not your friend.', 'Reflectors on the wall are not decoration. Hands off.', 'Nobody digs below my last row.'],
     talk: { open: 'See those small mirrors on the wall? The surveyor reads them every week. The wall moves a little. We only want to know how much, and whether it is still thinking about it.', asks: [
@@ -37,9 +37,9 @@ export const CREW = {
       ['When can you take the forms away?', 'When the lab says the concrete is strong enough. Not when it looks hard, and not after so many days. A cold week is slower than a warm one.'],
       ['What are reshores?', 'Posts we put back under the slab once the forms are out. The slab is still young, and we are already pouring the next one on top of its head.']],
       pick: { q: 'What are you looking at?', a: 'That post there, one floor down. It is in the way of the duct crew, and they asked if I can take it out just for this afternoon.', ask: [
-        ['No. It is on the engineer\'s drawing. They work around it, or we ask Wes.', 'That is what I said, but I said it louder. Good that you say it too.', 1, { safety: 2 }],
-        ['One post for one afternoon will be fine.', 'It is carrying the floor above us. With us on it. I will leave it where it is.', 0, { safety: -2 }],
-        ['Move it a metre to the side.', 'Maybe that works. Maybe not. Is it you who does the sums, or the engineer?', .5, { safety: -1 }]] }, bye: 'Mind the nails.' } },
+        ['No. It is on the engineer\'s drawing. They can work around it, or we ask him.', 'That is what I said, but I said it louder. Good that you say it too.', 1, { safety: 2 }],
+        ['One post out of a hundred, for one afternoon, will be fine. Put it back before you go.', 'It is carrying the floor above us. With us on it. I will leave it where it is.', 0, { safety: -2 }],
+        ['Move it a metre to the side. Then it still carries, and they get their duct through.', 'Maybe that works. Maybe not. Is it you who does the sums, or the engineer?', .5, { safety: -1 }]] }, bye: 'Mind the nails.' } },
   'rebar': {
     bark: ['On the planks, please.', 'Coming through with steel. Mind the ends.', 'Tie every second one, every one at the edge.', 'That bar is there for a reason.', 'Orange caps stay on.', 'My back is older than I am.'],
     talk: { open: 'People think we make cages. We make the part of the concrete that can bend. Without us it breaks like a biscuit.', asks: [
@@ -51,9 +51,9 @@ export const CREW = {
       ['Why do you vibrate it?', 'To get the air pockets out and push it in behind the steel. Too little and you get holes that look like honeycomb. Too much and the stones sink to the bottom. You learn the sound.'],
       ['Why do you cover it afterwards?', 'It does not dry, it hardens, and for that it needs water and warmth. If wind or frost gets on it the first night, the top is dust for ever.']],
       pick: { q: 'What does the driver want?', a: 'He says it is a bit stiff, and he can add some water from his tank. It would be a lot easier to place. My arms say yes.', ask: [
-        ['Not without the technician. She tests it, and the ticket says what may be added.', 'All right. My arms can wait. More water, less strength, and nobody can see it afterwards.', 1, { quality: 2 }],
-        ['A little is fine if it helps you.', 'A little from every truck. Then the lab breaks the cylinders, and everybody looks at the floor.', 0, { quality: -2 }],
-        ['Vibrate it longer instead.', 'Helps a bit. If it is really too stiff, that is a question for the plant, and quickly.', .5, {}]] }, bye: 'Rinse your boots before it wins.' } },
+        ['Not without the technician. She tests it first.', 'All right. My arms can wait. More water, less strength, and nobody can see it afterwards.', 1, { quality: 2 }],
+        ['A little is fine if it helps you. The driver does this every day, he knows how much.', 'A little from every truck. Then the lab breaks the cylinders, and everybody looks at the floor.', 0, { quality: -2 }],
+        ['Leave the water out and vibrate it for longer instead. That makes it flow as well.', 'Helps a bit. If it is really too stiff, that is a question for the plant, and quickly.', .5, {}]] }, bye: 'Rinse your boots before it wins.' } },
   'structural-steel': {
     bark: ['Two bolts, then the hook goes.', 'Tied off. Are you?', 'Mind your fingers, not the hole.', 'Nothing in your pockets that can fall.', 'Arc is live. Eyes down.', 'If you hear a whistle, stand still and look up.'],
     talk: { open: 'You get used to the height. You never get used to people walking underneath. Every bolt I drop from up there is a bullet when it gets to you.', asks: [
@@ -75,9 +75,9 @@ export const CREW = {
       ['How do you know a lap is good?', 'You roll it hard and then try to get a fingernail under it. If you can, water can. At a corner I do three layers, because everything leaks at corners.'],
       ['What if somebody makes a hole in it?', 'Then I want to know, today. It is ten minutes with a patch. If they are embarrassed and say nothing, it is a digger, a pump and a wet basement.']],
       pick: { q: 'You look as if something happened.', a: 'Somebody has put a screw through my membrane and taken it out again. Small hole. Nobody said a word. The backfill truck is on its way.', ask: [
-        ['Hold the truck, patch it now, and take a photo before it is covered.', 'Ten minutes. The driver can have a cigarette outside the gate. Thank you.', 1, { quality: 2 }],
-        ['Find out who it was first.', 'Afterwards, with pleasure. But the hole does not care who made it. Patch first.', .5, {}],
-        ['One screw hole will close by itself.', 'Skin does that. This is a sheet.', 0, { quality: -2 }]] }, bye: 'Lift your feet over the edge.' } },
+        ['Hold the truck. Patch it now, and take a photo of it before anything goes on top.', 'Ten minutes. The driver can have a cigarette outside the gate. Thank you.', 1, { quality: 2 }],
+        ['Find out who it was first. If they get away with it, there will be ten more tomorrow.', 'Afterwards, with pleasure. But the hole does not care who made it. Patch first.', .5, {}],
+        ['The soil will press one screw hole shut.', 'Skin does that. This is a sheet.', 0, { quality: -2 }]] }, bye: 'Lift your feet over the edge.' } },
   'roofing': {
     bark: ['Slope to the drain. Everything to the drain.', 'Who left that pipe without a boot?', 'Two metres from the edge, please.', 'Torch is off. Fire watch is on.', 'If it is not tied down, it is in the next street.', 'Never trust a dry roof.'],
     talk: { open: 'A roof is a shallow bathtub that you must never fill. Every pipe that sticks out of it is a hole somebody asked for.', asks: [
@@ -94,27 +94,27 @@ export const CREW = {
       ['What is backing?', 'Plywood or steel between the studs, where something heavy will hang later. Grab bars, cabinets, screens. Once the board is on, nobody knows if it is there. Until somebody pulls on the grab bar.'],
       ['Why leave a gap at the top?', 'The slab above sags a bit when it gets loaded. The top track has slots, so the slab can move and the stud does not care. If somebody screws it tight, the wall holds up the building for a while. Then it cracks.']],
       pick: { q: 'Can I help?', a: 'My drawing says this door is 1,220 wide. The number somebody sprayed on the floor says 1,070. I am about to cut.', ask: [
-        ['Do not cut. I will check the door schedule and be back in ten minutes.', 'Ten minutes I have. A hospital bed that does not fit through a door, I do not have.', 1, { quality: 2 }],
-        ['Follow the floor. It was done after the drawing.', 'After, yes. By whom, from which revision? The paint does not say.', .5, { quality: -1 }],
-        ['Take the wide one. You can always fill it in.', 'And the door frame? It is ordered already, in one size. Somebody has to know which.', 0, { quality: -1 }]] }, bye: 'Watch your sleeves on the studs.' } },
+        ['Do not cut yet. Give me ten minutes with the door schedule, and I will tell you which one is right.', 'Ten minutes I have. A hospital bed that does not fit through a door, I do not have.', 1, { quality: 2 }],
+        ['Follow the floor. Somebody measured that later, so they must have known about a change.', 'After, yes. By whom, from which revision? The paint does not say.', .5, { quality: -1 }],
+        ['Take the wide one. You can always fill in a gap, but you cannot stretch an opening.', 'And the door frame? It is ordered already, in one size. Somebody has to know which.', 0, { quality: -1 }]] }, bye: 'Watch your sleeves on the studs.' } },
   'drywall': {
     bark: ['Is there a sticker? No sticker, no board.', 'Screw to the paper, not through it.', 'First coat is ugly. That is normal.', 'Mind the mud. It gets everywhere.', 'Wet board goes in the bin.', 'Score, snap, cut.'],
     talk: { open: 'Everybody waits for us, and then everybody asks why we close the wall so fast.', asks: [
       ['What does the sticker on the stud mean?', 'That somebody looked inside and signed. Pipes tested, boxes in, backing in. No sticker, and I am burying a secret.'],
       ['Why are some boards green or purple?', 'The colour is a hint: made for damp rooms, or against mould. The fire-rated ones have it printed on the edge. Never go by colour alone. Read the edge.']],
       pick: { q: 'Is this wall ready?', a: 'No sticker on it. But the plumber says it was inspected yesterday and the sticker fell off. I have two people standing here with a board in their hands.', ask: [
-        ['Put the board down and take the next signed wall. I will ask Lena about this one.', 'Good, the next one it is. If Lena says yes, we are back here after coffee.', 1, { quality: 2 }],
-        ['If the plumber says so, close it.', 'The plumber is a nice man. He is not the inspector.', 0, { quality: -2 }],
-        ['Close one side only, so we can still look in.', 'Clever. But the inspector wants to see both sides of what is in there. Then half of it comes off again.', .5, {}]] }, bye: 'Do not touch the corner, it is wet.' } },
+        ['Take the next signed wall, and I will ask Lena about this one.', 'Good, the next one it is. If Lena says yes, we are back here after coffee.', 1, { quality: 2 }],
+        ['If the plumber says it passed, close it. We can stick a new label on the outside.', 'The plumber is a nice man. He is not the inspector.', 0, { quality: -2 }],
+        ['Close one side only. Then we do not lose time, and we can still look in.', 'Clever. But the inspector wants to see both sides of what is in there. Then half of it comes off again.', .5, {}]] }, bye: 'Do not touch the corner, it is wet.' } },
   'firestopping': {
     bark: ['Every hole gets a number.', 'Foam from the shop is not firestop.', 'Clean ring around the pipe. Then I can seal it.', 'Photo, wool, sealant, photo, label.', 'Who made this hole? It is not on my list.', 'Five cables, one hole. Ask first next time.'],
     talk: { open: 'I am the last one at every wall and the first one the inspector asks for. So I bring my own paperwork.', asks: [
       ['What is a tested system?', 'Somebody built this exact wall with this exact pipe in a laboratory and set fire to it for two hours. If I copy it exactly, it counts. If I improve it, it does not.'],
       ['Why not use ordinary foam?', 'It fills the hole beautifully and it burns beautifully. If you see orange foam in a rated wall, take a photo of it and call me.']],
       pick: { q: 'What are you stuck on?', a: 'Copper pipe, two conduits and a data bundle in one hole. I have a system for each of them alone. For all of them together I have nothing.', ask: [
-        ['Leave it open and mark it. I will ask the sealant maker for a tested or engineered detail.', 'Right order. They answer in a few days, and then I have a paper for my label.', 1, { quality: 2 }],
-        ['Use the strongest system for everything.', 'There is no strongest. There is tested or not tested. That is all there is.', 0, { quality: -2 }],
-        ['Get the electricians to drill their own hole.', 'Sometimes that is the best way. Check what is inside the wall before you send them with a drill.', .5, {}]] }, bye: 'And tell them: fewer holes.' } },
+        ['Leave it open and mark it. I will ask the sealant maker for a detail that has been tested.', 'Right order. They answer in a few days, and then I have a paper for my label.', 1, { quality: 2 }],
+        ['Use the strongest system you have for all of them. More protection can never be wrong.', 'There is no strongest. There is tested or not tested. That is all there is.', 0, { quality: -2 }],
+        ['Get the electricians to drill their own hole. Then each one has its own system.', 'Sometimes that is the best way. Check what is inside the wall before you send them with a drill.', .5, {}]] }, bye: 'And tell them: fewer holes.' } },
   'painting': {
     bark: ['Wet paint. On both sides.', 'Do not tape anything to that wall.', 'Light from the side. Now you see it.', 'Dust off, then roller on.', 'One litre, twelve square metres, one bad back.', 'Labels stay clean. No paint on the fire door label.'],
     talk: { open: 'You see white. I see where the taper had a bad day, where somebody leaned a ladder, and where the sun comes in at four.', asks: [
@@ -136,18 +136,18 @@ export const CREW = {
       ['Why can you not close it today?', 'Somebody has to sign for what is above it: pipes tested, holes sealed, labels on. Once the tiles are in, every look costs a dirty tile and an argument.'],
       ['What are the extra wires at the corners?', 'Those hold it when the ground shakes, and they keep the lights from falling if the grid moves. A light gets its own wires to the slab. My grid only carries tiles.']],
       pick: { q: 'What is the hold-up?', a: 'Only this one tile is not signed off. It is by the front door, and the owner walks through at two. I could just pop it in and take it out again after.', ask: [
-        ['Leave it open and I will tell Ruth why. Open and honest looks better than closed and wrong.', 'You tell her, then. I will sweep up under it, so at least it is a tidy hole.', 1, { quality: 1, team: 1 }],
-        ['Pop it in. Nobody will notice.', 'You will notice. And on Thursday I will notice, when nobody remembers which one it was.', 0, { quality: -1 }],
-        ['Put it in and stick a blue note on it.', 'The note falls off at quarter past one. It always does. But at least it was a thought.', .5, {}]] }, bye: 'Mind your head. And my laser.' } },
+        ['Leave it open. I will tell Ruth why.', 'You tell her, then. I will sweep up under it, so at least it is a tidy hole.', 1, { quality: 1, team: 1 }],
+        ['Pop it in for an hour. Nobody will notice, and you take it out again after.', 'You will notice. And on Thursday I will notice, when nobody remembers which one it was.', 0, { quality: -1 }],
+        ['Put it in and stick a blue note on it, so we do not forget which one it was.', 'The note falls off at quarter past one. It always does. But at least it was a thought.', .5, {}]] }, bye: 'Mind your head. And my laser.' } },
   'doors': {
     bark: ['It has to close by itself. And click.', 'Three millimetres all the way round.', 'Label stays visible. Please.', 'Who took the wedge? Good. No wedges.', 'Hinge, closer, latch. In that order.', 'This door has nineteen parts. I counted.'],
     talk: { open: 'Open it, let go, and do not help it. If it closes and clicks, I have done my job. If you have to push, I have not.', asks: [
       ['Why does a fire door have to latch?', 'Fire makes pressure. A door that is only leaning in its frame blows open. The latch is the part that holds. A wedge under it is the same as no door.'],
       ['Who decides which lock goes where?', 'There is a hardware schedule with a set for every opening. The nurses decide what the door has to do, the architect writes it down, and I find out that two pages do not agree.']],
       pick: { q: 'What is wrong with this one?', a: 'It rubs at the bottom. I could plane two millimetres off and it would swing perfectly. But it is a rated door, with a label.', ask: [
-        ['Do not cut it. Adjust the hinges first, then ask the maker what is allowed.', 'Hinges first. Nine times out of ten it is the hinges. Good.', 1, { quality: 2 }],
-        ['Two millimetres will not hurt anybody.', 'Maybe not. But the label belongs to the door as it was tested, and that door had two millimetres more.', 0, { quality: -1 }],
-        ['Grind the floor instead.', 'Ivan would hear about it before you finished the sentence. Hinges first.', .5, {}]] }, bye: 'Let go of it. Go on. Click.' } },
+        ['Do not cut it. Adjust the hinges first.', 'Hinges first. Nine times out of ten it is the hinges. Good.', 1, { quality: 2 }],
+        ['Go on. Two millimetres hurt nobody.', 'Maybe not. But the label belongs to the door as it was tested, and that door had two millimetres more.', 0, { quality: -1 }],
+        ['Leave the door alone and grind the floor a little instead. That has no label on it.', 'Ivan would hear about it before you finished the sentence. Hinges first.', .5, {}]] }, bye: 'Let go of it. Go on. Click.' } },
   'plumbing': {
     bark: ['Slope is good. Leave it alone.', 'Bucket. Bucket! Thank you.', 'Nail plate on every stud.', 'It is only test water. Mostly.', 'Valve is here. Remember where.', 'Cap it before lunch, not after.'],
     talk: { open: 'I have drilled one hole in the wrong place in my life. It took six people, a scanner and an engineer to tell me so. Now I measure three times.', asks: [
@@ -159,18 +159,18 @@ export const CREW = {
       ['How does duct stay up there?', 'Rods from the slab with a rail underneath, every couple of metres. The anchors go in the concrete, not in somebody else\'s pipe. You would be surprised how often I say that.'],
       ['Why do some ducts get wrapped?', 'The air inside is cold, the ceiling is warm. A cold duct sweats like a glass of beer. No wrap, and it drips on the tiles, and then everybody calls the plumber.']],
       pick: { q: 'Do you need something?', a: 'This hanger should go exactly where that sprinkler branch is. If I hang it from their pipe, I am finished in two minutes.', ask: [
-        ['Never from their pipe. Move the hanger within the allowed spacing and I will tell Pete.', 'There is half a metre to play with. That works. And you talk to Pete, he likes you better.', 1, { quality: 1, safety: 1 }],
-        ['Only for today, until they move it.', 'I have hung things "only for today" in buildings that have been open for ten years.', 0, { quality: -2 }],
-        ['Wait here until Pete turns up.', 'Four people and two lifts, waiting. Can we do the next hanger while we wait?', .5, { schedule: -1 }]] }, bye: 'Under the lift is not a shortcut.' } },
+        ['Never from their pipe. Move the hanger within the allowed spacing.', 'There is half a metre to play with. That works. And you talk to Pete, he likes you better.', 1, { quality: 1, safety: 1 }],
+        ['Only for today, until they move it. Write it on the list so nobody forgets.', 'I have hung things "only for today" in buildings that have been open for ten years.', 0, { quality: -2 }],
+        ['Wait here until Pete turns up. It is his pipe, so he decides.', 'Four people and two lifts, waiting. Can we do the next hanger while we wait?', .5, { schedule: -1 }]] }, bye: 'Under the lift is not a shortcut.' } },
   'pipefitting': {
     bark: ['Hot. Do not touch. I mean it.', 'Fire watch, are you awake?', 'Bolts across, not around.', 'That is a weld, not a sneeze. Look at it.', 'Clean pipe, clean pump, clean conscience.', 'Gauge has not moved since eight.'],
     talk: { open: 'Every weld has my number stamped beside it. If one leaks in twenty years, they know who to phone. I sleep better when they are good.', asks: [
       ['What does the fire watch do?', 'He looks where I cannot, because I have a mask on. Behind the wall, under the floor. And he stays after I have finished, because a spark can sit in the dust and think about it for an hour.'],
       ['Why flush new pipe?', 'There is sand in it, and welding grit, and once a glove. If that goes into a new pump, the pump is an old pump. So we push it round and round into a filter until it is boring.']],
       pick: { q: 'Everything all right?', a: 'My permit ran out at noon. There is one weld left, ten minutes. The extinguisher is here, my fire watch is here. Everything is here except the date.', ask: [
-        ['Stop until it is renewed. I will get Ife on the radio now, it takes five minutes.', 'Fair. Five minutes. Somebody else may have started spraying something next door. That is what the paper is for.', 1, { safety: 2 }],
-        ['Everything else is in place. Finish the weld.', 'And if it goes wrong, the first question is what time the permit ended.', 0, { safety: -2 }],
-        ['Finish it and I will get the permit dated for you.', 'Back-dated? No. That is worse than no permit. Then two of us are lying.', 0, { safety: -2 }]] }, bye: 'Do not look at the arc.' } },
+        ['Stop until it is renewed. I will call Ife now.', 'Fair. Five minutes. Somebody else may have started spraying something next door. That is what the paper is for.', 1, { safety: 2 }],
+        ['Everything that matters is in place. Finish the weld, and we renew it for the afternoon.', 'And if it goes wrong, the first question is what time the permit ended.', 0, { safety: -2 }],
+        ['Finish it, and I will get the permit dated from noon, so the paper is complete.', 'Back-dated? No. That is worse than no permit. Then two of us are lying.', 0, { safety: -2 }]] }, bye: 'Do not look at the arc.' } },
   'insulation': {
     bark: ['No test tag, no jacket.', 'Close the gap. It will drip.', 'I wrap what they leave me.', 'Blue is cold, red is hot, grey is Monday.', 'Leave me room for my hands. That is all.', 'Tape the joint, or it will sweat.'],
     talk: { open: 'Everybody leaves two centimetres around the pipe. I need five. So I wrap, and I swear, very quietly.', asks: [
@@ -187,9 +187,9 @@ export const CREW = {
       ['What does the lock with your photo mean?', 'That my hands are in there. It is my lock and there is one key, in my pocket. If I am at home and you need the power, you phone me. You do not find a bolt cutter.'],
       ['Why is that cord wrapped in tape?', 'Because somebody loved it too much. A cut cord goes to the bin, not to the first aid kit. Give it here. Thank you.']],
       pick: { q: 'What are you waiting for?', a: 'This breaker has a lock on it. The tag says Dario, and Dario went home at two. The painters next door want their lights back. I could cut it off in a second.', ask: [
-        ['Nobody cuts it. We phone Dario and follow the lock removal procedure.', 'Good. Dario may have left a cable open in there. Painters have worked in worse light.', 1, { safety: 2 }],
-        ['He has gone home, so it must be safe. Cut it.', 'If he had finished, he would have taken his lock. That is what the lock is telling us.', 0, { safety: -3 }],
-        ['Run them a cord from somewhere else.', 'That works for tonight, and it is safe. But still phone Dario, or tomorrow is the same.', .5, { safety: 1 }]] }, bye: 'Leave the lock alone.' } },
+        ['Nobody cuts it. We phone Dario, and if he cannot come back we follow the lock removal procedure.', 'Good. Dario may have left a cable open in there. Painters have worked in worse light.', 1, { safety: 2 }],
+        ['He has gone home, so nobody is working on it any more. Cut it, and I will explain it to him.', 'If he had finished, he would have taken his lock. That is what the lock is telling us.', 0, { safety: -3 }],
+        ['Leave it alone and run them a cord from somewhere else for tonight.', 'That works for tonight, and it is safe. But still phone Dario, or tomorrow is the same.', .5, { safety: 1 }]] }, bye: 'Leave the lock alone.' } },
   'low-voltage': {
     bark: ['Both ends labelled. Both.', 'Please do not stand on the blue.', 'Gentle curves. It is not a rope.', 'Tray is for cable, not for coffee.', 'Ping it again. There it is.', 'One pull string. You will thank me.'],
     talk: { open: 'I have pulled eighty cables today. They will never carry anything dangerous. Only the words "please come".', asks: [
@@ -206,9 +206,9 @@ export const CREW = {
       ['Why are you so strict about clean tube?', 'Oil and pure oxygen do not need a match. And whatever sits in the tube, somebody breathes in who is already ill. So: sealed, clean, capped, all the way.'],
       ['How do you stop two gases being mixed up?', 'The outlets fit only their own plugs. And at the end we open one line at a time, and somebody checks at every outlet that only the right one moves.']],
       pick: { q: 'What have you found?', a: 'A length of oxygen tube with no cap on it. It was lying behind the board. It looks perfectly clean. We are one length short, and the next delivery is on Thursday.', ask: [
-        ['It goes in the scrap. I will find out whether Eli can spare a length from another floor.', 'Thank you. You cannot see what is wrong with it. That is exactly what is wrong with it.', 1, { quality: 2, safety: 1 }],
-        ['Clean it well and use it.', 'With what, and how would I prove it? It was cleaned in a factory, for this. I cannot do that in a corridor.', 0, { quality: -2 }],
-        ['Use it for vacuum, nobody breathes that.', 'Good idea, and sometimes it is even allowed. But the spec has to say so, not the two of us.', .5, {}]] }, bye: 'Close the door gently.' } },
+        ['It goes in the scrap. I will ask Eli for another length.', 'Thank you. You cannot see what is wrong with it. That is exactly what is wrong with it.', 1, { quality: 2, safety: 1 }],
+        ['Clean it well with the right cleaner, cap both ends and use it. You can see that it is fine.', 'With what, and how would I prove it? It was cleaned in a factory, for this. I cannot do that in a corridor.', 0, { quality: -2 }],
+        ['Do not use it for oxygen. Use it for vacuum, nobody breathes that.', 'Good idea, and sometimes it is even allowed. But the spec has to say so, not the two of us.', .5, {}]] }, bye: 'Close the door gently.' } },
   'elevators': {
     bark: ['Nobody leans on that barrier.', 'Rail coming down. Stand clear of the shaft.', 'Plumb. Finally.', 'Radio check. Pit, are you there?', 'One hand for the ladder. Always.', 'Half a millimetre. Come on.'],
     talk: { open: 'We are a small company inside a big one. Our own hole, our own tools, our own rules. Mostly one rule: you ask before anybody opens that gate.', asks: [
@@ -225,36 +225,36 @@ export const CREW = {
       ['What are you looking at on that sling?', 'The tag, so I know what it can carry. Then cuts, burns, broken stitches. If the tag is gone, the sling is gone. It may be perfect, but nobody can tell me so.'],
       ['How do you know where the middle of a load is?', 'I guess, then I lift it a hand off the ground and look. If one side stays down, I guessed wrong. We put it back and move the slings. No shame in that.']],
       pick: { q: 'Why have you stopped?', a: 'Somebody\'s walking under my load path with headphones on. The next pick is ready and Walt has the slack out. He will probably be through in a moment.', ask: [
-        ['Hold the pick. I will go and get him, and then we close that side off.', 'And take one headphone out of his ear, please. Walt, hold. Thank you.', 1, { safety: 2 }],
-        ['He is nearly through. Carry on slowly.', 'Nearly. That is not a place. No.', 0, { safety: -3 }],
-        ['Shout at him.', 'I did. He is having a lovely time in there. Somebody has to walk.', .5, {}]] }, bye: 'Stay outside the tape.' } },
+        ['Hold the pick. I will go and get him, and then we close off that side.', 'And take one headphone out of his ear, please. Walt, hold. Thank you.', 1, { safety: 2 }],
+        ['He is nearly through. Carry on slowly, and by the time it is up he will be gone.', 'Nearly. That is not a place. No.', 0, { safety: -3 }],
+        ['Shout at him or whistle. He will look up, and then you can go on.', 'I did. He is having a lovely time in there. Somebody has to walk.', .5, {}]] }, bye: 'Stay outside the tape.' } },
   'scaffold': {
     bark: ['Read the tag, then climb.', 'Coupler. Tight. Next.', 'Who took my plank?', 'Up on the inside, not on the outside.', 'Base plate on the board. Always.', 'Red tag. That is a no.', 'Tied in every second lift.'],
     talk: { open: 'People look at the top. Look at the feet. A scaffold falls over at the bottom.', asks: [
       ['What are those tubes into the wall?', 'Ties. Without them it is a tall thin thing standing beside a building. With them it is part of the building. Then somebody pulls one out, because it is in the way of his window.'],
       ['Who may change a scaffold?', 'We may. It sounds bossy. But when you take one plank away, you do not see that you have also taken the guardrail away for the person who comes after you.']],
       pick: { q: 'Is it all right to go up?', a: 'I am finished, it is good, I would put my mother on it. The person who signs the tag is on the other side of the building. The masons are standing here with full buckets.', ask: [
-        ['Then they wait for the tag. I will fetch the inspector right now.', 'You are fast, I like that. Masons, five minutes. Put the buckets down.', 1, { safety: 2 }],
-        ['If you say it is good, they can start.', 'I built it. So I am the last one who will see what I forgot.', 0, { safety: -2 }],
-        ['They can load it now and work on it after.', 'Loading is working. Half a tonne of blocks on an unchecked deck is worse than two masons.', 0, { safety: -1 }]] }, bye: 'Hands free on the ladder.' } },
+        ['Then they wait for the tag. I will fetch the inspector.', 'You are fast, I like that. Masons, five minutes. Put the buckets down.', 1, { safety: 2 }],
+        ['You built it and you know it best. If you say it is good, they can start.', 'I built it. So I am the last one who will see what I forgot.', 0, { safety: -2 }],
+        ['They can load it now and start work after the tag. Then nobody is standing around.', 'Loading is working. Half a tonne of blocks on an unchecked deck is worse than two masons.', 0, { safety: -1 }]] }, bye: 'Hands free on the ladder.' } },
   'hoist': {
     bark: ['Gate shut? Then we go.', 'What floor?', 'Backpacks off, move in.', 'That is over the limit. Two trips.', 'Booked? No? Then you wait.', 'Next stop, Level 3. Drywall, tape and arguments.'],
     talk: { open: 'I go up and down sixty times a day and I know everybody\'s business. Who is late, who is leaving, who has forgotten his boots.', asks: [
       ['How do I get my material up?', 'Book it the day before: what, how heavy, which floor, who takes it off. If nobody is standing at the other end, it comes straight back down with me. I am a lift, not a shelf.'],
       ['Why will the gate not open?', 'The car has to be level with the floor first. Behind that gate is a very long way down. If somebody ever shows you how to open it by hand, tell me who.']],
       pick: { q: 'Why are we not moving?', a: 'Gate on Level 5 says it is open. From here I cannot see it. Somebody up there says it only sticks, and I should press the bypass.', ask: [
-        ['No bypass. I will walk up and look, and that landing stays closed until it is fixed.', 'Take the stairs, then. If it is only sticking, you have lost five minutes. If it is not, there is a hole in the wall up there.', 1, { safety: 2 }],
-        ['If it only sticks, press it.', 'The switch does one job. It tells me that nobody can fall in. I am not going to tell it to be quiet.', 0, { safety: -3 }],
-        ['Skip Level 5 and keep going.', 'The car does not run with a gate open. That is the clever part. Somebody has to go and look.', .5, {}]] }, bye: 'Mind the step. Four. Everybody out for four.' } },
+        ['No bypass. I will walk up and look, and the landing stays closed until it is fixed.', 'Take the stairs, then. If it is only sticking, you have lost five minutes. If it is not, there is a hole in the wall up there.', 1, { safety: 2 }],
+        ['If somebody up there can see that it only sticks, press it. They are standing right beside it.', 'The switch does one job. It tells me that nobody can fall in. I am not going to tell it to be quiet.', 0, { safety: -3 }],
+        ['Skip Level 5 for now and keep serving the other floors, until somebody has time.', 'The car does not run with a gate open. That is the clever part. Somebody has to go and look.', .5, {}]] }, bye: 'Mind the step. Four. Everybody out for four.' } },
   'labour': {
     bark: ['Lift your feet, please.', 'I swept this at seven. And at nine.', 'Bin is ten steps away. I counted.', 'Coming through with the cart.', 'If it is wet, there is a reason. Tell me.', 'Cords up, floors clear.', 'You are standing on my broom.'],
     talk: { open: 'I have been on every floor today. Ask me where anything is. Go on. Anything.', asks: [
       ['Where does all this garbage come from?', 'Packaging, mostly. Half of it could stay on the truck. If somebody told the suppliers to send it on racks, I would have a very easy autumn.'],
       ['What bothers you most?', 'Water nobody reports. They walk round it. By the time I hear about it, it has found the stairs. One phone call, that is all. I am not even angry. Well, a bit.']],
       pick: { q: 'What is that pile?', a: 'Pallets, in front of the exit door. A driver put them down and left. His company says that moving them is our job. We say it is theirs. It is a fire exit. What do you want?', ask: [
-        ['Exit first. Help me shift them now, and I will talk to the supplier afterwards.', 'You take that end. See? One minute. Now you can go and be annoyed at somebody.', 1, { safety: 2, team: 1 }],
-        ['Leave it until we know whose job it is.', 'So if there is a fire, we ask that first as well?', 0, { safety: -2 }],
-        ['Put a cone in front and I will send an email.', 'So now it is a blocked exit with a cone. All right.', .5, {}]] }, bye: 'And wipe your boots downstairs.' } },
+        ['Exit first. Help me shift them now, and I will have a word with the supplier afterwards.', 'You take that end. See? One minute. Now you can go and be annoyed at somebody.', 1, { safety: 2, team: 1 }],
+        ['Leave it until we know whose job it is. If we move it once, it is ours for ever.', 'So if there is a fire, we ask that first as well?', 0, { safety: -2 }],
+        ['Put a cone in front, so nobody trips, and I will send the supplier an email with a photo.', 'So now it is a blocked exit with a cone. All right.', .5, {}]] }, bye: 'And wipe your boots downstairs.' } },
   'gc': {
     bark: ['Who is next in this room?', 'What has to happen before that?', 'Is that on today\'s plan?', 'Write it down while you are looking at it.', 'Bad news early is good news.', 'Has anybody asked the people who do the work?'],
     talk: { open: 'I am walking the plan against the floor. The plan says four crews. I can see three and a very nice pile of pipe.', asks: [
@@ -266,9 +266,9 @@ export const CREW = {
       ['What is a functional test?', 'A script. I do this, the system must do that, within this time. If it does something else, that is a finding and it goes on a list. The list is not an insult. It is why I am here.'],
       ['Why can you not start earlier?', 'If I test half a system, I have to test it again when the other half comes. So everything before me has to be complete, clean and powered. Then I am quick.']],
       pick: { q: 'How is the reading?', a: 'Nine per cent low. The design allows ten either way, so it passes. But yesterday it was four per cent low. What do you want me to write?', ask: [
-        ['Both numbers, both times. Then we find out why it is falling before you leave.', 'Good. One number is a result. Two numbers are a story, and I do not like how this one goes.', 1, { quality: 2 }],
-        ['It passes. Write pass.', 'True today. In two weeks it fails, and the paper says that everything was fine.', .5, { quality: -1 }],
-        ['Take it again until it looks like yesterday.', 'I can take it until I like it. The room will not notice.', 0, { quality: -2 }]] }, bye: 'Do not touch the dial.' } },
+        ['Both numbers, both times. Then we find out why it is falling.', 'Good. One number is a result. Two numbers are a story, and I do not like how this one goes.', 1, { quality: 2 }],
+        ['It passes, and the design allows ten. Write pass, and we look at it again next month.', 'True today. In two weeks it fails, and the paper says that everything was fine.', .5, { quality: -1 }],
+        ['Take it again. Perhaps a door was open, and then it looks like yesterday.', 'I can take it until I like it. The room will not notice.', 0, { quality: -2 }]] }, bye: 'Do not touch the dial.' } },
   'consultant': {
     bark: ['Is there an RFI for this?', 'May I see the drawing you are using?', 'Interesting. Who decided that?', 'I am only looking. For now.', 'Which revision is that?', 'Do not cover it yet, please.'],
     talk: { open: 'I drew this line two years ago in a warm office. Now I am standing in it, and somebody has very politely hung a pipe there.', asks: [
@@ -280,7 +280,7 @@ export const CREW = {
       ['What do you look for when you visit?', 'I walk it like a shift. Bed in, turn, sink, medicine, light switch in the dark. Drawings show where things are. They do not show you how many steps it takes at four in the morning.'],
       ['How can we make it easier for you?', 'Tell me what I have to decide and by which day, and what happens if I am late. I can decide quickly. I cannot decide something I did not know was a decision.']],
       pick: { q: 'Is something bothering you?', a: 'That sink. A nurse washing her hands there has her back to the patient. Could somebody just move it to the other wall? It is only a sink.', ask: [
-        ['Good point. I will write it up today and tell you what it costs and what it moves before anybody touches it.', 'So it is not only a sink. All right. I would rather have an honest number than a quick yes.', 1, { team: 1, cost: 1 }],
-        ['Of course. I will ask the plumber right now.', 'That is kind. Though I have a feeling that somebody is going to send me a bill for kind.', 0, { cost: -2 }],
-        ['It is too late for that. The design is frozen.', 'Perhaps it is. But I would like to hear it from somebody who has looked first.', .5, { team: -1 }]] }, bye: 'Thank you for looking after it.' } },
+        ['Good point. Nobody touches it yet, and I will find out what it costs and what else has to move.', 'So it is not only a sink. All right. I would rather have an honest number than a quick yes.', 1, { team: 1, cost: 1 }],
+        ['Of course. It is your hospital. I will ask the plumber right now, before the wall is closed.', 'That is kind. Though I have a feeling that somebody is going to send me a bill for kind.', 0, { cost: -2 }],
+        ['I am sorry, it is too late for that. The design is frozen, and everybody has signed it.', 'Perhaps it is. But I would like to hear it from somebody who has looked first.', .5, { team: -1 }]] }, bye: 'Thank you for looking after it.' } },
 };

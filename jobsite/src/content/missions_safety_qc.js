@@ -65,7 +65,7 @@ export const QC = [
       { type: 'talk', npc: 'qc-lena', dialogue: 'ms-q2-lena', text: 'Plan the day with Lena' },
       { type: 'use', interact: 'l2-itp', text: 'Read the inspection plan for OR 3' },
       { type: 'use', interact: 'l2-test-gauge', text: 'Check the standing pressure test' },
-      { type: 'choice', who: 'medgas-eli', time: '10:20', title: '10:20, the inspector is late', text: '"The initial test is a witness point. Carl was invited for ten and he is not here. The needle has not moved. Can I carry on with the next line?"', options: [
+      { type: 'choice', who: 'medgas-eli', time: '10:20', title: 'The inspector is late', text: '"The initial test is a witness point. Carl was invited for ten and he is not here. The needle has not moved. Can I carry on with the next line?"', options: [
         { t: 'Wait for Carl, however long it takes', fx: { schedule: -2 }, say: 'That is how a hold point works. This is a witness point: he was invited, and the plan says the work may go on.' },
         { t: 'Carry on. I note the invitation, the time and the gauge, take a photo and sign for us', best: true, fx: { quality: 2, schedule: 1 }, say: 'Carl arrives at eleven, reads your note, looks at the photo and signs under it. Nothing was hidden and nobody stood still.' },
         { t: 'Carry on, and sign Carl\'s line for him with a note', fx: { quality: -3, team: -1 }, say: 'You signed another person\'s name on a line about oxygen. The note does not help. It proves you knew.' },
@@ -185,7 +185,7 @@ export const QC = [
         { t: 'Nobody closes anything on this corridor until Ola has been', fx: { schedule: -2, team: -1 }, say: 'Safe. But forty metres of finished ceiling now wait for one hole, and six people learn to stop asking you.' },
         { t: 'Hold this one bay. Close the rest. Ola seals it today, we photograph the label, then you close', best: true, fx: { quality: 3, schedule: 1 }, say: 'Colt moves his lift ten metres. Ola is there at three. At half past three the tile goes in and the photo is in the log.' },
         { t: 'Close it. A pipe that small makes no difference in a fire', fx: { quality: -3 }, say: 'Smoke needs a gap the width of a finger, and it kills people two rooms from the fire. This wall is there so patients do not have to be moved.' } ] },
-      { type: 'choice', who: 'insp-carl', time: '14:00', title: '14:00, Carl has a question', text: 'Carl looks at the foam and then at you. "How many more like this one?"', options: [
+      { type: 'choice', who: 'insp-carl', time: '14:00', title: 'Carl has a question', text: 'Carl looks at the foam and then at you. "How many more like this one?"', options: [
         { t: '"That is the only one."', fx: { quality: -2, team: -1 }, say: 'He finds the next one in four minutes. From now on he checks everything you tell him.' },
         { t: '"All our seals are in Ola\'s log, so we are covered."', fx: { quality: -1 }, say: '"The log shows what was sealed," Carl says. "I asked what was not."' },
         { t: '"I do not know yet. I looked at twelve and found two. You get the full list on Friday."', best: true, fx: { quality: 3, team: 2 }, say: 'Carl writes something down. "Friday, then." He signs the good wall and leaves. That is as friendly as he gets.' } ] },
@@ -396,7 +396,7 @@ export const QC = [
       { type: 'talk', npc: 'paint-dee', dialogue: 'ms-q8-dee', text: 'Talk to Dee about the third coat' },
       { type: 'app', app: 'field', task: 'protection', text: 'Protect what is finished, sort out the floor' },
       { type: 'talk', npc: 'arch-tomas', dialogue: 'ms-q8-tomas', text: 'Turn Tomas\'s remark into an item' },
-      { type: 'choice', who: 'qc-lena', time: '15:40', title: '15:40, the list goes out at four', text: '"One hundred and forty items. Ruth gets the list at four. Four of them are holds: life safety, oxygen, lead. How do we send it?"', options: [
+      { type: 'choice', who: 'qc-lena', time: '15:40', title: 'The list goes out at four', text: '"One hundred and forty items. Ruth gets the list at four. Four of them are holds: life safety, oxygen, lead. How do we send it?"', options: [
         { t: 'Trim it. Leave out the small stuff so it does not look so bad', fx: { quality: -2, team: -1 }, say: 'Ruth finds a scratch you left out. Now she wonders what else you left out, and she is right to.' },
         { t: 'Send all 140 in room order and let her read', fx: { quality: 1 }, say: 'Complete and honest. The oxygen outlet is number 87, between a scuffed base and a missing screw cap.' },
         { t: 'All 140. The four holds on top, each with an owner and a date. We call her before she opens it', best: true, fx: { quality: 3, team: 2 }, say: 'Ruth reads the first page while you are on the phone. "Four things that matter and a hundred and thirty-six that get done. Fine. See you Friday."' },

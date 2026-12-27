@@ -55,7 +55,8 @@ function create(sim) {
 
   // ---- the card at the top ----------------------------------------------------------------------------------
   const slot = h('div', { class: 'ev-slot' }); ui.layers.notes.append(slot);
-  function card(node) { slot.replaceChildren(...(node ? [node] : [])); document.body.classList.toggle('ev-on', !!node); if (node) document.body.style.setProperty('--ev-h', slot.offsetHeight + 8 + 'px'); }
+  new ResizeObserver(() => { if (slot.firstChild) document.body.style.setProperty('--ev-h', slot.offsetHeight + 8 + 'px'); }).observe(slot); // toasts start under the card
+  function card(node) { slot.replaceChildren(...(node ? [node] : [])); document.body.classList.toggle('ev-on', !!node); }
   const hat = (w, size = 42) => h('span', { class: 'ev-hat' }, ui.hat?.(w.hat, '', size));
   function ring(ev, o = {}) {
     const v = VIA[ev.via] || VIA.radio, w = who(ev.from); call = { ev, t: 0, left: v.ring, bell: 0, put: !!o.again }; if (!o.again) { keep({ n: (mem().n || 0) + 1, today: { day: sim.time.day, n: today() + 1 }, seen: { ...mem().seen, [ev.id]: sim.time.day } }); act(ev.do); }
@@ -75,7 +76,7 @@ function create(sim) {
     const top = () => h('header', { class: 'ev-top' }, hat(w, 52), h('div', null, h('b', null, w.name), h('small', null, w.job)), h('dl', null, h('div', null, h('dt', null, icon(v.icon, 15), v.name), h('dd', null, clock(sim.time.minutes)))));
     const heard = h('div', { class: 'ev-heard' + (text ? ' text' : '') }, h('p', null, scene.say)), asks = h('div', { class: 'ev-asks' }), opts = h('div', { class: 'ev-opts' }, order.map((x, i) => h('button', { type: 'button', data: { n: 'ABCD'[i], i: scene.options.indexOf(x), ...(x.best ? { best: 1 } : {}) }, onClick: () => pick(x) }, h('span', null, x.t))));
     const drawAsks = () => asks.replaceChildren(...(scene.ask || []).filter((q) => !asked.has(q)).map((q) => h('button', { type: 'button', onClick: () => { asked.add(q); heard.append(h('p', { class: 'you' }, q.t), h('p', null, q.say)); sim.audio.play('ui-tap'); drawAsks(); heard.lastChild.scrollIntoView?.({ block: 'nearest' }); } }, icon('chat', 18), h('span', null, q.t))));
-    drawAsks(); body.replaceChildren(top(), h('h2', null, scene.title || ev.title), heard, scene.ask?.length ? asks : '', h('h3', null, 'What do you say?'), opts);
+    drawAsks(); body.classList.add('two'); body.replaceChildren(top(), h('h2', null, scene.title || ev.title), heard, scene.ask?.length ? asks : '', h('h3', null, 'What do you say?'), opts);
     const button = (label, cls, fn, ic) => h('button', { class: 'btn ' + cls, type: 'button', onClick: () => { after = fn || null; m.close(); } }, ic && icon(ic, 18), label);
     function pick(x) {
       move(x.fx, ev.title); act(x.do); plan(x.after); if (x.flag) state.set('flags.' + x.flag, 1); const parts = [h('p', { class: 'ev-you' }, x.t), h('div', { class: 'ev-heard' + (text ? ' text' : '') }, h('p', null, x.say))]; let acts = [];
@@ -86,7 +87,7 @@ function create(sim) {
         body.replaceChildren(top(), h('h2', null, scene.title || ev.title), ...parts, fxLine(x.fx) || '', best && !x.best && !x.ok ? h('p', { class: 'ev-better' }, h('b', null, 'Stronger answer: '), best.t) : '', x.ok ? h('p', { class: 'ev-better' }, h('b', null, 'Also defensible. '), 'There is more than one good answer here.') : '', scene.why || ev.why ? h('div', { class: 'ev-why' }, h('h3', null, 'What a strong professional does'), h('p', null, scene.why || ev.why)) : '');
         acts = [at && sim.map?.walkTo && button('Show me where', 'btn-plain', () => sim.map.walkTo({ name: at.name, at: at.at, id: at.id }), 'target'), topic && ui.apps.get('academy') && button('Read more', 'btn-plain', () => ui.apps.open('academy', { topic: topic.id }), 'book'), button('Back to work', 'btn-primary')].filter(Boolean);
       }
-      m.actions.replaceChildren(...acts); body.parentElement.scrollTop = 0; acts[acts.length - 1].focus({ preventScroll: true });
+      body.classList.remove('two'); m.actions.replaceChildren(...acts); body.parentElement.scrollTop = 0; acts[acts.length - 1].focus({ preventScroll: true });
     }
     sim.audio.play(o.there ? 'voice' : text ? 'ui-tap' : 'radio', { volume: .6 }); return m;
   }
@@ -97,11 +98,13 @@ function create(sim) {
   function travel(ev, g, p, ride) {
     trip = { ev, g, at: new THREE.Vector3(...p.at), name: p.name || g.text, t: 0, far: h('span') }; bus.emit('event:trip', { id: ev.id, at: p.at }); const target = { name: trip.name, at: p.at, id: p.id };
     const mine = trip, stop = () => { if (trip === mine) endTrip(true); }; if (g.stand) stages.bring(g.scene.from || ev.from, who(g.scene.from || ev.from), g.stand, g.yaw ?? 0);
-    card(h('div', { class: 'ev-call ev-trip' }, h('span', { class: 'ev-pin' }, icon('walk', 22)), h('div', null, h('b', null, g.text), trip.far), sim.map?.takeTo && ui.press(h('button', { class: 'btn btn-go', type: 'button' }, 'Take me'), () => sim.map.takeTo(target)), ui.press(h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'I cannot go' }, icon('x', 22)), stop)));
+    card(h('div', { class: 'ev-call ev-trip' }, h('span', { class: 'ev-pin' }, icon('walk', 22)), h('div', null, h('b', null, g.text.replace(/Level (\d)/, 'Level\u00a0$1')), trip.far), sim.map?.takeTo && ui.press(h('button', { class: 'btn btn-go', type: 'button' }, 'Take me'), () => sim.map.takeTo(target)), ui.press(h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'I cannot go' }, icon('x', 22)), stop)));
     if (ride && sim.map?.takeTo) sim.map.takeTo(target); else sim.map?.walkTo?.(target);
   }
+  // Set down by "Take me": face the thing, and have a moment to see it before anybody talks
+  bus.on('map:arrive', () => { const t = trip, p = sim.player.pos; if (!t?.g.see || Math.hypot(p.x - t.at.x, p.z - t.at.z) > 7) return; t.driven = true; sim.player.lookAt(...t.g.see); sim.player.syncCamera(1, 0); });
   function endTrip(late) { const t = trip; if (!t) return; trip = null; card(null); if (sim.map?.waypoint) sim.map.clear?.(true); if (late) missed(t.ev, t.g.late || { say: 'You did not get there in time. They decided without you.', fx: { team: -1 } }, 'Too late'); else open(t.ev, t.g.scene, { there: true }); }
-  function walking(dt) { const t = trip, p = sim.player.pos, d = Math.hypot(p.x - t.at.x, p.z - t.at.z), lv = Math.abs(p.y - t.at.y); t.t += dt; const s = `${t.name}, ${metres(Math.max(d, lv > 2.4 ? lv : 0))}`; if (s !== t.s) t.far.textContent = t.s = s; if (d < (t.g.r || 4.5) && lv < 2.4) endTrip(false); else if (t.t > TRIP) endTrip(true); }
+  function walking(dt) { const t = trip, p = sim.player.pos, d = Math.hypot(p.x - t.at.x, p.z - t.at.z), lv = Math.abs(p.y - t.at.y); t.t += dt; const s = `${metres(Math.max(d, lv > 2.4 ? lv : 0))} away`; if (s !== t.s) t.far.textContent = t.s = s; if (d < (t.g.r || 4.5) && lv < 2.4) { if ((t.here = (t.here || 0) + dt) > (t.driven ? 1.6 : .5)) endTrip(false); } else if (t.t > TRIP) endTrip(true); }
 
   // ---- messages that come back later -------------------------------------------------------------------------------
   function deliver() {
@@ -143,7 +146,7 @@ const CSS = `
 .ui-open .ev-slot,.no-hud .ev-slot{visibility:hidden}body.ev-on .layer-toast{padding-top:calc(var(--st) + var(--hud-y,118px) + var(--ev-h,150px))}body.ev-on.app-open .layer-toast{padding-top:calc(var(--st) + 62px)}
 .ev-call{position:relative;pointer-events:auto;width:min(430px,100%);background:var(--paper);border:2px solid var(--ink);border-radius:5px;overflow:hidden;animation:toast-in .24s cubic-bezier(.2,.9,.3,1.2)}
 .ev-who{display:flex;gap:10px;align-items:center;padding:8px 12px 6px 10px}.ev-who>div{min-width:0}.ev-who small{display:flex;align-items:center;gap:5px;font-size:14px;font-weight:600;color:var(--ink-2)}.ev-who b{display:block;font:700 22px/1.08 var(--head)}.ev-who span{line-height:1.25}.ev-hat{flex:none;display:block}
-.ev-trip{display:flex;align-items:center;gap:8px;padding:6px 4px 6px 0;min-height:60px}.ev-trip>div{flex:1;min-width:0;line-height:1.2}.ev-trip b{display:block;font:700 18px/1.12 var(--head)}.ev-trip div span{font-size:14.5px;color:var(--ink-2)}.ev-trip .btn{padding:8px 12px;pointer-events:auto}.ev-trip .icon-btn{pointer-events:auto}.ev-pin{flex:none;width:40px;align-self:stretch;margin:-6px 0;display:grid;place-items:center;background:var(--hl);border-right:2px solid var(--ink)}
+.ev-trip{display:flex;align-items:center;gap:8px;padding:6px 4px 6px 0;min-height:60px}.ev-trip>div{flex:1;min-width:0;line-height:1.2}.ev-trip b{display:block;font:700 18px/1.12 var(--head);text-wrap:balance}.ev-trip div span{font-size:14.5px;color:var(--ink-2);white-space:nowrap}.ev-trip .btn{padding:8px 12px;pointer-events:auto}.ev-trip .icon-btn{pointer-events:auto}.ev-pin{flex:none;width:40px;align-self:stretch;margin:-6px 0;display:grid;place-items:center;background:var(--hl);border-right:2px solid var(--ink)}
 .ev-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:2px 10px 12px}.ev-btns .btn{min-height:46px;pointer-events:auto}
 .ev-left{position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--red);transform-origin:0 50%}
 .ev-dlg h2{font:700 29px/1.05 var(--head);margin:10px 0 10px;text-wrap:balance}.ev-dlg h3{font:700 20px/1.1 var(--head);margin:14px 0 8px}
@@ -157,5 +160,6 @@ const CSS = `
 .ev-better{margin:0 0 10px;padding:8px 12px;background:#fff8c9;border:1.5px solid var(--ink)}.ev-why{border-top:2px solid var(--ink)}.ev-why p{margin:0 0 8px;text-wrap:pretty}
 .ev-go{display:flex;gap:10px;align-items:center;margin:4px 0 8px;padding:10px 12px;background:var(--hl);border:2px solid var(--ink);font-weight:600}.ev-go svg{flex:none}
 .app-radio{background:var(--sheet)}.ev-log{max-width:760px;margin:0 auto;padding:12px;display:grid;gap:12px}.ev-log section{background:var(--paper);border:2px solid var(--ink);padding:14px}.ev-log h2{font:700 26px/1 var(--head);margin:0 0 8px}.ev-log p{margin:0 0 10px}
-@media (orientation:landscape) and (max-height:600px){.ev-slot{justify-content:flex-end}.ev-call{width:min(400px,50vw)}}
+@media (orientation:landscape) and (max-height:600px){.ev-slot{justify-content:flex-end}.ev-call{width:min(470px,56vw)}.ev-call:not(.ev-trip){display:grid;grid-template-columns:1fr auto;align-items:center}.ev-btns{padding:8px 10px 10px 0}.ev-btns .btn{padding:8px 14px}
+ .modal.ev-dlg{width:min(860px,100%)}.ev.two{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto 1fr;column-gap:22px}.ev.two>.ev-top{grid-column:1/3}.ev.two>h2,.ev.two>.ev-heard,.ev.two>.ev-asks{grid-column:1}.ev.two>h3{grid-area:2/2;margin:14px 0 6px}.ev.two>.ev-opts{grid-area:3/2/5/3;align-content:start}}
 `;

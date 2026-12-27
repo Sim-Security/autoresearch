@@ -4,7 +4,8 @@ import { dialogue, tidy, fillCast, createStage, keepTalk } from './missions_fiel
 import { registerLearning } from './missions_field_learn.js';
 import * as SI from './missions_field_si.js';
 import * as FC from './missions_field_fc.js';
-export const MISSIONS = [...SI.MISSIONS.map((m, i) => ({ role: 'superintendent', order: i + 1, ...m })), ...FC.MISSIONS.map((m, i) => ({ role: 'field-coordinator', order: i + 1, ...m }))].map(tidy);
+import { LOW } from './missions_field_low.js';
+export const MISSIONS = [...SI.MISSIONS.map((m, i) => ({ role: 'superintendent', order: i + 1, ...m })), ...FC.MISSIONS.map((m, i) => ({ role: 'field-coordinator', order: i + 1, ...m }))].map(tidy).map((m) => ({ ...m, debrief: { good: m.debrief, poor: tidy(LOW[m.id]) } }));
 export const TALKS = Object.fromEntries(Object.entries({ ...SI.TALKS, ...FC.TALKS }).map(([id, nodes]) => [id, tidy(dialogue(nodes))]));
 let stage = null, talks = null;
 export default {

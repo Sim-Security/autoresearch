@@ -1,8 +1,10 @@
 // HSE coordinator arc: eight working days. Data only; missions_safety.js registers it and moves the people who matter.
 // talk: { dialogueId: { node: ['line', ['what you say', 'next node', { best, fx, learn, flag }], ...] } }   a node without options ends the conversation
-// stage: [{ from: step index, who: { npcId: [x, y, z, yaw, anim, { follow }] } }]                              where people stand while the mission runs
+// stage: [{ from: step index, sound, who: { npcId: [x, y, z, yaw, anim, { follow }] } }]                              where people stand while the mission runs
 import { GRADE as G, LEVELS } from '../config.js';
 const Y = Object.fromEntries(Object.entries(LEVELS).map(([k, l]) => [k, l.y]));
+// Several people in a loose circle, all looking at (cx, cz)
+const ring = (cx, cz, y, who) => Object.fromEntries(Object.entries(who).map(([id, [x, z]], i) => [id, [x, y, z, Math.round(Math.atan2(x - cx, z - cz) * 180 / Math.PI), i % 4 === 2 ? 'talk' : 'idle']]));
 const best = (fx) => ({ best: true, fx }), fx = (f) => ({ fx: f });
 
 export const HSE = [
@@ -13,7 +15,7 @@ export const HSE = [
     steps: [
       { type: 'talk', npc: 'hse-ife', dialogue: 'ms-h1-ife', text: 'Meet Ife at the pedestrian gate' },
       { type: 'talk', npc: 'ms-theo', dialogue: 'ms-h1-theo', text: 'Talk to Theo, the new helper' },
-      { type: 'choice', who: 'plumb-rosa', time: '07:10', title: '07:10, a phone call from Northfork', text: '"The core rig is booked for 07:30 and I pay for it by the hour. Can Theo finish your orientation at lunch?"', options: [
+      { type: 'choice', who: 'plumb-rosa', time: '07:10', title: 'A phone call from Northfork', text: '"The core rig is booked for 07:30 and I pay for it by the hour. Can Theo finish your orientation at lunch?"', options: [
         { t: 'Send him up. Jamal is right beside him and he finishes at noon', fx: { safety: -3, schedule: 1 }, say: 'Jamal is running a drill with both hands. He cannot watch a hole and a new helper. The first hour on a floor full of openings is when Theo knows least.' },
         { t: 'Send him up to watch only. No tools until noon', fx: { safety: -1, team: 1 }, say: 'It sounds careful. But "only watching" puts him next to an open core hole, stepping backwards to stay out of the way.' },
         { t: 'He stays until I have walked him through it. I find Rosa a helper until eight', best: true, fx: { safety: 3, team: 1, schedule: -1 }, say: 'Rosa grumbles and takes one of Queenie\'s people for half an hour. You kept the rule and solved her problem. That is why she will call you next time.' },
@@ -79,8 +81,8 @@ export const HSE = [
     stage: [
       { from: 0, who: { 'hse-ife': [72.2, G, 62.2, 155, 'tablet'], 'ms-theo': [73.7, G, 62.9, 140, 'idle'] } },
       { from: 3, who: { 'ms-theo': [96.4, G, 26.2, 120, 'idle', { follow: true }] } },
-      { from: 5, who: { 'ms-theo': [44.4, G, 38.9, 180, 'idle', { follow: true }] } },
-      { from: 7, who: { 'ms-theo': [44.4, G, 38.9, 180, 'idle'] } },
+      { from: 5, who: { 'ms-theo': [41.2, G, 39.2, 200, 'idle', { follow: true }] } },
+      { from: 7, who: { 'ms-theo': [41.2, G, 39.2, 200, 'idle'] } },
     ],
   },
   {
@@ -142,7 +144,11 @@ export const HSE = [
         bench: ['Four hours of labour. Cheaper than one boot. Done, from tomorrow. And you tell them it was their idea, because it was.'],
       },
     },
-    stage: [{ from: 0, who: { 'hse-ife': [44.4, G, 38.9, 180, 'tablet'] } }],
+    stage: [
+      { from: 0, who: { 'hse-ife': [44.4, G, 38.9, 180, 'tablet'] } },
+      { from: 4, who: ring(13.4, 29.2, Y.l5, { 'l5-strip-a': [11.6, 29.9], 'l5-strip-b': [11.9, 28], 'lab-queenie': [15.6, 30.2], 'l5-shore': [13.2, 27.2], 'l5-core': [15.1, 27.8], 'l5-squeegee': [14.4, 31.3] }) },
+      { from: 6, who: {} },
+    ],
   },
   {
     id: 'hse-3-rails', order: 3, title: 'Rails come off', time: '10:10', giver: 'hse-ife', minutes: 11,
@@ -153,7 +159,7 @@ export const HSE = [
       { type: 'inspect', text: 'Find three ways to fall on Level 6', ids: ['l6-shaft-guard', 'l6-tieoff', 'fac-midrail-l6', 'l6-ply-wind', 'l6-dowels', 'str-starter-caps-l6', 'l6-toeboard'], need: 3 },
       { type: 'talk', npc: 'form-luis', dialogue: 'ms-h3-luis', text: 'Talk to Luis about the shaft rail' },
       { type: 'use', interact: 'l6-wind', text: 'Check the wind at deck level' },
-      { type: 'choice', time: '11:20', title: '11:20, the north edge', text: 'The gusts are growing. The loose ply by the north guardrail is lifting at one corner. The crew that cut the bands is at coffee. What do you do?', options: [
+      { type: 'choice', time: '11:20', title: 'The north edge', text: 'The gusts are growing. The loose ply by the north guardrail is lifting at one corner. The crew that cut the bands is at coffee. What do you do?', options: [
         { t: 'Pull the top sheets back from the edge myself, right now', fx: { safety: -2, team: 1 }, say: 'A full sheet in a gust is a sail, and you are holding it two steps from the edge. The person who runs in to help is often the one who goes over.' },
         { t: 'Wait ten minutes. The crew that cut the bands should fix it', fx: { safety: -2 }, say: 'Fair to the crew, wrong for the wind. Six floors down there is a scaffold stair and a trench with people in it.' },
         { t: 'Clear the north side here and below, then get two carpenters to weigh it down', best: true, fx: { safety: 3, schedule: -1 }, say: 'People first, then plywood. Luis sends two carpenters with a lumber stack. Eight minutes, start to finish.' },
@@ -213,7 +219,7 @@ export const HSE = [
       { type: 'goto', text: 'Walk the rim to the top of the ramp', at: [-34, G, 43], r: 5, hint: 'Stay two metres back from the edge. Look for cracks that run along it.' },
       { type: 'goto', text: 'Go down and look at the walls from below', at: [-32, -5, 12], r: 6, hint: 'Machines have the ramp first. Wait until it is clear, then keep to one side.' },
       { type: 'app', app: 'safety', task: 'excavation', text: 'Decide on the trench entry permit' },
-      { type: 'choice', who: 'civil-hank', time: '10:50', title: '10:50, water in the trench', text: '"The box is in and they are working. Now I have a hand\'s width of water at the bottom and it is coming up slowly. Six metres of pipe left. Twenty minutes and we are out."', options: [
+      { type: 'choice', who: 'civil-hank', time: '10:50', title: 'Water in the trench', text: '"The box is in and they are working. Now I have a hand\'s width of water at the bottom and it is coming up slowly. Six metres of pipe left. Twenty minutes and we are out."', options: [
         { t: 'Let them finish. The box holds the walls and it is only water', fx: { safety: -3, schedule: 1 }, say: 'The box holds the sides. Water is washing out the soil under and behind it. Twenty minutes is about how long the last ones thought they had.' },
         { t: 'Everybody out now. Pump, find where it comes from, inspect again, then decide', best: true, fx: { safety: 3, schedule: -1 }, say: 'They are out in one minute and annoyed for ten. The pump shows the water is running down the old bedding under the road. Tomorrow that would have been the wall.' },
         { t: 'One man stays to finish, the other watches from the top', fx: { safety: -2 }, say: 'Half the people at the same risk. And the one on top is the one who jumps in when it goes wrong.' },
@@ -249,7 +255,7 @@ export const HSE = [
   },
   {
     id: 'hse-5-torch', order: 5, title: 'Two more joints', time: '09:15', giver: 'asuper-noor', minutes: 10,
-    brief: 'Eli is brazing oxygen pipe in operating room 3. The permit on his bench is from yesterday. He has two joints left and the nitrogen is flowing.',
+    brief: 'Eli is brazing oxygen pipe in operating room 3. His permit is good until 15:30. The last two joints are out in the corridor, and the permit says nothing about a corridor.',
     learn: ['safety-hot-work', 'process-nitrogen-purge'], kpi: { safety: 3, quality: 1 },
     steps: [
       { type: 'talk', npc: 'asuper-noor', dialogue: 'ms-h5-noor', text: 'Find Noor on Level 2' },
@@ -265,27 +271,27 @@ export const HSE = [
         { t: 'Write it in the log and raise it at Thursday\'s meeting', fx: { safety: -2 }, say: 'It is Tuesday. That is two more nights in a bag.' } ] },
       { type: 'quiz', text: 'Two questions about fire and nitrogen', ids: ['q-hse-firewatch', 'q-hse-purge'] },
     ],
-    debrief: 'Eli is a careful man with a perfect purge log, and he was still working on a dead permit. A permit is not a prize for good people. It is a ten minute look at one room on one day, and since yesterday that room had gained cartons and plastic film.\n\nThe strong move was in between the two easy ones. Torch down, nitrogen on, walk the room, write today\'s permit. You kept the pipe clean inside and the room safe outside.\n\nFires from hot work often start after everybody has gone to lunch, sometimes on the far side of the wall. So the watch stays for the full time on the permit and looks at both sides. And a bagged detector always has an owner.',
+    debrief: 'Eli is a careful man with a perfect purge log and a valid permit, for the place next door. A permit is not a prize for good people. It is a ten minute look at one place on one day. Six metres further on, other people walk below, other things burn, and there is no extinguisher.\n\nThe strong move was in between the two easy ones. Torch down, nitrogen on, walk the corridor, write its own permit. You kept the pipe clean inside and the people safe outside.\n\nFires from hot work often start after everybody has gone to lunch, sometimes on the far side of the wall. So the watch stays for the full time on the permit and looks at both sides. And a bagged detector always has an owner.',
     talk: {
       'ms-h5-noor': {
-        a: ['Quick one. Eli is brazing in OR 3 and the permit on his bench says Monday. I need that ceiling on Thursday, so please do not start a war.',
-          ['No permit, no flame. I have to shut him down.', 'shut'],
-          ['Is anything in that room different from yesterday?', 'diff', best({ safety: 1 })],
-          ['If it is the same room, I can just extend it.', 'extend', fx({ safety: -1 })]],
+        a: ['Quick one. Eli has a permit for OR 3 and two joints left. Those two are out in the corridor. I need that ceiling on Thursday, so please do not start a war.',
+          ['No permit for the corridor, no flame. I shut him down.', 'shut'],
+          ['What is different out there, compared with the room?', 'diff', best({ safety: 1 })],
+          ['Same man, same day. I can just add the corridor to it.', 'extend', fx({ safety: -1 })]],
         shut: ['You might. But if he stops halfway through a joint the pipe is scrap, and that is oxygen for a patient. Look first.', ['I will read his log before I say anything.', 'log', fx({ safety: 1 })]],
-        diff: ['Probably. The ceiling crew dropped off cartons last night. I have not been in there since. See? That is why I called you.', ['I will read his log first, then talk to him.', 'log', best()]],
-        extend: ['Extend it from here, without seeing it? You sound like me on a Friday. Go and look at the room.', ['Fair. His log first, then the room.', 'log']],
+        diff: ['People walk through it, the ceiling is open, and the tile crew brings cartons in at ten. She stops. See? That is why I called you.', ['I will read his log first, then talk to him.', 'log', best()]],
+        extend: ['Add it from here, without seeing it? You sound like me on a Friday. Go and look at the place.', ['Fair. His log first, then the corridor.', 'log']],
         log: ['It is on the clipboard over the bench. He is proud of it. Start there and he will listen to the rest.'],
       },
       'ms-h5-eli': {
-        a: ['Nitrogen is flowing. Two more joints. The permit, yes, I know. Same room, same bottles, same me.',
+        a: ['Nitrogen is flowing. Two more joints. The corridor, yes, I know. It is six metres. Same bottles, same me.',
           ['Finish the two joints, then we do the paperwork.', 'finish', fx({ safety: -2 })],
-          ['Torch down, nitrogen stays on. Walk the room with me and we write today\'s.', 'walk', best({ safety: 2, quality: 1 })],
+          ['Torch down, nitrogen stays on. Walk the corridor with me and we write one for it.', 'walk', best({ safety: 2, quality: 1 })],
           ['Shut everything off. Now.', 'off', fx({ quality: -1, team: -1 })]],
-        finish: ['Good man. He reaches for the striker and stops. That was not here yesterday. A pallet of ceiling tile in cardboard, one step from his bench.', ['Torch down, Eli. Let us look at the rest of the room.', 'walk', fx({ safety: 1 })]],
-        off: ['Everything? If the nitrogen stops while the pipe is hot, it goes black inside, and I cut out three joints. Torch down, yes. Nitrogen, no.', ['Sorry. Nitrogen on, torch down. Walk the room with me.', 'walk', fx({ team: 1 })]],
-        walk: ['All right. He looks up, then around. Cartons. New plastic on the wall. And who took my extinguisher? That is not the room I signed for yesterday.', ['So what goes on today\'s permit?', 'permit', best()]],
-        permit: ['Cartons out, plastic back, extinguisher here, Nadia\'s partner watching. Ten minutes. You know, my log has every joint. It does not have the room. That is your part.', ['Your log is the best page on this floor, by the way.', 'end', best({ team: 1 })], ['Next time call me before you light it.', 'end']],
+        finish: ['Good man. He reaches for the striker, looks out of the door and stops. Two people walk by, right under where the flame would be. Hm.', ['Torch down, Eli. Let us look at the rest of it.', 'walk', fx({ safety: 1 })]],
+        off: ['Everything? If the nitrogen stops while the pipe is hot, it goes black inside, and I cut out three joints. Torch down, yes. Nitrogen, no.', ['Sorry. Nitrogen on, torch down. Walk the corridor with me.', 'walk', fx({ team: 1 })]],
+        walk: ['All right. He looks up, then around. Open ceiling, people below, cardboard at ten, and my extinguisher is back in there. That is not the place I signed for.', ['So what goes on the permit for the corridor?', 'permit', best()]],
+        permit: ['Rope across, extinguisher out here, somebody watching both sides, no cartons before eleven. Ten minutes. You know, my log has every joint. It does not have the place. That is your part.', ['Your log is the best page on this floor, by the way.', 'end', best({ team: 1 })], ['Next time call me before you light it.', 'end']],
       },
       'ms-h5-nadia': {
         a: ['Fire watch. Kirk finishes this bead in five minutes and then it is lunch. How long do I have to stay?',
@@ -412,7 +418,7 @@ export const HSE = [
   },
   {
     id: 'hse-8-drill', order: 8, title: 'Three short', time: '10:00', giver: 'firstaid-omar', minutes: 11,
-    brief: 'The first full evacuation drill since the tower passed Level 4. The gate sheet says 201 people. You are about to find out if that is true.',
+    brief: 'The first full evacuation drill since the tower passed Level 4. The gate sheet says 214 people. You are about to find out if that is true.',
     learn: ['safety-emergency', 'safety-incident-reporting'], kpi: { safety: 4, team: 1 },
     steps: [
       { type: 'talk', npc: 'firstaid-omar', dialogue: 'ms-h8-omar', text: 'Plan the drill with Omar at the gate' },
@@ -432,7 +438,7 @@ export const HSE = [
     debrief: 'The drill failed, which made it the most useful hour of the month. Three people heard the horn, walked to stair B, met a cart full of drywall and decided it was only a drill.\n\nA strong coordinator counts names, not numbers. "Probably in the trailer" is how a search team gets sent into a building for somebody who is having coffee, or how somebody who is not having coffee is left inside.\n\nAnd nobody goes back in on a guess. You report who is missing and where they were last seen, and the fire crew goes. Then you fix what the drill showed: a clear stair on every floor, a named sweeper, and one honest word on the board.',
     talk: {
       'ms-h8-omar': {
-        a: ['Two hundred and one on my sheet this morning, and I greeted every one of them. Horn at ten. Question is, do we warn them?',
+        a: ['Two hundred and fourteen on my sheet this morning, and I greeted every one of them. Horn at ten. Question is, do we warn them?',
           ['Tell nobody. A real fire does not send an invitation.', 'none', fx({ safety: -1 })],
           ['Forepersons know the day, not the time. The crane and the hoist get a warning.', 'some', best({ safety: 2 })],
           ['Tell everyone the exact time, so nobody loses work.', 'all', fx({ safety: -1 })]],
@@ -443,10 +449,10 @@ export const HSE = [
         work: ['They will work it out with three fire engines. I will ring them. You owe me a coffee.'],
       },
       'ms-h8-ife': {
-        a: ['201 on the gate sheet. 198 here and at muster point 1. Three short. Plumbline says they are "probably in the trailer". Your call.',
+        a: ['214 on the gate sheet. 211 here and at muster point 1. Three short. Plumbline says they are "probably in the trailer". Your call.',
           ['Probably is not a name. Which three, and who saw them last?', 'names', best({ safety: 2 })],
           ['Send Queenie up to have a look.', 'send', fx({ safety: -3 })],
-          ['198 of 201. That is close enough for a drill.', 'close', fx({ safety: -2 })]],
+          ['211 of 214. That is close enough for a drill.', 'close', fx({ safety: -2 })]],
         send: ['Into the building we just emptied? In a real fire you now have four missing instead of three. We do not send people. We send information.', ['Then I need three names and a last known place.', 'names', fx({ safety: 1 })]],
         close: ['Close enough is three families. Practise it the way you will do it.', ['You are right. Which three, and where were they?', 'names', fx({ safety: 1 })]],
         names: ['Tasha has it now. Raj, Omari and Finn. Level 3 east, hanging board. Last seen at 09:50.', ['Tell the fire commander: three people, Level 3 east, stair B side. Nobody goes in.', 'told', best({ safety: 1 })]],
@@ -465,7 +471,8 @@ export const HSE = [
       },
     },
     stage: [
-      { from: 2, who: { 'hse-ife': [96.4, G, 26.2, 120, 'tablet'] } },
+      { from: 2, sound: 'air-horn', who: { 'hse-ife': [96.4, G, 26.2, 120, 'tablet'], ...ring(96.4, 26.2, G, { 'pc-jun': [98.2, 24.6], 'yard-driver': [99.4, 25.4], 'yard-rigger-1': [100.3, 26.6], 'yard-rigger-2': [98.6, 27.4], 'scaf-manu': [99.8, 28.4], 'roof-abe': [97.6, 29.2], 'yard-lz-1': [98.8, 30.2], 'yard-lz-2': [100.8, 29.8], 'yard-carp': [96.2, 30.6], 'yard-rodman': [97.4, 31.8], 'yard-crib': [99.4, 32.2], 'yard-queue-1': [101.4, 24.8] }) } },
+      { from: 4, who: {} },
     ],
   },
 ];

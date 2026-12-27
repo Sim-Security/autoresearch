@@ -23,6 +23,9 @@ export const owes = (sim, id) => { const s = saved(sim, id); return !!(s && s.r 
 const canAsk = (sim, id) => { const s = saved(sim, id); return !s || (s.r === 0 && clockOf(sim) - s.at >= WAIT * 3); };
 const ready = (sim, id, p, key) => p[key] && !heard.has(key) && (key === 'need' ? canAsk(sim, id) : key === 'back' ? owes(sim, id) : key === 'tell' ? heard.size > 0 : true);
 
+// The words list the best answer first. On the phone it stands anywhere, but always in the same place for the same question, so nobody learns to tap the top one.
+const mixed = (key, list) => { const h = [...key].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261), o = [...list], out = []; let n = (h ^ (h >>> 13)) >>> 0; while (o.length) { out.push(...o.splice(n % o.length, 1)); n = Math.floor(n / 7); } return out; };
+
 export function treeOf(id, p) {
   const nodes = {}, bye = { t: p.leave || 'Thanks. I will let you work.', to: 'bye' };
   // The subjects still open, never more than fit on a phone. The sheet shows five answers and the last one is always the way out.
@@ -43,6 +46,7 @@ export function treeOf(id, p) {
       nodes[k].options.push({ t, to, fx, best: r === 1, ...(r === 1 ? { flag: (k === 'need' ? 'asked-' : 'kept-') + id, ...(k === 'back' ? { xp: 15 } : {}) } : {}),
         do: (sim) => sim.state.set('apps.trades.' + id, k === 'need' ? { r, at: clockOf(sim) } : { ...saved(sim, id), done: 1, kept: r }) });
     });
+    nodes[k].options = mixed(id + k, nodes[k].options);
   }
   nodes.bye = { say: p.bye, options: [], end: true };
   return { start: 'a', npc: id, nodes };
@@ -54,7 +58,7 @@ export function crewTree(trade, c = CREW[trade]) {
   const pick = c.talk.pick, last = pick ? [{ t: pick.q, to: 'pick', when: (sim) => !sim.state.get('apps.trades.crew.' + trade) }] : [];
   nodes.a = { say: c.talk.open, do: () => seen.clear(), options: [...left(), ...last, bye] };
   asks.forEach(([, a], i) => { nodes['q' + (i + 1)] = { say: a, do: () => seen.add(i), options: [...left(), ...last, bye], ...(i ? {} : { learn: 'trade-' + trade }) }; });
-  if (pick) { nodes.pick = { say: pick.a, options: pick.ask.map(([t, , r, fx], i) => ({ t, to: 'p' + (i + 1), fx, best: r === 1, do: (sim) => sim.state.set('apps.trades.crew.' + trade, r || .1) })) }; pick.ask.forEach(([, reply], i) => { nodes['p' + (i + 1)] = { say: reply, options: [...left(), bye] }; }); }
+  if (pick) { nodes.pick = { say: pick.a, options: mixed(trade, pick.ask.map(([t, , r, fx], i) => ({ t, to: 'p' + (i + 1), fx, best: r === 1, do: (sim) => sim.state.set('apps.trades.crew.' + trade, r || .1) }))) }; pick.ask.forEach(([, reply], i) => { nodes['p' + (i + 1)] = { say: reply, options: [...left(), bye] }; }); }
   nodes.bye = { say: c.talk.bye, options: [], end: true };
   return { start: 'a', trade, nodes };
 }

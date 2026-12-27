@@ -225,7 +225,7 @@ P('asuper-noor', {
   react: [
     { when: (c) => c.found('l2-closed-early'), say: ["You found the wall that got boarded before anybody looked inside. I was angry for four minutes, then I put a pink on it. It comes open tomorrow, and the inspection goes on the wall before the board."] },
     { when: (c) => c.found('l2-dust-no-containment'), say: ["The cutting with no tent, that was you who called it? Thank you. We're past the point where dust is just dust. There are filters in those ceilings."] },
-    { when: (c) => c.did('field:lookahead', 70) || c.did('pullplan:plan', 70), say: ["I looked at your plan. Reasons next to the misses, names next to the promises. Marry me. No, wait, I have no time. Good plan, though."] },
+    { when: (c) => c.did('field:lookahead', 70) || c.did('pullplan:weekly-ppc', 70), say: ["I looked at your plan. Reasons next to the misses, names next to the promises. Marry me. No, wait, I have no time. Good plan, though."] },
   ],
 });
 
@@ -331,7 +331,7 @@ P('hse-ife', {
   hi: ["Hello, my friend. Eyes, hands, feet, all still there?", "There you are. What could hurt you here? I'm only half joking.", (c) => (c.kpi('safety') >= 80 ? "I had a boring morning. That's the best thing I can say about a morning." : "Hello. Stand on this side with me, please. Better. What is it?")],
   more: "Ask me. I have time for that, always.",
   bye: ["Thanks, Ife.", "Up, down, around!"],
-  learn: { today: ['safety-incident-investigation', 'safety-dropped-objects'], issue: ['trade-crane-rigging', 'safety-lifting'], job: ['role-hse'], wish: ['safety-stop-work'] },
+  learn: { today: ['safety-incident', 'safety-dropped-objects'], issue: ['trade-crane-rigging', 'safety-lifting'], job: ['role-hse'], wish: ['safety-stop-work'] },
   ask: { today: 'What happened with the wrench?', issue: 'What happens when the wind picks up?', job: 'What does your day look like?', wish: 'What should everybody here know?', story: 'How did you get into safety?' },
   today: (c) => (c.did('safety:investigate') ? ["The wrench. It was never about one careless hand. No toe board at that edge, no lanyards on that level, and a red zone that somebody moved. What do you fix first?",
     ["The edge. Then nothing can roll off it.", "Yes. Board first, because it works while people are tired. Then the lanyards. Then the talking. Most sites do it the other way round.", { best: 1, safety: 1 }],
@@ -388,7 +388,7 @@ P('qc-lena', {
   hi: ["Good that you're here. Look at this and tell me what you see. No, first look.", (c) => (c.count('l1-') > 3 ? "I read your list this morning. With locations. I had to sit down." : "Two hundred photos today and only six with my thumb in them. What do you need?"), "Careful, my tape measure is the thing you're stepping on."],
   more: "I'm listening. I'm also looking at that corner.",
   bye: ["Thank you, Lena.", "Write down where!"],
-  learn: { today: ['trade-firestopping', 'process-inspections'], issue: ['process-pre-pour', 'trade-rebar'], job: ['process-itp', 'role-qaqc'], wish: ['process-mockup', 'quality-punch-list'] },
+  learn: { today: ['trade-firestopping', 'process-inspections'], issue: ['process-pre-pour', 'trade-rebar'], job: ['process-itp', 'role-qaqc'], wish: ['process-mockup', 'process-punch-list'] },
   ask: { today: 'What is your biggest problem right now?', issue: 'What do you need before pour fourteen?', job: 'What does quality control do?', wish: 'How do we get fewer defects?', story: 'What was the most expensive defect you have seen?' },
   today: ["Level 3. Sixty-four holes through rated walls and not one label. Five conduits share a single hole. Sunny says he'll fill it and I can look afterwards. What do I tell him?",
     ["Which tested system is it?", "That's the one. No tested system, no sealant. It can look beautiful and still let a fire through.", { best: 1, quality: 1, learn: 'trade-firestopping' }],

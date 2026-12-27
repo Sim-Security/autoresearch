@@ -153,4 +153,5 @@ const CSS = `
 .inc-opts button:disabled{color:var(--ink-2);border-color:var(--line);cursor:default}.inc-opts .ok:disabled{border-color:var(--green);color:var(--ink);background:#e8f5ec}.inc-opts .no:disabled{border-color:var(--red)}
 .inc-say{margin:12px 0 0;padding:9px 12px;border:1.5px solid var(--ink);line-height:1.42}.inc-foot{margin:16px 0 0;font-size:14px;line-height:1.4;color:var(--ink-2)}
 @media (min-width:760px){.inc .modal-body{padding-left:28px;padding-right:28px}}
+@media (min-width:640px) and (max-height:560px){.inc .inc-art{float:right;width:46%;margin:12px 0 10px 20px}.inc .inc-art+.inc-p{margin-top:12px}.inc .inc-rungs{clear:both}}
 @media (prefers-reduced-motion:reduce){.inc-band.on{animation-duration:2.4s;animation-timing-function:steps(1)}}`;

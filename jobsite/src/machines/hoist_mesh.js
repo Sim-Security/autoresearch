@@ -12,7 +12,9 @@ export const FLOORS = ['l1', 'l2', 'l3', 'l4', 'l5', 'l6'], Y = (id) => LEVELS[i
 export const RATED = 2700, PERSONS = 20;
 const C = { orange: '#f0641e', yellow: '#f2c40f', red: '#c8102e', galv: '#b9bfc2', pale: '#e6e3da', teal: '#1f6470', dark: '#2b2f33', green: '#2f9a4a', frame: '#d3d6d6' };
 const N = { cast: false }, PI = Math.PI, HP = PI / 2, HAND = '"Segoe Print", "Bradley Hand", "Comic Sans MS", Barlow, cursive';
-const kitOf = (sim) => new sim.Kit(sim, { noPhysics: true, chunk: [Infinity, Infinity] });
+// Fewer draw calls: near-identical materials share a batch, and small batches are not split by shadow casting.
+const thrifty = (k, map, split) => { const buf = Object.getPrototypeOf(k)._buf; k._buf = function (mat, wx, wz, cast, shell) { const m = map[mat] || mat; return buf.call(this, m, wx, wz, m === split || /^signs|chainlink|emissive/.test(m) ? cast : true, shell); }; return k; };
+const kitOf = (sim) => thrifty(new sim.Kit(sim, { noPhysics: true, chunk: [Infinity, Infinity] }), { aluminium: 'metal', paper: 'plastic', rubber: 'plastic' });
 
 // ---- mast -----------------------------------------------------------------------------
 // One 1.508 m section of square mast, bottom centre at the origin, rack on the west face
@@ -113,6 +115,7 @@ export function buildProp(sim) { const k = kitOf(sim); k.box('lumber', .42, 0, .
 
 // ---- ground: base, enclosure, canopy, waiting lines, material, tools ------------------------
 export function buildGround(k, sim) {
+  thrifty(k, { aluminium: 'metal', galv: 'metal', steelGrey: 'metal', pipeBlack: 'metal', cardboard: 'lumber', fabric: 'plastic', tarp: 'plastic' }, 'metal');
   const G = GRADE; mast(k);
   k.boxMM('concrete', 14.62, -.4, 36.9, 19.6, MAST.base, 40.22, { solid: true, cast: false }); k.collider(CAR.x, -.13, CAR.z, 2.66, .11, 2.86, { surface: 'metal' }); // catches feet if the car is not there
   for (const [x, z] of [[15.6, 37.5], [15.6, 39.3], [17.4, 37.5], [17.4, 39.3]]) k.cyl('rubber', x, MAST.base, z, .11, .03, N); k.boxMM('metal', 17.95, MAST.base, 37.95, 18.9, -.02, 38.85, { ...N, color: '#6f767a' });
@@ -130,7 +133,7 @@ export function buildGround(k, sim) {
   k.sign({ head: 'DAILY CHECK', headBg: C.green, text: 'Tue 6 Oct 2026  06:20\nGates, limits, brake, ties\nSigned D. Pike / M. Silva', border: '#15181a' }, f.x0 - .035, 1.72, 39.72, .42, .34, { ry: -HP, back: true });
   // coil basket for the trailing cable
   k.cyl('metal', 17.94, MAST.base, 39.6, .24, .5, { ...N, open: true, seg: 16, color: C.yellow }); for (let i = 0; i < 4; i++) k.geo('rubber', ring(.19), 17.94, MAST.base + .06 + i * .05, 39.6, { ...N, rx: HP, color: '#3a3a40' });
-  controller(k); canopy(k); lines(k); material(k); eastYard(k); clutter(k);
+  controller(k); canopy(k); lines(k); material(k); eastYard(k); clutter(k); delete k._buf;
 }
 let ringG; const ring = (r) => (ringG ||= new THREE.TorusGeometry(r, .02, 6, 18));
 // East bay of the enclosure: somebody took the lower half of the panel off to grease the mast and only taped the hole
@@ -203,7 +206,7 @@ function material(k) {
   k.prop('drywall-stack', 5.55, G, 38.0, { n: 52, len: 3.05 }); k.sign({ head: 'NORTHSTAR SUPPLY', headBg: '#24458f', text: 'Board 5/8 X   52 sheets\nNET 3,150 kg\nFor: L3 via hoist', border: '#24458f', align: 'left' }, 5.0, .42, 38.64, .5, .34, { back: true }); k.sign({ text: 'GOES UP AS IS   T.', bg: 'none', fg: C.red, font: HAND, px: 300 }, 5.95, .4, 38.625, .8, .16, { rz: .04 });
   k.prop('duct-stack', 2.6, G, 38.1, { ry: .06 }); k.sign({ text: 'L4 CORRIDOR S\n07:25 HOIST  2 CARS\nNorthfork', bg: '#fff', fg: '#15181a', border: '#1f5fd6' }, 2.6, .55, 38.85, .4, .26, { back: true });
   // long pipe on two dollies
-  for (const x of [-.9, 2.9]) { k.box('lumber', x, G + .16, 37.12, .5, .05, .5, { cast: true }); for (const [a, b] of [[-.18, -.18], [.18, -.18], [-.18, .18], [.18, .18]]) k.cyl('rubber', x + a, G + .08, 37.12 + b, .07, .045, { ...N, rx: HP, seg: 12, color: '#8a2a22' }); } for (let i = 0; i < 6; i++) k.pipe('pipeBlack', [-2.05 + (i % 2) * .03, G + .272 + (i > 3 ? .1 : 0), 36.98 + (i > 3 ? (i - 4) * .12 + .06 : i * .115)], [4.05 + (i % 2) * .03, G + .272 + (i > 3 ? .1 : 0), 36.98 + (i > 3 ? (i - 4) * .12 + .06 : i * .115)], .055, { cast: true, seg: 10 }); k.collider(1, G, 37.12, 6.1, .5, .55); k.sign({ text: '6.1 m LENGTHS\nHOIST TO L4', bg: '#ffe14d', fg: '#15181a', border: '#15181a' }, 1.0, .3, 37.5, .46, .24, { rx: -.35, back: true });
+  for (const x of [-.9, 2.9]) { k.box('lumber', x, G + .16, 37.12, .5, .05, .5, { cast: true }); for (const [a, b] of [[-.18, -.18], [.18, -.18], [-.18, .18], [.18, .18]]) k.cyl('rubber', x + a, G + .08, 37.12 + b, .07, .045, { ...N, rx: HP, seg: 12, color: '#8a2a22' }); } for (let i = 0; i < 6; i++) k.pipe('pipeBlack', [-2.05 + (i % 2) * .03, G + .272 + (i > 3 ? .1 : 0), 36.98 + (i > 3 ? (i - 4) * .12 + .06 : i * .115)], [4.05 + (i % 2) * .03, G + .272 + (i > 3 ? .1 : 0), 36.98 + (i > 3 ? (i - 4) * .12 + .06 : i * .115)], .055, { cast: true, seg: 10, color: '#34383b' }); k.collider(1, G, 37.12, 6.1, .5, .55); k.sign({ text: '6.1 m LENGTHS\nHOIST TO L4', bg: '#ffe14d', fg: '#15181a', border: '#15181a' }, 1.0, .3, 37.5, .46, .24, { rx: -.35, back: true });
   k.prop('cylinder-cart', 9.05, G + .03, 37.4, { secured: false, ry: .3 }); k.sign({ text: 'L4 BRAZING. FIRST CAR', bg: '#fff', fg: C.red, font: HAND }, 9.05, .62, 37.66, .3, .16, { ry: .3 });
   k.prop('garbage-bin', 7.1, G, 37.25, { label: 'L3 WASTE' }); k.prop('drywall-cart', 7.95, G, 40.05, { n: 0, ry: .05 });
 }

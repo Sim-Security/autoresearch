@@ -41,7 +41,7 @@ export default async ({ page, sim, step, shot, log }) => {
     await sim((id) => { const s = window.__sim; s.missions.impl.abort(); s.missions.impl.start(id, { force: true, restart: true, brief: false }); }, m.id); await step(3);
     for (; guard < 160; guard++) {
       const now = await get(); if (now.id !== m.id) break; const s = now.step, name = `${m.id}-${String(now.i + 1).padStart(2, '0')}-${s.type}`;
-      if (now.i !== last) { last = now.i; stuck = 0; trail.push(s.type); } else if (++stuck > 14) { problems.push(`${m.id} step ${now.i + 1} (${s.type}) does not finish: ${now.text} / ${now.hint}`); if (SHOTS) await shot('stuck-' + name); await sim(() => window.__sim.missions.impl.skip()); await step(3); continue; }
+      if (now.i !== last) { if (process.env.TRACE) log(`  ${name} at ${((Date.now() - t0) / 1000).toFixed(1)} s`); last = now.i; stuck = 0; trail.push(s.type); } else if (++stuck > 14) { problems.push(`${m.id} step ${now.i + 1} (${s.type}) does not finish: ${now.text} / ${now.hint}`); if (SHOTS) await shot('stuck-' + name); await sim(() => window.__sim.missions.impl.skip()); await step(3); continue; }
       if (s.type === 'goto') { if (stuck === 0 && SHOTS) { await sim(([x, y, z, r]) => window.__sim.goto(x, y + .1, z + r + 1.5, 0, -6), [...s.at, s.r]); await step(4); await shot(name); } await sim(([x, y, z]) => window.__sim.goto(x, y + .1, z, 0), s.at); await step(16); }
       else if (s.type === 'talk') {
         const r = await sim((id) => { const s = window.__sim, n = s.npc.get(id); if (!n || n.hidden) return 'missing'; const p = n.pos, a = n.yaw * Math.PI / 180; // step up to them the way a player can: on the floor, within reach, tap the prompt
@@ -71,6 +71,6 @@ export default async ({ page, sim, step, shot, log }) => {
     await step(14); const end = await sim((id) => ({ ...window.__sim.state.get('missions')[id], sheet: !!document.querySelector('.ms-debrief') }), m.id); if (SHOTS) { await page.waitForTimeout(260); await shot(m.id + '-99-debrief'); } await sim(() => { document.querySelector('.ms-debrief .btn-primary')?.click(); }); await step(6);
     if (end.status !== 'done') problems.push(m.id + ' did not finish'); else done++; log(`${m.id}: ${end.status}, score ${end.score}, ${end.stars} stars, debrief ${end.sheet}, ${guard} rounds, ${((Date.now() - t0) / 1000).toFixed(1)} s | ${trail.join(' ')}`);
   }
-  const home = await sim(() => ['ms-theo', 'ms-priyanka', 'ms-devon'].filter((id) => !window.__sim.npc.get(id).hidden)); if (home.length) problems.push('still on stage: ' + home);
+  await sim(() => window.__sim.goto(-20, 0, 60, 0)); await step(30); const home = await sim(() => ['ms-theo', 'ms-priyanka', 'ms-devon'].filter((id) => !window.__sim.npc.get(id).hidden)); if (home.length) problems.push('still on stage: ' + home);
   log(`${done} of ${plan.length} missions played to the end, ${problems.length} problems`); problems.forEach((p) => log('PROBLEM ' + p)); if (problems.length) process.exitCode = 1;
 };

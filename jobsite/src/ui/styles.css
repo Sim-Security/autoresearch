@@ -69,7 +69,8 @@ body.ts-zoom .app-body,body.ts-zoom .modal-body{zoom:var(--ts)}
 .toast.out{opacity:0;transform:translateY(-8px);transition:.3s}@keyframes toast-in{from{transform:translateY(-14px);opacity:0}}
 @media (min-width:1000px) and (min-height:600px){.layer-toast{padding-right:16px}}
 @media (orientation:landscape){.layer-toast{align-items:flex-end}.toast{max-width:min(400px,50vw)}.app-open .layer-toast,.no-hud .layer-toast,.inspecting .layer-toast{align-items:center}}
-.app-open .layer-toast,.no-hud .layer-toast,.inspecting .layer-toast{padding-top:calc(var(--st) + 62px)}
+@media (orientation:landscape) and (max-height:480px){body:not(.app-open):not(.no-hud):not(.inspecting):not(.ui-open) .layer-toast{justify-content:flex-end;align-items:center;padding-top:0;padding-bottom:calc(14px + var(--sb))}body:not(.app-open):not(.no-hud):not(.inspecting):not(.ui-open) .toast{max-width:min(300px,36vw)}}
+.app-open .layer-toast,.no-hud .layer-toast,.inspecting .layer-toast{padding-top:calc(var(--st) + 62px)}@media (orientation:portrait){.no-hud:not(.app-open) .layer-toast{padding-top:calc(var(--st) + 166px)}}
 .layer-fade{background:#0c0e10;color:#fff;display:grid;place-items:center;text-align:center;padding:24px;font:700 32px/1.05 var(--head);opacity:0;transition:opacity .25s}.layer-fade.on{opacity:1;pointer-events:auto}
 
 /* ---- tabs, tables, tags, meters ---- */

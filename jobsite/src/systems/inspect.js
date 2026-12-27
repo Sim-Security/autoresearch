@@ -7,6 +7,7 @@
 //   progress(zoneId?, role?)               {found, total, known}. zoneId null = whole site. known false = that floor has not been loaded yet and has no list
 //   log()                                  found items, newest first: [{id, d, f, no, at, crew}]
 //   areas() here()                         counts per area, and the area the player is standing in
+//   pen(id)                               the red circle for that photo, as an SVG string
 //   photo(id) track(id|null) status(id) isNear(id)
 // An item may carry repaired(sim): called once when the trade has really fixed it, so a zone can change the model.
 import * as THREE from '../../vendor/three.js';
@@ -83,11 +84,13 @@ function takePhoto(d) {
   const url = c.toDataURL('image/jpeg', .72), t = document.createElement('canvas'); t.width = 72; t.height = 54; t.getContext('2d').drawImage(c, 0, 0, 72, 54); const k = 144 / Math.tan(cam.fov * Math.PI / 360);
   return { url, tiny: t.toDataURL('image/jpeg', .55), r: clamp(d.r * k / Math.max(.5, dist), 46, 104) };
 }
-function remember(id, ph) { mem.delete(id); mem.set(id, ph.url); while (mem.size > MEM) mem.delete(mem.keys().next().value); const T = { ...(S.state.get('apps.quality.thumbs') || {}) }; delete T[id]; T[id] = ph.tiny; const ids = Object.keys(T); for (let i = 0; i < ids.length - MEM; i++) delete T[ids[i]]; S.state.set('apps.quality.thumbs', T); }
+const rings = new Map(); // radius of the pen circle on each photo taken since loading
+function remember(id, ph) { rings.set(id, ph.r); mem.delete(id); mem.set(id, ph.url); while (mem.size > MEM) mem.delete(mem.keys().next().value); const T = { ...(S.state.get('apps.quality.thumbs') || {}) }; delete T[id]; T[id] = ph.tiny; const ids = Object.keys(T); for (let i = 0; i < ids.length - MEM; i++) delete T[ids[i]]; S.state.set('apps.quality.thumbs', T); }
 const photo = (id) => mem.get(id) || S.state.get('apps.quality.thumbs')?.[id] || null;
 // A pen circle drawn twice around by hand, a little different for every item
 function circle(seed, r) { const q = rng('pen-' + seed), pts = []; for (let i = 0; i <= 30; i++) { const a = -2 + i / 30 * Math.PI * 2.32, k = 1 + (q() - .5) * .07 + i * .002; pts.push([192 + Math.cos(a) * r * 1.08 * k, 144 + Math.sin(a) * r * .94 * k]); } let p = `M${pts[0].map((v) => v.toFixed(1))}`; for (let i = 1; i < pts.length - 1; i++) { const [a, b] = [pts[i], pts[i + 1]]; p += `Q${a.map((v) => v.toFixed(1))} ${((a[0] + b[0]) / 2).toFixed(1)} ${((a[1] + b[1]) / 2).toFixed(1)}`; } return p; }
-function figure(id, ph, cap, good, dry) { const { h } = S.ui; return h('figure', { class: 'in-photo' + (good ? ' good' : '') + (dry ? ' dry' : '') }, h('img', { src: ph.url, alt: 'Photo of the finding' }), h('div', { class: 'in-ink', html: `<svg viewBox="0 0 384 288" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path pathLength="1" d="${circle(id, ph.r || 80)}"/></svg>` }), cap && h('figcaption', null, cap)); }
+const pen = (id, r) => `<svg viewBox="0 0 384 288" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path pathLength="1" d="${circle(id, r || rings.get(id) || 80)}"/></svg>`;
+function figure(id, ph, cap, good, dry) { const { h } = S.ui; return h('figure', { class: 'in-photo' + (good ? ' good' : '') + (dry ? ' dry' : '') }, h('img', { src: ph.url, alt: 'Photo of the finding' }), h('div', { class: 'in-ink', html: pen(id, ph.r) }), cap && h('figcaption', null, cap)); }
 
 // ---- the report --------------------------------------------------------------------------------------------------------------------------
 function reportSheet(d, ph) {
@@ -218,7 +221,7 @@ function createTags() {
 }
 
 // ---- repairs in progress, back-check prompts and the guide arrow --------------------------------------------------------------------------
-function scan() { const F = found(), t = now(); let turned = null, n = 0; for (const id in F) { const f = F[id]; if (f.st === 'open' && f.due != null && t >= f.due) { F[id] = { ...f, st: 'ready', hist: [...(f.hist || []), [t, 'Trade says it is ready to check']].slice(-8) }; n++; turned = id; } } if (n) { S.state.set('found', { ...F }); tags.dirty = true; const d = item(turned); if (S.elapsed - lastToast > 25 && d) { lastToast = S.elapsed; const c = crewOf(d.trade); S.ui.toast(n > 1 ? `${n} repairs are ready for you to check.` : `Number ${F[turned].n} is ready for you to check. ${locate(...d.at).text}.`, { title: n > 1 ? 'Ready for review' : c.name, icon: 'check' }); } S.bus.emit('inspect:ready', { id: turned, n }); }
+function scan() { const F = found(), t = now(); let turned = null, n = 0; for (const id in F) { const f = F[id]; if (f.st === 'open' && f.due != null && t >= f.due) { F[id] = { ...f, st: 'ready', hist: [...(f.hist || []), [t, 'Trade says it is ready to check']].slice(-8) }; n++; turned = id; } } if (n) { S.state.set('found', { ...F }); tags.dirty = true; const d = item(turned); if (S.elapsed - lastToast > 25 && d && S.ui.openApp !== 'quality') { lastToast = S.elapsed; const c = crewOf(d.trade); S.ui.toast(n > 1 ? `${n} repairs are ready for you to check.` : `Number ${F[turned].n} is ready for you to check. ${locate(...d.at).text}.`, { title: n > 1 ? 'Ready for review' : c.name, icon: 'check' }); } S.bus.emit('inspect:ready', { id: turned, n }); }
   ready.length = 0; const p = S.player.pos; for (const id in F) if (F[id].st === 'ready' && F[id].tag) { const a = F[id].tag; if (Math.hypot(a[0] - p.x, a[1] - p.y - 1.4, a[2] - p.z) < 5) ready.push(id); } }
 let nearest = null; const nearV = new THREE.Vector3(); function nearReady() { nearest = null; let b = 4.2; const e = S.player.pos; for (const id of ready) { const a = found()[id]?.tag; if (!a) continue; const s = Math.hypot(a[0] - e.x, a[1] - e.y - 1.6, a[2] - e.z); if (s < b) { b = s; nearest = id; nearV.set(...a); } } return nearest ? nearV : null; }
 function track(id) { tracked = id && found()[id]?.tag ? id : null; el.track.classList.toggle('hidden', !tracked); el.dot.classList.add('hidden'); trackT = 0; if (tracked) S.bus.emit('inspect:track', { id }); return !!tracked; }
@@ -234,9 +237,9 @@ export default {
   id: 'inspect',
   init(sim) {
     S = sim; shotCam = new THREE.PerspectiveCamera(40, 4 / 3, .06, 400); build(); tags = createTags();
-    const api = { raise, lower, toggle, get up() { return up; }, shoot, find: (x, y) => find(x, y)?.id || null, open: openItem, report: (id) => { const d = S.inspect.items.get(id); return d ? reportSheet(d, takePhoto(d)) : null; }, backcheck: (id) => { const d = item(id); return d && found()[id] ? backSheet(d) : null; }, progress, photo, track, isNear, item, home, status: (id) => found()[id]?.st || null, hint: startHint, areas, here: () => zoneHere(),
+    const api = { raise, lower, toggle, get up() { return up; }, shoot, find: (x, y) => find(x, y)?.id || null, open: openItem, report: (id) => { const d = S.inspect.items.get(id); return d ? reportSheet(d, takePhoto(d)) : null; }, backcheck: (id) => { const d = item(id); return d && found()[id] ? backSheet(d) : null; }, progress, photo, track, isNear, item, home, status: (id) => found()[id]?.st || null, hint: startHint, areas, pen: (id) => pen(id), here: () => zoneHere(),
       log: () => { const F = found(); return Object.keys(F).map((id) => ({ id, d: item(id), f: F[id], no: noOf(F[id]) })).filter((o) => o.d).map((o) => ({ ...o, at: locate(...o.d.at), crew: crewOf(o.d.trade) })).sort((a, b) => b.no - a.no); } };
-    sim.inspect.impl = api; for (const k of ['raise', 'lower', 'toggle', 'shoot', 'report', 'backcheck', 'progress', 'photo', 'track', 'isNear', 'log', 'status', 'home', 'areas', 'here']) sim.inspect[k] = api[k]; sim.inspect.lookup = item; sim.inspect.open = openItem;
+    sim.inspect.impl = api; for (const k of ['raise', 'lower', 'toggle', 'shoot', 'report', 'backcheck', 'progress', 'photo', 'track', 'isNear', 'log', 'status', 'home', 'areas', 'here', 'pen']) sim.inspect[k] = api[k]; sim.inspect.lookup = item; sim.inspect.open = openItem;
     sim.bus.on('input:inspect', () => { if (!sim.ui.blocking) toggle(); }); sim.bus.on('input:back', () => { if (up && !blockedLast && !sim.ui.blocking) lower(); }); sim.bus.on('app:open', lower); sim.bus.on('machine:enter', lower); sim.bus.on('input:mode', ({ mode }) => { if (mode !== 'walk') lower(); });
     sim.input.onTap((p) => { if (!up || sim.ui.blocking) return false; shoot(p.x, p.y); return true; }); sim.bus.on('zone:enter', () => { offered.t = 0; if (up) where(); }); sim.bus.on('boot:ready', readCatalog);
     sim.interact.add({ id: 'insp-back', at: nearReady, r: 4.2, fov: .8, priority: -.4, label: 'Check the repair', icon: 'check', when: () => !!nearest && !up, use: () => backSheet(item(nearest)) });

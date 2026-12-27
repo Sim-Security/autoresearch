@@ -228,8 +228,7 @@ export const MISSIONS = [
     brief: "Your first morning. Sign in, find your way up to Level 3, and learn what a tape measure and the right drawing can do that a loud voice cannot.",
     steps: [
       note('fc-mateo|By text, 06:50', "“Welcome! Find me on Level 3, north-west corner, room 3-100. Bring a tape, a pencil and the current drawings. If somebody hands you a print without a date on it, hand it back.”"),
-      go('Start at the pedestrian gate', AT.gate, 'South-east corner of the site, on the street side.'),
-      talk('firstaid-omar', 'mf-fc1-omar', 'Sign in with Omar'),
+      talk('firstaid-omar', 'mf-fc1-omar', 'Sign in with Omar at the pedestrian gate'),
       go('Walk to the main entrance of the tower', AT.entrance, 'Follow the green walkway north, then left along the building.'),
       app('drawings', 'read-plan', 'Find eight answers in the drawing set'),
       go('Climb to the west side of Level 3', AT.l3West, 'Up stair A, by grid line 2. Its door opens to the west corridor.'),
@@ -269,7 +268,7 @@ export const MISSIONS = [
       note('fc-mateo|By text, 08:00', "“My name is on the pre-pour sheet and I am in a meeting. You go. Do not sign for anything you have not put a tape on. Luis will be very charming about it.”"),
       go('Go up to pour 14 on Level 6', AT.l6Pour, 'Stair A or B all the way up, then the south side.'),
       use('l6-itp', 'Read what is signed and what is open'),
-      look('Find four things to fix before the pour', ['l6-chairs', 'l6-cover-edge', 'l6-debris', 'l6-form-gap', 'l6-sleeve-missing', 'l6-conduit-bunched', 'l6-oil-rebar', 'l6-bulkhead', 'l6-joint-congested'], 4, { hint: 'Walk the planks from west to east. Then the bare deck in the north. Look down, between the bars.' }),
+      look('Find four things to fix before the pour', ['l6-chairs', 'l6-cover-edge', 'l6-debris', 'l6-form-gap', 'l6-lap-short', 'l6-oil-rebar', 'l6-bulkhead', 'l6-joint-congested'], 4, { hint: 'Walk the planks from west to east. Then the bare deck in the north. Look down, between the bars.' }),
       talk('rebar-kofi', 'mf-fc3-kofi', 'Go through your list with Kofi'),
       talk('form-luis', 'mf-fc3-luis', 'Luis wants your signature'),
       choose("Everything on your list is closed except one: the form oil on the bars in the south-east corner. The can says it wipes off. Kofi's crew has left, and Lena is waiting for your sheet.", 'Level 6, 15:30',

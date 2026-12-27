@@ -20,6 +20,11 @@ test('length, style, topics and scores', () => {
   }
   for (const c of [...Object.values(CREW), ...Object.values(PEOPLE)]) for (const b of c.bark) assert.ok(words(b) <= 16 && !/[\u2013\u2014]/.test(b), b);
 });
+test('a decision cannot be read off its shape: the best answer is not the longest, the shortest or the first one', () => {
+  const place = [0, 0, 0], size = [0, 0, 0]; let n = 0;
+  for (const [id, d] of Object.entries(all)) for (const [k, v] of Object.entries(d.nodes)) { const o = v.options; if (!o.some((x) => x.best)) continue; n++; const b = o.findIndex((x) => x.best), len = o.map((x) => x.t.length), L = [...len].sort((x, y) => x - y); place[b]++; size[L.indexOf(len[b])]++; assert.ok(L[2] <= L[0] * 2.4, `${id}.${k}: ${len}`); }
+  assert.ok(n > 60); for (const c of [...place, ...size]) assert.ok(c > n * .18 && c < n * .5, `place ${place}, shortest to longest ${size}`);
+});
 // A stand-in for the game: enough to walk through conversations the way characters/npc.js does
 function world() {
   let data = { talked: {} }; const get = (p) => p.split('.').reduce((o, k) => o?.[k], data), set = (p, v) => { const ks = p.split('.'), l = ks.pop(); let o = data; for (const k of ks) o = o[k] ??= {}; o[l] = v; };
