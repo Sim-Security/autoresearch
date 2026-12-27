@@ -59,7 +59,7 @@ export function fillCast(sim) { for (const p of CAST) if (!sim.npc.get(p.id)) si
 // Nobody pops in or out while the player is looking: a short way is walked, a long way waits until the player turns or moves on. Afterwards everybody goes back.
 export function createStage(sim, missions) {
   const home = new Map(), want = new Map(); let key = '', wait = 0;
-  const seen = (at) => { const p = sim.player.pos, dx = at.x - p.x, dz = at.z - p.z, d = Math.hypot(dx, dz), f = sim.player.forward; return Math.abs(at.y - p.y) < 3 && d < 30 && (d < 2.5 || (dx * f.x + dz * f.z) / d > .3); };
+  const seen = (at) => { if (sim.ui.openApp) return false; /* the tablet covers the view */ const p = sim.player.pos, dx = at.x - p.x, dz = at.z - p.z, d = Math.hypot(dx, dz), f = sim.player.forward; return Math.abs(at.y - p.y) < 3 && d < 30 && (d < 2.5 || (dx * f.x + dz * f.z) / d > .3); };
   function put(id, spot) { // true when it is done
     const n = sim.npc.get(id); if (!n) return false; // on a floor that is not built yet
     const from = seen(n.pos) && !n.hidden; if (!home.has(id)) home.set(id, { spot: [n.pos.x, n.pos.y, n.pos.z, n.yaw, n.anim], path: n.path || null });

@@ -54,27 +54,31 @@ export function fillCast(sim) { for (const p of CAST) if (!sim.npc.get(p.id)) si
 // ---- staging --------------------------------------------------------------------------------------------------------------------------------
 // A step may carry stage: { npcId: [x, y, z, yaw, anim] }. While that mission runs, the person is there from that step on. Afterwards everybody goes back.
 export function createStage(sim, missions) {
-  const mine = new Map(missions.map((m) => [m.id, m])), home = new Map(), now = new Map(), walking = new Map(); let key = '', wait = 0;
+  const mine = new Map(missions.map((m) => [m.id, m])), home = new Map(), now = new Map(), walking = new Map(), lent = new Map(); let key = '', wait = 0;
+  // Some leads exist twice: bareheaded at a desk in the site office, and in a hard hat on the floor. On the floor we want the hard hat.
+  // While a step puts somebody somewhere, sim.npc.get(id) answers with that body, so that the runner points at the right one.
+  const plain = sim.npc.get.bind(sim.npc), pick = (id) => sim.npc.list.find((o) => o.id === id && !o.gone && o.ppe?.hat !== false) || plain(id); sim.npc.get = (id) => lent.get(id) || plain(id);
+  function body(id, m) { let n = pick(id); if (n && n.ppe?.hat !== false) return n; const z = sim.zones.get(m.steps.find((s) => s.npc === id && s.zone)?.zone); if (z && !z.built) { sim.zones.ensure(z); n = pick(id); } return n; }
   // A person only shows on the floor they belong to, so somebody who changes floors changes zone as well
   const place = (n, x, y, z) => { n.dest = null; n.pos.set(x, y, z); n.zone = sim.zones.at(n.pos)?.id ?? n.zone; n.zoneOf = undefined; n.settled = false; if (n.person) n.person.speed = 0; };
   // People walk in a straight line, so they only walk where nothing is in the way
   const open = (n, x, z) => { const d = Math.hypot(x - n.pos.x, z - n.pos.z), dir = { x: (x - n.pos.x) / d, y: 0, z: (z - n.pos.z) / d }; return [.35, 1.1].every((h) => !sim.physics?.ray?.({ x: n.pos.x + dir.x * .45, y: n.pos.y + h, z: n.pos.z + dir.z * .45 }, dir, d - .45, { groups: sim.physics.GROUPS?.solidRay })); };
   // Whoever gets stuck on the way is simply there after a few seconds
-  function follow(dt) { for (const [id, w] of walking) { const n = sim.npc.get(id); if (!n || !n.dest) { walking.delete(id); continue; } w.t += dt; const d = Math.hypot(n.pos.x - w.at[0], n.pos.z - w.at[2]); if (d < w.d - .15) { w.d = d; w.still = 0; } else w.still += dt; if (w.still > 3 || w.t > 14) { walking.delete(id); n.onArrive = null; place(n, ...w.at); w.land(); } } }
-  function put(id, [x, y, z, yaw, anim = 'idle']) {
-    const n = sim.npc.get(id); if (!n || n.gone) return false; if (!home.has(id)) home.set(id, { pos: [n.pos.x, n.pos.y, n.pos.z], yaw: n.yaw, anim: n.anim, path: n.path, zone: n.zone, dest: n.dest });
+  function follow(dt) { for (const [id, w] of walking) { const n = home.get(id)?.n; if (!n || !n.dest) { walking.delete(id); continue; } w.t += dt; const d = Math.hypot(n.pos.x - w.at[0], n.pos.z - w.at[2]); if (d < w.d - .15) { w.d = d; w.still = 0; } else w.still += dt; if (w.still > 3 || w.t > 14) { walking.delete(id); n.onArrive = null; place(n, ...w.at); w.land(); } } }
+  function put(id, [x, y, z, yaw, anim = 'idle'], m) {
+    const n = body(id, m); if (!n || n.gone) return false; if (!home.has(id)) home.set(id, { n, twins: sim.npc.list.filter((o) => o.id === id && o !== n && !o.hidden), pos: [n.pos.x, n.pos.y, n.pos.z], yaw: n.yaw, anim: n.anim, path: n.path, zone: n.zone, dest: n.dest }); for (const o of home.get(id).twins) o.hidden = true; lent.set(id, n);
     n.path = null; const land = () => { if (yaw != null) n.yaw = yaw; n.anim = anim; }, d = Math.hypot(n.pos.x - x, n.pos.z - z);
-    if (Math.abs(n.pos.y - y) < 1 && d > .4 && d < 14 && sim.player.pos.distanceTo(n.pos) < 30 && sim.npc.impl?.walkTo && open(n, x, z)) { walking.set(id, { at: [x, y, z], d, t: 0, still: 0, land }); sim.npc.impl.walkTo(id, [x, y, z], anim, land); } else { walking.delete(id); place(n, x, y, z); land(); }
+    if (Math.abs(n.pos.y - y) < 1 && d > .4 && d < 14 && sim.player.pos.distanceTo(n.pos) < 30 && sim.npc.impl?.walkTo && open(n, x, z)) { walking.set(id, { at: [x, y, z], d, t: 0, still: 0, land }); sim.npc.impl.walkTo(n.key ?? id, [x, y, z], anim, land); } else { walking.delete(id); place(n, x, y, z); land(); }
     return true;
   }
-  function restore(id) { const h = home.get(id), n = sim.npc.get(id); home.delete(id); now.delete(id); walking.delete(id); if (!h || !n) return; place(n, ...h.pos); n.zone = h.zone; n.yaw = h.yaw; n.anim = h.anim; n.path = h.path; }
+  function restore(id) { const h = home.get(id), n = h?.n; for (const o of h?.twins || []) o.hidden = false; home.delete(id); now.delete(id); walking.delete(id); lent.delete(id); if (!h || !n) return; place(n, ...h.pos); n.zone = h.zone; n.yaw = h.yaw; n.anim = h.anim; n.path = h.path; }
   return {
     get size() { return home.size; },
     update(dt) {
-      wait -= dt; if (wait > 0) return; wait = .3; if (walking.size) follow(.3); const a = sim.missions.impl?.active, m = a && mine.get(a.id), k = m ? a.id + ':' + a.index : ''; if (k === key && (!m || [...now.values()].every((v) => v.done))) return; key = k;
+      wait -= dt; if (wait > 0) return; wait = .3; if (walking.size) follow(.3); const a = sim.missions.impl?.active, m = a && mine.get(a.id), k = m ? a.id + ':' + a.index : ''; if (k === key && (!m || ([...now.values()].every((v) => v.done) && ![...home].some(([id, h]) => pick(id) !== h.n)))) return; key = k;
       const want = {}; if (m) for (let i = 0; i <= Math.min(a.index, m.steps.length - 1); i++) Object.assign(want, m.steps[i].stage || {});
-      for (const id of [...home.keys()]) if (!want[id]) restore(id);
-      for (const id in want) { const s = String(want[id]), v = now.get(id); if (v?.done && v.s === s) continue; now.set(id, { s, done: put(id, want[id]) }); } // somebody whose floor is not built yet arrives when it is
+      for (const id of [...home.keys()]) if (!want[id] || pick(id) !== home.get(id).n) restore(id);
+      for (const id in want) { const s = String(want[id]), v = now.get(id); if (v?.done && v.s === s) continue; now.set(id, { s, done: put(id, want[id], m) }); } // somebody whose floor is not built yet arrives when it is
     },
   };
 }

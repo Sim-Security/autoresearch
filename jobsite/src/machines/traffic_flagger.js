@@ -22,7 +22,7 @@ const KITLIST = [
 export function addFlagger(sim, api, H) {
   const kk = new sim.Kit(sim, { noPhysics: true }), face = (t, bg, fg, diamond) => ({ key: 'paddle-' + t, px: 420, custom: (g, w, h) => { g.clearRect(0, 0, w, h); const c = w / 2, r = w * .49, n = diamond ? 4 : 8, a0 = diamond ? 0 : PI / 8; for (const [k, col] of [[1, fg], [.93, bg]]) { g.fillStyle = col; g.beginPath(); for (let i = 0; i < n; i++) { const a = a0 + i / n * PI * 2; g.lineTo(c + Math.cos(a) * r * k, c + Math.sin(a) * r * k); } g.fill(); } g.fillStyle = fg; g.font = `800 ${w * (diamond ? .25 : .34)}px Barlow, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, c, c + w * .02); } });
   kk.pipe('lumber', [0, -.75, 0], [0, .1, 0], .016, { seg: 8 }); kk.sign(face('STOP', '#c8102e', '#ffffff'), 0, .3, .012, .46, .46, {}); kk.sign(face('SLOW', '#ff7a14', '#111111', true), 0, .3, -.012, .56, .56, { ry: PI }); const paddle = kk.group(); paddle.visible = false; sim.scene.add(paddle);
-  const eye = new THREE.Vector3(66.95, G + 1.72, 60.7), aim = new THREE.Vector3(62.2, G + .9, 63.6), off = new THREE.Vector3(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), say = (who, t, o) => sim.machines.impl?.radio(who, t, o), fine = (p, why, o) => sim.machines.impl?.penalize(p, why, o);
+  const eye = new THREE.Vector3(66.95, G + 1.72, 60.7), aim = new THREE.Vector3(61.4, G + 1.0, 61.9), off = new THREE.Vector3(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), say = (who, t, o) => sim.machines.impl?.radio(who, t, o), fine = (p, why, o) => sim.machines.impl?.penalize(p, why, o);
   const peds = []; let S = null, turn = 0;
   const spawn = () => { if (peds.length) return; PEOPLE.forEach(([name, trade, talkLine, gender, tool], i) => { const n = sim.npc.spawn({ id: 'gate-ped-' + (i + 1), name, trade, role: 'On foot', at: [69, H(69, 50 + i), 50 + i], yaw: 180, anim: 'idle', talkLine, tool, look: { gender, vest: i % 3 ? 'lime' : 'orange' } }); n.hidden = true; peds.push({ n, st: 'off', side: 'E', t: 0, slot: 0 }); }); };
   const crossing = (p) => { const a = p.n.person?.pos; return a && a.x > 60.1 && a.x < 66 && abs(a.z - 64) < 1.6; }, waiting = () => peds.filter((p) => p.st === 'wait'), queue = () => api.vehicles.filter((v) => v.active && v.truck && v.x > 40 && v.z < 62 && v.v < .3 && !v.done);
@@ -36,7 +36,7 @@ export function addFlagger(sim, api, H) {
   function over() { for (const p of peds) { p.st = 'off'; p.n.hidden = true; } api.task = null; api.paddle = null; api.holdA = false; api.cross = false; S = null; }
   function tick(h) {
     if (!S) return; S.t += h; const t = S.t, slow = api.paddle === 'slow';
-    if (S.on) { while (S.sent < TRUCKS.length && TRUCKS[S.sent][1] <= t) { const [k, , at] = TRUCKS[S.sent]; if (api.vehicles.some((v) => v.active && v.truck && hypot(v.x - at[0], v.z - at[1]) < 14)) break; api.send(k, { task: true, at, from: 1 }); S.sent++; } while (S.wave < WAVES.length && WAVES[S.wave][0] <= t) { call(WAVES[S.wave][1], WAVES[S.wave][2]); S.wave++; }
+    if (S.on) { while (S.sent < TRUCKS.length && TRUCKS[S.sent][1] <= t) { const [k, , at] = TRUCKS[S.sent]; if (api.vehicles.some((v) => v.active && v.truck && hypot(v.x - at[0], v.z - at[1]) < 14)) break; api.send(k, { task: true, at, through: true }); S.sent++; } while (S.wave < WAVES.length && WAVES[S.wave][0] <= t) { call(WAVES[S.wave][1], WAVES[S.wave][2]); S.wave++; }
       if (t > 80 && !S.radioed) { S.radioed = true; say('Gate A', 'Ambulance for the hospital in twenty seconds. Keep the street mouth clear, please.', { urgent: 1, seconds: 7 }); } if (t > 84 && !S.amb) S.amb = api.callAmbulance(); }
     else if (t > S.said + 22) { S.said = t; call(sim.rng('f' + floor(t))() < .5 ? 'E' : 'W', 2); }
     for (const p of peds) { p.t += h; if (p.st === 'wait') { S.longP = max(S.longP, p.t); const step = api.cross || (p.t > 34 && !busy(9)); if (step && p.t > .3 + p.slot * .5) { if (!api.cross) { S.bold++; fine(4, 'People stopped waiting for a signal'); say('Priscilla', 'They stopped waiting for you. Nobody stands at a curb for ever.', { seconds: 5 }); } go(p); } } }
@@ -57,7 +57,7 @@ export function addFlagger(sim, api, H) {
       { id: 'gate-a', key: 'grab', icon: 'radio', label: () => (api.holdA ? 'Release gate A' : 'Hold gate A'), active: () => api.holdA, press() { api.holdA = !api.holdA; sim.audio.play('radio', { volume: .5 }); say('Gate A', api.holdA ? 'Holding at gate A. Tell me when.' : 'Copy. Sending the next one.', { seconds: 3 }); } },
     ],
     cameras: [
-      { id: 'eye', label: 'Your eyes', fov: 74, get(c) { c.position.copy(eye); c.lookAt(aim); } },
+      { id: 'eye', label: 'Your eyes', fov: 76, get(c) { c.position.copy(eye); c.lookAt(aim); } },
       { id: 'above', label: 'Plan view', fov: 55, look: false, get(c) { c.position.set(63.6, G + 25, 63.2); c.up.set(0, 0, -1); c.lookAt(63.6, G, 63.19); c.up.set(0, 1, 0); } },
     ],
     enter() { const n = sim.npc.get('yard-flagger'); if (n) n.hidden = true; paddle.visible = true; begin(false); },

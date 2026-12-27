@@ -13,7 +13,7 @@ export const HSE = [
     brief: 'Theo starts with Northfork today. His crew wants him on Level 5 by 07:30. You run his orientation, and you decide when he is ready.',
     learn: ['safety-orientation', 'safety-right-to-refuse', 'safety-ppe'], kpi: { safety: 3, team: 1 },
     steps: [
-      { type: 'talk', npc: 'hse-ife', dialogue: 'ms-h1-ife', text: 'Meet Ife at the pedestrian gate' },
+      { type: 'talk', npc: 'hse-ife', dialogue: 'ms-h1-ife', text: 'Meet Ife at the orientation board by the trailers' },
       { type: 'talk', npc: 'ms-theo', dialogue: 'ms-h1-theo', text: 'Talk to Theo, the new helper' },
       { type: 'choice', who: 'plumb-rosa', time: '07:10', title: 'A phone call from Northfork', text: '"The core rig is booked for 07:30 and I pay for it by the hour. Can Theo finish your orientation at lunch?"', options: [
         { t: 'Send him up. Jamal is right beside him and he finishes at noon', fx: { safety: -3, schedule: 1 }, say: 'Jamal is running a drill with both hands. He cannot watch a hole and a new helper. The first hour on a floor full of openings is when Theo knows least.' },
@@ -79,7 +79,7 @@ export const HSE = [
       },
     },
     stage: [
-      { from: 0, who: { 'hse-ife': [72.2, G, 62.2, 155, 'tablet'], 'ms-theo': [73.7, G, 62.9, 140, 'idle'] } },
+      { from: 0, who: { 'ms-theo': [90.8, G, 67, 48, 'idle'] } },
       { from: 3, who: { 'ms-theo': [96.4, G, 26.2, 120, 'idle', { follow: true }] } },
       { from: 5, who: { 'ms-theo': [41.2, G, 39.2, 200, 'idle', { follow: true }] } },
       { from: 7, who: { 'ms-theo': [41.2, G, 39.2, 200, 'idle'] } },
@@ -100,7 +100,7 @@ export const HSE = [
         { t: '"Nails come out, however long it takes. That is the rule."', fx: { team: -2, safety: -1 }, say: 'Correct and useless. They nod, and tomorrow the nails are still there, because the forty minutes are still there.' },
         { t: '"Thank you. I take it to Ray before coffee, and you hear his answer tomorrow, here."', best: true, fx: { team: 3, safety: 2 }, say: 'She did you a favour in public, so the answer comes back in public. Now you have to keep the promise.' },
         { t: '"Take the time you need today. I will cover for you."', fx: { schedule: -2, safety: 1 }, say: 'Kind, but the sequence is Ray\'s. At nine he sends them faster, and your word is worth less than it was.' } ] },
-      { type: 'talk', npc: 'super-ray', dialogue: 'ms-h2-ray', text: 'Take it to Ray on Level 4' },
+      { type: 'talk', npc: 'super-ray', dialogue: 'ms-h2-ray', text: 'Take the question to Ray' },
       { type: 'quiz', text: 'Two quick ones before coffee', ids: ['q-hse-toolbox', 'q-hse-controls'] },
     ],
     debrief: 'The best five minutes of the morning happened before the talk: you walked the floor and asked Rui what was different. That gave you a real hazard instead of a printed one.\n\nA good talk has one topic, one question the crew has to answer, and a teach-back at the end. Reading a sheet aloud teaches people to look at their phones.\n\nThen Deepa told you the truth in front of everybody. Nails in boards looked like carelessness and turned out to be a planning problem. The strong move is to thank her, carry it to the person who can change it, and bring the answer back to the same crew.',
@@ -414,7 +414,7 @@ export const HSE = [
         lan: ['They are in the gang box. On Level 3. He almost laughs. I know how that sounds.'],
       },
     },
-    stage: [{ from: 0, who: { 'hse-ife': [23.6, G, 39.6, -90, 'tablet'], 'ms-priyanka': [22.6, G, 38.9, -90, 'idle'] } }, { from: 2, who: { 'ms-devon': [21.5, Y.l5, 29.7, 180, 'idle'] } }],
+    stage: [{ from: 0, who: { 'hse-ife': [23.6, G, 39.6, -90, 'tablet'], 'ms-priyanka': [21.9, G, 39.5, -90, 'idle'] } }, { from: 2, who: { 'ms-devon': [21.5, Y.l5, 29.7, 180, 'idle'] } }],
   },
   {
     id: 'hse-8-drill', order: 8, title: 'Three short', time: '10:00', giver: 'firstaid-omar', minutes: 11,

@@ -3,7 +3,7 @@ import { PLAN, GRID } from '../config.js';
 export const BRAND = '#17606c', AMBER = '#f0a72f', PAPER = '#fbfaf4', INK = '#14181a', RED = '#c8202b', GREEN = '#1e8a4c', BLUE = '#1d49a8', YEL = '#f5b800';
 const PI2 = Math.PI * 2, FAM = { c: '"Barlow Condensed", "Arial Narrow", Arial, sans-serif', b: 'Barlow, Arial, sans-serif', h: '"Chalkboard SE", "Segoe Print", "Comic Sans MS", Barlow, sans-serif' };
 export const fill = (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-export function T(g, s, x, y, z, o = {}) { const f = () => { g.font = `${o.w || 700} ${z}px ${FAM[o.f || 'c']}`; }; f(); while (o.max && g.measureText(s).width > o.max && z > 5) { z *= .95; f(); } g.fillStyle = o.c || INK; g.textAlign = o.a || 'left'; g.textBaseline = 'middle'; g.fillText(s, x, y); return z; }
+export function T(g, s, x, y, z, o = {}) { const f = () => { g.font = `${o.w || 700} ${z}px ${FAM[o.f || 'c']}`; }; f(); if (o.max) { const w = g.measureText(s).width; if (w > o.max) { z = Math.max(5, Math.floor(z * o.max / w * 2) / 2); f(); } } g.fillStyle = o.c || INK; g.textAlign = o.a || 'left'; g.textBaseline = 'middle'; g.fillText(s, x, y); return z; }
 const line = (g, pts, c, lw = 1, dash) => { g.strokeStyle = c; g.lineWidth = lw; g.setLineDash(dash || []); g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); g.setLineDash([]); };
 const rect = (g, c, x, y, w, h, lw = 1) => { g.strokeStyle = c; g.lineWidth = lw; g.strokeRect(x, y, w, h); };
 const rnd = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;

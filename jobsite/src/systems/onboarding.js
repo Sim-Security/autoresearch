@@ -137,9 +137,11 @@ export default {
       if (sim.inspect.impl || !run.on || STEPS[run.i]?.id !== 'inspect' || ui.blocking) return; const d = DEFICIENCIES[0]; _d.set(...d.at); if (sim.player.pos.distanceTo(_d) > 4.5 || !facing(_d, 28)) { ui.toast('Get closer and look straight at it.', { icon: 'camera' }); return; }
       sim.audio.play('camera'); const a = await ui.choice({ title: 'What is wrong here?', text: d.look, options: [d.answers[1], d.answers[0], d.answers[2]].map((x) => ({ label: x.t, value: x })) }); if (!a) return; if (!a.ok) { ui.toast('Look again. What would hurt you if you walked straight over it?', { kind: 'warn' }); return; } await ui.modal({ title: d.title, body: [h('p', null, d.why), h('p', null, h('b', null, 'What to do: '), d.fix)], actions: [{ label: 'Report it', kind: 'go' }] }).promise; sim.state.update('found', (f) => ({ ...(f || {}), [d.id]: { t: Math.floor(sim.time.minutes), score: 100, correct: true, action: d.action, trade: d.trade } })); sim.bus.emit('inspect:found', { id: d.id, correct: true, score: 100 });
     });
-    sim.bus.on('boot:play', (e) => { build(); if (sim.params.get('onboard') || (e?.mode === 'new' && !sim.state.get('onboarded'))) start(); });
+    // Coming straight in without the title, the ground has only just been made: give physics a few frames before asking how high it is
+    let due = 0; const play = (mode) => { build(); if (sim.params.get('onboard') || (mode === 'new' && !sim.state.get('onboarded'))) start(); }; sim.bus.on('boot:play', (e) => { if (e?.mode) play(e.mode); else due = 4; });
 
     me.tick = (dt) => {
+      if (due && !--due) play();
       if (set) { const near = Math.abs(sim.camera.position.x - DESK[0]) < 60 && Math.abs(sim.camera.position.z - DESK[1]) < 60; set.visible = near; if (boards) boards.visible = near; }
       if (!run.on || run.i < 0) return; if (run.wait > 0) { run.wait -= dt; if (run.wait <= 0) next(); return; } const s = STEPS[run.i]; if (!s) return; run.t += dt; if (s.check(dt)) passed(s);
     };

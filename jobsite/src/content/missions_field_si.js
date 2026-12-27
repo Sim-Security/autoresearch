@@ -323,7 +323,7 @@ export const MISSIONS = [
       note('me-coord-viktor|On the radio, 09:20', "“You should come up. The north side waits for an answer, so they are all in the south corridor. Nobody is shouting yet. In my experience that is the last quiet part.”"),
       go('Go to the south corridor on Level 4', AT.l4South, 'Stair A, then left along the west corridor.'),
       talk('l4-tin-b', 'mf-si5-jess', 'Ask Jess why the corridor is shut'),
-      look('See what the crowding does to the work', ['l4-no-zone', 'l4-midrail', 'l4-hanger-spacing', 'l4-good-zone', 'l4-bottles', 'l4-stair-blocked'], 2),
+      look('See what the crowding does to the work', ['l4-hanger-spacing', 'l4-good-zone', 'l4-panel-clear', 'l4-wrap-crushed', 'l4-damper-access'], 2),
       talk('spr-pete', 'mf-si5-pete', 'Hear Pete about the room in the north-west'),
       use('l4-board', 'Check the order on the coordination board'),
       app('meetings', 'coordination', 'Put the four trades at one table'),

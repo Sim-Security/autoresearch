@@ -10,7 +10,7 @@ export const TALKS = [...PC.talks, ...PM.talks]; // [id, dialogue]
 // Dana and Jun have a desk in the site office. A mission that meets them there lists them in `desk`. Whoever is somewhere else on site comes in for it and goes back afterwards,
 // but never while the player is looking. The move in happens behind the briefing, otherwise somebody who walks straight to the office would find it empty.
 // Someone who is in the office already stays where they are.
-const DESK = { 'pm-dana': [79.5, .45, 50.4, 200], 'pc-jun': [84.6, .45, 50.6, 170] };
+const DESK = { 'pm-dana': [79.5, .45, 50.4, 200], 'pc-jun': [82.6, .45, 48.7, 170] };
 export function createDesks(sim) {
   const away = new Map(); let ids = [], t = 0, covered = false; const [x0, z0, x1, z1] = SITE.trailers;
   const seen = (x, y, z) => { const p = sim.player.pos, f = sim.player.forward, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (Math.abs(y - p.y) > 4 || d > 40) return false; return covered ? d < 6 : d < 3 || (dx * f.x + dz * f.z) / d > .3; };
@@ -25,6 +25,10 @@ export function createDesks(sim) {
   };
 }
 
+// Ray and Grace are also seen in the site office first thing in the morning. These conversations belong to the floor they talk about, so that floor has to be there before the runner looks for them.
+const FLOOR = { 'super-ray': 'l4', 'sched-grace': 'b1' };
+function openFloor(sim, step) { const z = step?.type === 'talk' && sim.zones.get(FLOOR[step.npc]); if (z && !z.built) sim.zones.ensure(z); }
+
 let desks = null;
 export default {
   id: 'missions-office',
@@ -32,7 +36,7 @@ export default {
     for (const q of QUIZ) if (!sim.knowledge.quiz.has(q.id)) sim.knowledge.addQuiz(q);
     for (const [id, d] of TALKS) sim.npc.addDialogue(id, d);
     for (const m of MISSIONS) sim.missions.add(m);
-    desks = createDesks(sim); const ours = new Set(MISSIONS); for (const e of ['mission:start', 'mission:step']) sim.bus.on(e, (p) => desks.want(ours.has(p.mission) ? p.mission.desk : [], e === 'mission:start')); for (const e of ['mission:done', 'mission:leave']) sim.bus.on(e, () => desks.want());
+    desks = createDesks(sim); const ours = new Set(MISSIONS); for (const e of ['mission:start', 'mission:step']) sim.bus.on(e, (p) => { const mine = ours.has(p.mission); desks.want(mine ? p.mission.desk : [], e === 'mission:start'); if (mine && e === 'mission:step') openFloor(sim, p.step); }); for (const e of ['mission:done', 'mission:leave']) sim.bus.on(e, () => desks.want());
   },
   update(dt) { desks?.update(dt); },
 };
