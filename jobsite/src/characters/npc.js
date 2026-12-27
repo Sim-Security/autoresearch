@@ -90,7 +90,7 @@ export default {
   init(sim) {
     const crowd = createCrowd(sim), list = sim.npc.list, all = new Map(), Q = sim.engine, h = sim.ui.h, vis = [], cam = sim.camera, frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), ball = new THREE.Sphere(), a = new THREE.Vector3(), b = new THREE.Vector3(), eye = new THREE.Vector3(), mat = new THREE.Matrix4(); let auto = 0, tick = 0, talk = null, camBack = 0, lastBark = -20;
     document.head.append(h('style', { id: 'css-npc', text: CSS })); const layer = h('div', { class: 'npc-layer' }); sim.ui.layers.hud.append(layer);
-    const LODS = { low: { near: 2, d0: 4, d1: 11 }, medium: { near: 4, d0: 5.5, d1: 16 }, high: { near: 6, d0: 7.5, d1: 24 } };
+    const LODS = { low: { near: 2, d0: 3, d1: 11 }, medium: { near: 3, d0: 4.5, d1: 16 }, high: { near: 5, d0: 7, d1: 24 } };
 
     // ---- arrivals ------------------------------------------------------------------------------------------------------------------------
     function onSpawn(n) {

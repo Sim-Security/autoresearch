@@ -30,6 +30,9 @@ export function toLine(pts, x, z) {
   return near;
 }
 
+// plan rectangle round a polyline plus a margin: a cheap test before toLine()
+const boxOf = (pts, m) => [Math.min(...pts.map((p) => p[0])) - m, Math.min(...pts.map((p) => p[1])) - m, Math.max(...pts.map((p) => p[0])) + m, Math.max(...pts.map((p) => p[1])) + m];
+
 // ---------------------------------------------------------------- layout shared with city.js
 export const STREET_Y = GRADE, WALK_Y = 0;
 export const CITY = {
@@ -52,7 +55,8 @@ const ROADS = [
   { id: 'out', hw: 3, crown: .05, rut: .05, pts: [[63, 41.5], [63, 74]] },
   { id: 'haul', hw: 3.6, crown: .02, rut: .08, pts: [[-34, 20], [-34, 41], [-31.5, 46.5], [-26, 50.4], [-18, 52], [-5, 52]] },
   { id: 'pit', hw: 3, crown: 0, rut: .06, pts: [[-34, 20], [-34, 9], [-29, 1], [-21, -3]], floor: true },
-];
+].map((r) => ({ ...r, box: boxOf(r.pts, r.hw + 1.7) }));
+const RIVER_BOX = boxOf(CITY.river, 70);
 const BERM = [[-51.6, 45], [-51.8, 66]], HEAP = [-41, 63.5];
 const SWALE = { z: -19.2, x0: -5, x1: 67.4, half: 1.5, depth: .42 }, DITCH = { x: -12.4, z0: 57, z1: 69.4, half: 1.2, depth: .34 };
 export const BASINS = [[68.4, -19.2], [-12.4, 70.4], [22, 46.4], [52, 46.4], [-3.2, 47.6], [106, 60], [8, 74.42], [92, 74.42], [30, 87.58], [-46, 74.42]];
@@ -74,13 +78,13 @@ function groundHeight(x, z) {
   else {
     if (x < -58) h += a * smooth(-60, -80, x) * ((fbm(x * .022, z * .022) - .35) * 2.6);              // park lawn
     const r = Math.hypot(x - 25, z - 25); if (r > 300) h += smooth(290, 500, r) * (6 + 34 * fbm(x * .008 + 3, z * .008)) * mix(.12, 1, smooth(12, 90, Math.min(Math.abs(z - 81), Math.abs(x - 118))));
-    const d = toLine(CITY.river, x, z).d; if (d < 70) h = mix(CITY.riverY, h, smooth(CITY.riverHalf, CITY.riverHalf + 16, d));
+    const d = inRect(RIVER_BOX, x, z) ? toLine(CITY.river, x, z).d : 1e9; if (d < 70) h = mix(CITY.riverY, h, smooth(CITY.riverHalf, CITY.riverHalf + 16, d));
     if (z > 72 && z < 90) h += .07 * Math.max(0, 1 - ((z - 81) / 7) ** 2); if (x > 111 && x < 125) h = Math.max(h, GRADE + .07 * Math.max(0, 1 - ((x - 118) / 6) ** 2));
     return h;
   }
   // stockpiled soil along the west fence
-  const along = toLine(BERM, x, z), lump = .82 + .3 * noise(x * .35, z * .35) + .1 * Math.sin(z * .9); h += ridge(along.d + (fbm(x * .3, z * .3) - .5) * 1.4, 3.3 * lump, .7);
-  h += ridge(Math.hypot(x - HEAP[0], z - HEAP[1]) + (fbm(x * .4, z * .4 + 8) - .5) * 1.1, 2.1, .66);
+  const berm = x < -40 ? toLine(BERM, x, z).d : 1e9; if (berm < 9) h += ridge(berm + (fbm(x * .3, z * .3) - .5) * 1.4, 3.3 * (.82 + .3 * noise(x * .35, z * .35) + .1 * Math.sin(z * .9)), .7);
+  const heap = Math.hypot(x - HEAP[0], z - HEAP[1]); if (heap < 6) h += ridge(heap + (fbm(x * .4, z * .4 + 8) - .5) * 1.1, 2.1, .66);
   // excavation, benched 1:1, with the truck ramp cut through the south side
   let d = sdRect(SITE.pit, x, z);
   if (d < 9.5 || (x > -46 && x < -22 && z < 42)) {
@@ -102,7 +106,7 @@ function groundHeight(x, z) {
   if (Math.abs(x - DITCH.x) < DITCH.half && z > DITCH.z0 && z < DITCH.z1 + 1) h -= DITCH.depth * smooth(DITCH.z0, DITCH.z0 + 2, z) * (.5 + .5 * Math.cos((x - DITCH.x) / DITCH.half * Math.PI));
   for (const b of BASINS) { const q = Math.hypot(x - b[0], z - b[1]); if (q < 2) h -= .05 * (1 - smooth(.6, 2, q)); }
   for (const r of ROADS) {
-    if (r.floor && z > PZ1) continue; const n = toLine(r.pts, x, z); if (n.d > r.hw + 1) continue;
+    if (!inRect(r.box, x, z) || (r.floor && z > PZ1)) continue; const n = toLine(r.pts, x, z); if (n.d > r.hw + 1) continue;
     const fade = 1 - smooth(r.hw - .4, r.hw + 1, n.d), l = Math.abs(Math.abs(n.lat) - 1); h += fade * (r.crown * (1 - Math.min(1, (n.d / r.hw) ** 2)) - (l < .5 ? (1 - l * 2) * r.rut * (.55 + .9 * noise(n.along * .28, r.hw * 7 + Math.sign(n.lat))) : 0));
   }
   return h;
@@ -125,7 +129,7 @@ function groundType(x, z, h) {
     if (Math.abs(z - SWALE.z) < 2.2 && x > SWALE.x0 && x < 70) { lay(GRASS, smooth(2.2, 1.2, Math.abs(z - SWALE.z)) * .75); lay(GRAVEL, smooth(.9, .4, Math.abs(z - SWALE.z)) * .9); W[6] = Math.max(W[6], smooth(.7, .1, Math.abs(z - SWALE.z)) * smooth(18, 50, x) * .75); }
     if (Math.abs(x - DITCH.x) < 1.6 && z > DITCH.z0) { lay(GRAVEL, smooth(1.5, .7, Math.abs(x - DITCH.x))); W[6] = Math.max(W[6], smooth(.8, .1, Math.abs(x - DITCH.x)) * smooth(60, 69, z) * .8); }
     let bestEdge = 1e9; for (const r of ROADS) {
-      if (r.floor && z > PZ1) continue; const e = toLine(r.pts, x, z), q = e.d - r.hw; if (q > 1.6) continue; const k = 1 - smooth(-.5, 1.1, q + (m - .5) * 1.4); lay(GRAVEL, r.floor ? k * .35 : k * (r.id === 'haul' ? .7 : .97)); lay(MUD, k * smooth(.55, .1, Math.abs(Math.abs(e.lat) - 1)) * (.42 + .5 * n));
+      if (!inRect(r.box, x, z) || (r.floor && z > PZ1)) continue; const e = toLine(r.pts, x, z), q = e.d - r.hw; if (q > 1.6) continue; const k = 1 - smooth(-.5, 1.1, q + (m - .5) * 1.4); lay(GRAVEL, r.floor ? k * .35 : k * (r.id === 'haul' ? .7 : .97)); lay(MUD, k * smooth(.55, .1, Math.abs(Math.abs(e.lat) - 1)) * (.42 + .5 * n));
       if (q < bestEdge) { bestEdge = q; T[0] = e.lat; T[1] = e.along; T[2] = 1 - smooth(-.8, .6, q); }
     }
     if (z > 70 && z < 74 && (Math.abs(x + 6.5) < 4.2 || Math.abs(x - 63) < 3.8)) lay(CONCRETE, smooth(70.4, 71.6, z));
@@ -134,10 +138,10 @@ function groundType(x, z, h) {
     if (x > -62 && z > -26 && z < 74) lay(DIRT, smooth(3, 0, site) * .6);
     for (const [r, l] of CITY.paving) lay(l, 1 - smooth(-.4, .6, sdRect(r, x, z)));
     for (const r of CITY.streets) lay(ASPHALT, 1 - smooth(.2, 1.4, sdRect(r, x, z)));
-    const d = toLine(CITY.river, x, z).d; if (d < 60 && !(z > 73 && z < 89)) { lay(DIRT, smooth(44, 30, d) * .5 * m); lay(MUD, smooth(CITY.riverHalf + 7, CITY.riverHalf, d)); } if (d < 60) W[6] = 1 - smooth(CITY.riverHalf - 1, CITY.riverHalf + 6, d);
+    const d = inRect(RIVER_BOX, x, z) ? toLine(CITY.river, x, z).d : 1e9; if (d < 60 && !(z > 73 && z < 89)) { lay(DIRT, smooth(44, 30, d) * .5 * m); lay(MUD, smooth(CITY.riverHalf + 7, CITY.riverHalf, d)); } if (d < 60) W[6] = 1 - smooth(CITY.riverHalf - 1, CITY.riverHalf + 6, d);
     const r = Math.hypot(x - 25, z - 25); if (r > 290) { const f = smooth(280, 340, r) * smooth(.36, .5, fbm(x * .02 + 60, z * .02)); lay(MUD, f * .5); W[7] = Math.max(W[7], f * .55); }
   }
-  for (const p of PUDDLES) { const q = Math.hypot((x - p[0]) / (p[2] + 1), (z - p[1]) / (p[3] + 1)) + (fbm(x * .9 + 3, z * .9) - .5) * .7; if (q < 1.3) W[6] = Math.max(W[6], clamp((1.12 - q) * 1.5) * p[4]); }
+  for (const p of PUDDLES) { let q = Math.hypot((x - p[0]) / (p[2] + 1), (z - p[1]) / (p[3] + 1)); if (q > 1.7) continue; q += (fbm(x * .9 + 3, z * .9) - .5) * .7; if (q < 1.3) W[6] = Math.max(W[6], clamp((1.12 - q) * 1.5) * p[4]); }
   if (W[6] > .1 && site < .3) lay(MUD, W[6] * .75);
 }
 
@@ -152,14 +156,15 @@ const FEATURES = [
   ...PUDDLES.map((p) => [p[0] - p[2], p[1] - p[3], p[0] + p[2], p[1] + p[3], .5]),
   ...CITY.river.slice(1).map((b, i) => [...line(...CITY.river[i], ...b, 16)]), [-245, -170, -170, 150, 8], [-150, -80, 300, 180, 16],
 ];
-function wanted(x, z, s) { let m = 1e9; for (const f of FEATURES) { const d = Math.max(f[0] - x - s, x - f[2], f[1] - z - s, z - f[3], 0), v = f[4] + d * .75; if (v < m) m = v; } return m; }
+// does any feature near this cell ask for cells smaller than it?
+function tooCoarse(x, z, s) { for (const f of FEATURES) if (f[4] + Math.max(f[0] - x - s, x - f[2], f[1] - z - s, z - f[3], 0) * .75 < s) return true; return false; }
 function buildMesh() {
   const child = [], cells = [], cellOf = [], key = new Map(), px = [], pz = []; const id = (x, z) => { const k = Math.round((x - ORG) * 4) * 8192 + Math.round((z - ORG) * 4); let i = key.get(k); if (i === undefined) { i = px.length; key.set(k, i); px.push(x); pz.push(z); } return i; }; const find = (x, z) => key.get(Math.round((x - ORG) * 4) * 8192 + Math.round((z - ORG) * 4));
   // vertices of the diggable grid come first, row by row, so a dig only re-uploads a few rows
   const gx = (DIG[2] - DIG[0]) / CELL + 1, gz = (DIG[3] - DIG[1]) / CELL + 1; for (let j = 0; j < gz; j++) for (let i = 0; i < gx; i++) id(DIG[0] + i * CELL, DIG[1] + j * CELL);
   (function split(n, x, z, s) {
     child[n] = -1; cellOf[n] = -1; const all = x >= HOLE[0] && z >= HOLE[1] && x + s <= HOLE[2] && z + s <= HOLE[3]; if (all) return;
-    if (s > CELL && s > wanted(x, z, s)) { const c = child.length; child[n] = c; child.push(-1, -1, -1, -1); const h = s / 2; split(c, x, z, h); split(c + 1, x + h, z, h); split(c + 2, x, z + h, h); split(c + 3, x + h, z + h, h); return; }
+    if (s > CELL && tooCoarse(x, z, s)) { const c = child.length; child[n] = c; child.push(-1, -1, -1, -1); const h = s / 2; split(c, x, z, h); split(c + 1, x + h, z, h); split(c + 2, x, z + h, h); split(c + 3, x + h, z + h, h); return; }
     cellOf[n] = cells.length; cells.push({ x, z, s, v: [id(x, z), id(x, z + s), id(x + s, z + s), id(x + s, z)], ring: null, c: -1 });
   })(0, ORG, ORG, ROOT);
   const edge = (out, ax, az, bx, bz) => { const mx = (ax + bx) / 2, mz = (az + bz) / 2, m = find(mx, mz); if (m === undefined || Math.abs(bx - ax) + Math.abs(bz - az) <= CELL) return; edge(out, ax, az, mx, mz); out.push(m); edge(out, mx, mz, bx, bz); };
@@ -236,7 +241,7 @@ float strata = smoothstep(-.42, -.62, vWp.y) * soil; float band = vWp.y + (mac -
 g.rgb = mix(g.rgb, mix(vec3(.42, .2, .045), vec3(.5, .34, .06), t2.a) * (.5 + t0.a), clamp(vW1.w * 1.25 - .15 + (t2.a - .55) * 1.1, 0., 1.) * step(.02, vW1.w) * .8 * (a4.w * sum));
 float lat = vTrk.x + (mac - .5) * .9, side = abs(abs(lat) - 1.); float rut = (1. - smoothstep(.2, .42, side)) * vTrk.z, tread = smoothstep(.1, .5, sin((vTrk.y + (side - .1) * sign(lat) * .8) * 23.)) * rut * (1. - smoothstep(6., 26., length(vViewPosition)));  g.rgb *= 1. - rut * .24 + tread * .2;
 float pool = vW1.z; gPud = smoothstep(.47, .54, pool + (.5 - g.a) * .3 + (mac - .5) * .7 + (uWet - .3) * .35) * step(.03, pool); gWet = clamp(smoothstep(.08, .5, pool) + rut * .35 + smoothstep(.55, .75, mac) * .35 * soil + uWet * .55 * (1. - .4 * a4.w * sum) - .1, 0., 1.);
-g.rgb *= mix(1., .58, gWet); g.rgb = mix(g.rgb, g.rgb * .35 + vec3(.012, .013, .011), gPud); float snow = clamp(uRain.y * 1.6 - g.a * .5 - mac * .4 - rut * .5, 0., 1.) * (1. - gPud); diffuseColor.rgb = mix(g.rgb, vec3(.8, .83, .87), snow); gWet *= 1. - snow;`)
+g.rgb *= mix(1., .58, gWet); g.rgb = mix(g.rgb, g.rgb * .5 + vec3(.05, .043, .032), gPud); float snow = clamp(uRain.y * 1.6 - g.a * .5 - mac * .4 - rut * .5, 0., 1.) * (1. - gPud); diffuseColor.rgb = mix(g.rgb, vec3(.8, .83, .87), snow); gWet *= 1. - snow;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.97, .5, gWet), .07, gPud);')
       .replace('#include <normal_fragment_maps>', `
 vec3 upV = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz); normal = normalize(normal - ((viewMatrix * vec4(1., 0., 0., 0.)).xyz * gSlope.x + (viewMatrix * vec4(0., 0., 1., 0.)).xyz * gSlope.y));

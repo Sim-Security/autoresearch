@@ -15,7 +15,7 @@ const SIDES = {
 const world = (s, u, y, d) => { const f = SIDES[s], c = Math.cos(f.ry), n = Math.sin(f.ry); return [f.x + u * c + d * n, y, f.z - u * n + d * c]; };
 const on = (kits, s, y, fn) => { const f = SIDES[s], all = Array.isArray(kits) ? kits : [kits]; for (const k of all) k.push(f.x, y, f.z, f.ry); fn(all[0]); for (const k of all) k.pop(); };
 const C = { frame: '#c3c9cc', fin: '#eef0ef', warm: '#e6e2d8', clay: '#b56a48', slate: '#59626a', void: '#23272a', galv: '#b9bfc3', orange: '#ff7a1a', yellow: '#f2c40f', red: '#c8102e', pan: '#dfe2e2' };
-const HOIST = [PLAN.hoistOpening[0], PLAN.hoistOpening[2]], LINK = [24, 30], ENTRY = [40.5, 46.5], DOORS = [41.4, 44.4], AMB = [19.5, 22.5], SET = [31.5, 33];
+const HOIST = [PLAN.hoistOpening[0], PLAN.hoistOpening[2]], LINK = [24, 30], ENTRY = [40.5, 46.5], DOORS = [41.4, 44.4], AMB = [19.5, 22.5];
 export const LEAVE_OUT = { mri: { side: 'E', u: [4.5, 9], z: [27, 31.5], h: 2.95 }, link: { side: 'N', x: LINK }, entrance: { side: 'S', x: DOORS }, ambulance: { side: 'W', z: AMB } };
 const Y = (id) => LEVELS[id].y;
 

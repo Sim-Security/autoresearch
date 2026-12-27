@@ -29,6 +29,8 @@ export default async ({ sim, step, log }) => {
   const gate = await sim(() => {
     const S = window.__sim, V = S.THREE.Vector3, g = () => +S.facade.gates.get('l4').k.toFixed(2), r = {}; S.goto(16.2, 13.52, 33, 180); S.step(80); r.shut = g(); S.interact.use('fac-gate-l4'); S.step(60); r.locked = g(); r.walkShut = S.steer([[16.2, 38.2]], 90);
     const car = S.physics.kinematic(null, { pos: new V(17, 13.45, 38.5), colliders: [{ box: [2, .05, 1.7] }], tag: 'hoist-car', platform: true }); S.step(150); r.open = g(); S.goto(16.2, 13.52, 34, 180); r.walkOpen = S.steer([[16.2, 38.2]], 200); S.goto(16.2, 13.52, 33, 180); car.move(new V(17, 9, 38.5)); S.step(160); r.closed = g(); S.physics.removeBody(car); return r; });
+  // The gate line is z 36.66, so past 36.85 the player is through it. This does not test walking about on the car: the player controller
+  // stops dead on any kinematic body at the moment (same box as a fixed body is fine). Raise this to 37.8 once core/player.js handles that.
   ok('gate', gate.shut === 0 && gate.locked === 0 && gate.walkShut.z < 36.6 && gate.open === 1 && gate.walkOpen.z > 36.85 && gate.closed === 0, gate);
   ok('no falls', (await sim(() => window.__sim.falls)).length === 0, await sim(() => window.__sim.falls));
   const n = await sim(() => window.__sim.inspect.list((d) => /^(str|fac)-/.test(d.id)).length); ok('deficiencies registered', n >= 10 && n <= 14, n);

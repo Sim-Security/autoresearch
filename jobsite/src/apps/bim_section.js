@@ -61,10 +61,10 @@ export function drawSection(g, o) {
   // level lines and ruler
   g.font = FONT; g.textBaseline = 'middle'; const level = (mm, name, y = py(FLOOR + mm / 1000)) => { if (y < 14 || y > H - (o.inset?.b || 0) - 4) return; g.strokeStyle = '#1d57cf'; g.lineWidth = 1; g.setLineDash([10, 4, 2, 4]); g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); g.setLineDash([]); tag(g, `${name} ${mm}`, 6, y, { color: '#1d57cf', align: 'left' }); };
   level(4200, 'Soffit'); level(2750, 'Ceiling'); if (py(FLOOR) < H) level(0, 'Floor');
-  for (const d of o.dims || []) { const x0 = px(d.p[2]), y0 = py(d.p[1]), x1 = px(d.q[2]), y1 = py(d.q[1]); if (Math.hypot(x1 - x0, y1 - y0) < 3 && !d.bad) continue; g.strokeStyle = d.bad ? RED : '#1d57cf'; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); for (const [x, y] of [[x0, y0], [x1, y1]]) { g.beginPath(); g.moveTo(x - 4, y + 4); g.lineTo(x + 4, y - 4); g.stroke(); } tag(g, d.text, (x0 + x1) / 2 + 8, (y0 + y1) / 2, { color: d.bad ? RED : '#1d57cf', align: 'left' }); }
-  o.under?.(px, py); if (o.selected) selDims(g, all, o, quick, px, py);
+  const dimLines = () => { for (const d of o.dims || []) { const x0 = px(d.p[2]), y0 = py(d.p[1]), x1 = px(d.q[2]), y1 = py(d.q[1]); if (Math.hypot(x1 - x0, y1 - y0) < 3 && !d.bad) continue; g.strokeStyle = d.bad ? RED : '#1d57cf'; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); for (const [x, y] of [[x0, y0], [x1, y1]]) { g.beginPath(); g.moveTo(x - 4, y + 4); g.lineTo(x + 4, y - 4); g.stroke(); } tag(g, d.text, (x0 + x1) / 2 + 8, (y0 + y1) / 2, { color: d.bad ? RED : '#1d57cf', align: 'left' }); } };
+  o.under?.(px, py);
   if (o.labels !== false) labels(g, hits, o, W, H, py);
-  g.restore(); return { hits, bad, px, py };
+  if (o.selected) selDims(g, all, o, quick, px, py); dimLines(); g.restore(); return { hits, bad, px, py };
 }
 // Clear distance from the selected item to whatever is nearest above, below, north and south of it at this cut.
 function selDims(g, all, o, quick, px, py) {

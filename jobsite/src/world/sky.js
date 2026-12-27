@@ -6,7 +6,7 @@
 // Sky colours are display colours (sRGB, not tone mapped) because three.js applies fog after tone mapping: that is what lets
 // the horizon, the haze on distant buildings and scene.fog be exactly the same colour.
 import * as THREE from '../../vendor/three.js';
-import { GRADE, PLAN, LEVELS, SITE } from '../config.js';
+import { GRADE, PLAN, LEVELS, SITE, SLAB, F2F } from '../config.js';
 
 const DEG = Math.PI / 180;
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
@@ -178,7 +178,7 @@ function patchMaterials() {
 #if defined( STANDARD ) || defined( LAMBERT )
 uniform vec4 siteWet, siteBox, siteRoom;
 uniform vec3 siteOut, siteIn;
-vec3 sitePos; float siteDeep;
+vec3 sitePos; float siteDeep, siteSeam = 1.;
 float siteHash( vec2 p ) { p = fract( p * vec2( .1031, .1030 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); }
 float siteNoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f *= f * ( 3. - 2. * f ); return mix( mix( siteHash( i ), siteHash( i + vec2( 1, 0 ) ), f.x ), mix( siteHash( i + vec2( 0, 1 ) ), siteHash( i + vec2( 1, 1 ) ), f.x ), f.y ); }
 #endif
@@ -187,6 +187,8 @@ float siteNoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f *= f * ( 3. -
 	vec3 sp = sitePos = cameraPosition - vViewPosition * mat3( viewMatrix ); // where this pixel is on site
 	vec2 ea = min( sp.xz - siteBox.xy, siteBox.zw - sp.xz ), eb = min( sp.xz - siteRoom.xy, siteRoom.zw - sp.xz ); float edge = min( ea.x, ea.y );
 	siteDeep = sp.y > ${(LEVELS.l6.y - .1).toFixed(2)} || edge < 0. ? 0. : sp.y < -.2 ? 1. : .3 + .7 * smoothstep( 0., 8., edge );
+	// a shadow map leaks a bright line where a wall meets the slab above it. No sun can reach there more than a step in from the edge
+	siteSeam = 1. - step( 1.6, edge ) * step( sp.y, ${(LEVELS.l6.y - .1).toFixed(2)} ) * smoothstep( ${(F2F - SLAB - .24).toFixed(2)}, ${(F2F - SLAB - .15).toFixed(2)}, mod( sp.y - ${LEVELS.b1.y.toFixed(2)}, ${F2F.toFixed(2)} ) );
 	if ( min( eb.x, eb.y ) > 0. && sp.y > ${(TR.floor - .1).toFixed(2)} && sp.y < ${(TR.floor + TR.h).toFixed(2)} ) siteDeep = 1.;
 	#ifndef SITE_OWN_WET
 	if ( siteDeep == 0. && siteWet.x + siteWet.y > .01 ) {
@@ -203,6 +205,7 @@ float siteNoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f *= f * ( 3. -
 }
 `;
   C.lights_physical_fragment = weathering(true) + C.lights_physical_fragment; C.lights_lambert_fragment = weathering(false) + C.lights_lambert_fragment;
+  C.lights_fragment_begin = C.lights_fragment_begin.replace('? getShadow( directionalShadowMap', '? siteSeam * getShadow( directionalShadowMap');
   C.lights_fragment_begin += '\n#if ( defined( STANDARD ) || defined( LAMBERT ) ) && defined( RE_IndirectDiffuse )\nirradiance *= mix( siteOut, siteIn, siteDeep );\n#endif\n';
 }
 
@@ -324,7 +327,7 @@ function createRoofMap(sim) {
 // ---- module ------------------------------------------------------------------------------------------------------------
 const row = new Array(LOOK[0].length).fill(0), hor = [0, 0, 0], tmpC = [0, 0, 0], cOut = new THREE.Color(), cIn = new THREE.Color(), MOON = new THREE.Vector3(-.42, .62, -.66).normalize();
 const INDOOR = { hemi: .80, exposure: 1.02, sky: hex('#fdf5ec'), ground: hex('#a1978c') };      // site temporary lighting: warm, even, the same at 07:00 and at dusk
-const DEFAULT_LIGHT = { exposure: 1.2, hemi: .85, sun: 1.1 };
+const DEFAULT_LIGHT = { exposure: 1.26, hemi: 1.02, sun: 1.1 };          // for a floor that does not set its own zone.light
 const COUNT = { low: 1400, medium: 2800, high: 4500 };
 const S = { trueSun: { x: 0, y: 1, z: 0 }, indoor: 0, indoorTo: 0, inside: .7, held: -99, snap: 3, lastMin: -1, envEl: 99, envKey: -1, envAt: 0, drift: [0, 0, 0, 0], fall: vec(), flicker: 1 };
 let sky, fall, halo, roof, env, u, fu, V = new THREE.Vector3();

@@ -172,16 +172,19 @@ const CSS_SUB = `
 & .mock{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}@media (min-width:700px){& .mock{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}& .mock>figure{position:sticky;top:0}}& .bins{display:grid;grid-template-columns:1fr 1fr;gap:8px}& .bins .opt{grid-template-columns:minmax(0,1fr);font-weight:700}& .bins .opt small{font-weight:500}& .bins .bx{display:none}
 & .att{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--ink);font-size:15px}& .att th{font-weight:600;font-size:13px;color:var(--ink-2);text-align:right;padding:6px 8px;border-bottom:1px solid var(--ink)}& .att th:first-child,& .att td:first-child{text-align:left}& .att td{padding:9px 8px;text-align:right;border-bottom:1px solid var(--line)}& .att td+td{white-space:nowrap}& .att tr:last-child td{border-bottom:1px solid var(--ink)}`;
 
+const regRows = (done) => REG.map((r) => {
+  if (id(r) === '08 11 13-02' && done('review-shop')) return { ...r, st: 'back', hist: [{ r: 0, sent: '2026-10-05', back: TODAY, k: 'R', note: 'Kestrel Vale check: width 950; left hand; 45 minute label per RFI-0414; storeroom function; throat 159. Correct and return by 9 October.', us: 1 }], learn: 'Turned around in a day at our own desk. It can still reach the architect by 12 October.' };
+  if (id(r) === '01 43 39-01' && done('mockup')) return { ...r, st: 'ok', hist: [{ r: 0, sent: TODAY, back: '2026-10-14', k: 'N', note: 'Accepted as the standard for 96 rooms. Three items corrected, bumper height per RFI answer. Signed by R. Calloway, H. Marsh and T. Halden.' }] };
+  return r;
+});
+const OURS = (r) => ['ours', 'back'].includes(r.st) || (r.st === 'todo' && lateness(r) > -31);
+
 function mount(el, { sim, params, tools, bar }) {
   const K = docKit(sim, 'submittals'), { h, icon } = K; K.addCss(CSS_SUB);
   let F, filter = 'open', sel = null; const isWide = () => matchMedia('(min-width:760px)').matches, done = (t) => K.get('tasks.' + t + '.best') != null;
   const maker = (r) => PEOPLE[r.by]?.[2] || r.by, tick = (l) => h('b', { class: l[1] === 'grey' ? null : l[1] }, l[0]);
-  const rows = () => REG.map((r) => {
-    if (id(r) === '08 11 13-02' && done('review-shop')) return { ...r, st: 'back', hist: [{ r: 0, sent: '2026-10-05', back: TODAY, k: 'R', note: 'Kestrel Vale check: width 950; left hand; 45 minute label per RFI-0414; storeroom function; throat 159. Correct and return by 9 October.', us: 1 }], learn: 'Turned around in a day at our own desk. It can still reach the architect by 12 October.' };
-    if (id(r) === '01 43 39-01' && done('mockup')) return { ...r, st: 'ok', hist: [{ r: 0, sent: TODAY, back: '2026-10-14', k: 'N', note: 'Accepted as the standard for 96 rooms. Three items corrected, bumper height per RFI answer. Signed by R. Calloway, H. Marsh and T. Halden.' }] };
-    return r;
-  });
-  const FILTERS = { open: (r) => r.st !== 'ok' && r.st !== 'done', late: (r) => lateness(r) > 0, ours: (r) => ['ours', 'back'].includes(r.st) || (r.st === 'todo' && lateness(r) > -31), arch: (r) => r.st === 'arch', all: () => true };
+  const rows = () => regRows(done);
+  const FILTERS = { open: (r) => r.st !== 'ok' && r.st !== 'done', late: (r) => lateness(r) > 0, ours: OURS, arch: (r) => r.st === 'arch', all: () => true };
 
   function lateText(r) { const n = lateness(r), unsent = ['todo', 'ours', 'hold', 'back'].includes(r.st); if (unsent) return n > 0 ? [n + (n === 1 ? ' day late' : ' days late'), 1] : n === 0 ? ['due today', 1] : ['in ' + -n + ' days', 0]; if (r.fc) return n > 0 ? ['on site ' + n + ' days late', 1] : ['on site ' + (n ? -n + ' days early' : 'on time'), 0]; return ['on time', 0]; }
   function row(r) {
@@ -338,5 +341,5 @@ function mount(el, { sim, params, tools, bar }) {
 export const REGISTER = REG, SUBMITTAL_TASKS = TASKS;
 export default {
   id: 'submittals',
-  init(sim) { sim.ui.apps.register({ id: 'submittals', name: 'Submittals', icon: 'stamp', group: 'docs', order: 23, blurb: 'Register, long-lead items and review stamps', tasks: TASKS, mount, badge: () => REG.filter((r) => ['todo', 'ours', 'back'].includes(r.st) && lateness(r) > 0).length }); },
+  init(sim) { sim.ui.apps.register({ id: 'submittals', name: 'Submittals', icon: 'stamp', group: 'docs', order: 23, blurb: 'Register, long-lead items and review stamps', tasks: TASKS, mount, badge: () => regRows((t) => sim.state.get('apps.submittals.tasks.' + t + '.best') != null).filter(OURS).length }); },
 };

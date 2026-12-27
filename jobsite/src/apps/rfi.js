@@ -404,20 +404,22 @@ const CSS_RFI = `
 & .money{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--ink);font-size:15px}& .money td{padding:7px 11px;border-top:1px solid var(--line)}& .money td:last-child{text-align:right;font-weight:600;white-space:nowrap}& .money tr:first-child td{border-top:1px solid var(--ink)}& .money tr:last-child td{border-top:2px solid var(--ink);font-weight:700}
 & .two{display:grid;gap:12px;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(285px,100%),1fr))}& .tri{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}& .tri>*{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}`;
 
+/* ---------- log state: the base list plus whatever the player has changed by finishing tasks ---------- */
+function logRows(get) {
+  const done = (id) => get('tasks.' + id + '.best') != null;
+  const list = RFIS.map((r) => ({ ...r, th: [...r.th] }));
+  if (done('chase')) { const r = list.find((x) => x.n === '0412'), when = get('tasks.chase.best') >= 70 ? '2026-10-08' : '2026-10-13'; Object.assign(r, { st: 'answered', court: 'us', done: when, next: 'Release the three fittings to Northfork and post the answer on M-104.' }); r.th.push(['2026-10-06', 'pc-jun', 'We missed your question of 30 September, sorry. Measured today: invert is 3,480 mm above the floor at grid 4. Section attached with a 1,200 x 350 mm duct and the tray beside it.'], [when, 'eng-priya', 'Agreed. 1,200 x 350 mm for the 6 m either side of grid 4, tray to the north side. Same free area, pressure drop is acceptable. Update M-104 on the record set.', 1]); }
+  if (done('distribute')) { const r = list.find((x) => x.n === '0414'); Object.assign(r, { st: 'closed', court: null, next: 'Distributed 6 October. Potential change PCO-062 opened.' }); r.th.push(['2026-10-06', 'pc-jun', 'Distributed to Plumbline, Northfork, Embergard, Latchwork and Voltline. Board on hold in 3201, 3209 and 3216 only. PCO-062 opened for pricing.']); }
+  const d = get('draft419'); if (d?.sent) { const s = gradeWrite(d).reduce((a, x) => a + x.got, 0), good = s >= 80; list.push({ n: '0419', t: writeText(WRITE[0], d) || 'Untitled', st: good ? 'answered' : s >= 55 ? 'open' : 'returned', court: good ? 'us' : s >= 55 ? ARCH : 'us', sent: TODAY, due: '2026-10-15', done: good ? '2026-10-08' : null, from: 'pc-jun', to: 'arch-tomas', co: ARCH, loc: 'L4, room 4118', dwg: (writeText(WRITE[3], d) || []).join(', ') || 'None given', spec: '22 13 16', cost: d.impact === 1 ? 'About 6 h, to confirm' : 'See text', sched: d.impact === 1 ? 'Room on hold' : 'See text', art: 'wallpipe', cap: 'Sketch SK-0419', q: writeText(WRITE[1], d) || 'No question written.', sug: writeText(WRITE[4], d) || 'None given.', bg: writeText(WRITE[2], d), th: [reply419(s)], learn: good ? 'You wrote this one. Two days from question to answer.' : 'You wrote this one. Run the task again and compare the reply.' }); }
+  return list.map((r) => { const live = r.st === 'open' || r.st === 'returned', end = r.done || TODAY; return { ...r, live, age: workdays(r.sent, end > TODAY ? TODAY : end), late: r.st === 'open' || r.st === 'returned' ? workdays(r.due, TODAY) : 0, ours: r.court === 'us' }; });
+}
+const reply419 = (s) => s >= 80 ? ['2026-10-08', 'arch-tomas', 'Yes. Fur out as shown on SK-0419. Keep the 1,500 mm turning space clear and carry the tile around the new corner. This answer does not authorise a change in price or time.', 1] : s >= 55 ? ['2026-10-09', 'arch-tomas', 'I need more before I can answer. Which wall, how far out is the pipe, and what do you propose?'] : ['2026-10-13', 'arch-tomas', 'Returned. I can\'t find a question here that I can answer. Please send the location, the sheets and what you measured.'];
+
 function mount(el, { sim, params, tools, bar }) {
   const K = docKit(sim, 'rfi'), { h, icon } = K; K.addCss(CSS_RFI);
   let filter = 'live', sel = null, F;
 
-  /* log state: the base list plus whatever the player has changed by finishing tasks */
-  const done = (id) => K.get('tasks.' + id + '.best') != null;
-  function rows() {
-    const list = RFIS.map((r) => ({ ...r, th: [...r.th] }));
-    if (done('chase')) { const r = list.find((x) => x.n === '0412'), when = K.get('tasks.chase.best') >= 70 ? '2026-10-08' : '2026-10-13'; Object.assign(r, { st: 'answered', court: 'us', done: when, next: 'Release the three fittings to Northfork and post the answer on M-104.' }); r.th.push(['2026-10-06', 'pc-jun', 'We missed your question of 30 September, sorry. Measured today: invert is 3,480 mm above the floor at grid 4. Section attached with a 1,200 x 350 mm duct and the tray beside it.'], [when, 'eng-priya', 'Agreed. 1,200 x 350 mm for the 6 m either side of grid 4, tray to the north side. Same free area, pressure drop is acceptable. Update M-104 on the record set.', 1]); }
-    if (done('distribute')) { const r = list.find((x) => x.n === '0414'); Object.assign(r, { st: 'closed', court: null, next: 'Distributed 6 October. Potential change PCO-062 opened.' }); r.th.push(['2026-10-06', 'pc-jun', 'Distributed to Plumbline, Northfork, Embergard, Latchwork and Voltline. Board on hold in 3201, 3209 and 3216 only. PCO-062 opened for pricing.']); }
-    const d = K.get('draft419'); if (d?.sent) { const s = gradeWrite(d).reduce((a, x) => a + x.got, 0), good = s >= 80; list.push({ n: '0419', t: writeText(WRITE[0], d) || 'Untitled', st: good ? 'answered' : s >= 55 ? 'open' : 'returned', court: good ? 'us' : s >= 55 ? ARCH : 'us', sent: TODAY, due: '2026-10-15', done: good ? '2026-10-08' : null, from: 'pc-jun', to: 'arch-tomas', co: ARCH, loc: 'L4, room 4118', dwg: (writeText(WRITE[3], d) || []).join(', ') || 'None given', spec: '22 13 16', cost: d.impact === 1 ? 'About 6 h, to confirm' : 'See text', sched: d.impact === 1 ? 'Room on hold' : 'See text', art: 'wallpipe', cap: 'Sketch SK-0419', q: writeText(WRITE[1], d) || 'No question written.', sug: writeText(WRITE[4], d) || 'None given.', bg: writeText(WRITE[2], d), th: [reply419(s)], learn: good ? 'You wrote this one. Two days from question to answer.' : 'You wrote this one. Run the task again and compare the reply.' }); }
-    return list.map((r) => { const live = r.st === 'open' || r.st === 'returned', end = r.done || TODAY; return { ...r, live, age: workdays(r.sent, end > TODAY ? TODAY : end), late: r.st === 'open' || r.st === 'returned' ? workdays(r.due, TODAY) : 0, ours: r.court === 'us' }; });
-  }
-  const reply419 = (s) => s >= 80 ? ['2026-10-08', 'arch-tomas', 'Yes. Fur out as shown on SK-0419. Keep the 1,500 mm turning space clear and carry the tile around the new corner. This answer does not authorise a change in price or time.', 1] : s >= 55 ? ['2026-10-09', 'arch-tomas', 'I need more before I can answer. Which wall, how far out is the pipe, and what do you propose?'] : ['2026-10-13', 'arch-tomas', 'Returned. I can\'t find a question here that I can answer. Please send the location, the sheets and what you measured.'];
+  const done = (id) => K.get('tasks.' + id + '.best') != null, rows = () => logRows(K.get);
   const FILTERS = { live: (r) => r.live || r.ours, ours: (r) => r.ours, late: (r) => r.late > 0, money: (r) => /^Yes|^Possible|^About/.test(r.cost), all: () => true };
 
   function row(r) {
@@ -587,6 +589,6 @@ export default {
   id: 'rfi',
   init(sim) {
     sim.ui.apps.register({ id: 'rfi', name: 'RFIs', icon: 'rfi', group: 'docs', order: 22, blurb: 'Questions to the designers: log, threads and answers', tasks: TASKS, mount,
-      badge: () => RFIS.filter((r) => r.court === 'us' && !(r.n === '0414' && sim.state.get('apps.rfi.tasks.distribute'))).length + (sim.state.get('apps.rfi.tasks.chase') ? 0 : 1) });
+      badge: () => logRows((k) => sim.state.get('apps.rfi.' + k)).filter((r) => r.ours).length });
   },
 };

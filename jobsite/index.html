@@ -13,6 +13,30 @@
 #boot{position:fixed;inset:0;z-index:50;background:#ffe100;color:#15181a;display:flex;flex-direction:column;justify-content:flex-end;padding:calc(24px + env(safe-area-inset-top)) 24px calc(32px + env(safe-area-inset-bottom));font-family:'Barlow Condensed',system-ui,sans-serif;transition:opacity .5s}
 #boot.out{opacity:0;pointer-events:none}#boot h1{font-size:clamp(44px,13vw,96px);line-height:.92;margin:0 0 18px;font-weight:700;max-width:9em}#boot p{font:600 18px 'Barlow',system-ui,sans-serif;margin:0 0 10px;min-height:1.4em}#boot .track{height:14px;background:#15181a22}#boot-bar{height:100%;width:0;background:#15181a;transition:width .25s}
 </style>
+<!-- preload -->
+<link rel="modulepreload" href="./src/main.js">
+<link rel="modulepreload" href="./vendor/three.js">
+<link rel="modulepreload" href="./src/config.js">
+<link rel="modulepreload" href="./src/manifest.js">
+<link rel="modulepreload" href="./src/core/bus.js">
+<link rel="modulepreload" href="./src/core/rng.js">
+<link rel="modulepreload" href="./src/core/state.js">
+<link rel="modulepreload" href="./src/core/physics.js">
+<link rel="modulepreload" href="./vendor/rapier.js">
+<link rel="modulepreload" href="./src/core/materials.js">
+<link rel="modulepreload" href="./src/world/materials.js">
+<link rel="modulepreload" href="./src/core/signs.js">
+<link rel="modulepreload" href="./src/core/props.js">
+<link rel="modulepreload" href="./src/core/kit.js">
+<link rel="modulepreload" href="./src/core/zones.js">
+<link rel="modulepreload" href="./src/core/engine.js">
+<link rel="modulepreload" href="./src/core/input.js">
+<link rel="modulepreload" href="./src/core/player.js">
+<link rel="modulepreload" href="./src/core/interact.js">
+<link rel="modulepreload" href="./src/core/registries.js">
+<link rel="modulepreload" href="./src/ui/ui.js">
+<link rel="modulepreload" href="./src/ui/icons.js">
+<!-- /preload -->
 </head>
 <body>
 <canvas id="view"></canvas>

@@ -130,12 +130,11 @@ const word = (k, text, x, z, w, h, o = {}) => k.decal({ text, fg: o.fg || ORANGE
 function circle(k, x, z, r, color, n = 14, w = .035) { for (let i = 0; i < n; i++) { const a = i / n * 2 * PI, b = (i + 1.05) / n * 2 * PI; spray(k, x + cos(a) * r, z + sin(a) * r, x + cos(b) * r, z + sin(b) * r, w, color); } }
 // Irregular flat patch: water, slurry, dust, overspray
 function blob(k, mat, x, z, rx, rz, o = {}) {
-  const n = o.n || 22, p = [0, 0, 0], uv = [x, z], nor = [0, 1, 0], idx = [], a = k.rand() * 9, b = k.rand() * 9; for (let i = 0; i < n; i++) { const t = i / n * 2 * PI, q = 1 + .16 * sin(t * 3 + a) + .1 * sin(t * 5 + b) + (o.ragged ? .09 * sin(t * 9 + a * 3) + .06 * sin(t * 14 + b * 2) : (k.rand() - .5) * .08); p.push(cos(t) * rx * q, 0, -sin(t) * rz * q); uv.push(x + cos(t) * rx, z + sin(t) * rz); nor.push(0, 1, 0); idx.push(0, i + 1, (i + 1) % n + 1); }
+  const n = o.n || 22, p = [0, 0, 0], uv = [x, z], nor = [0, 1, 0], idx = [], a = k.rand() * 9, b = k.rand() * 9; for (let i = 0; i < n; i++) { const t = i / n * 2 * PI, q = 1 + .16 * sin(t * 3 + a) + .1 * sin(t * 5 + b) + (k.rand() - .5) * .08; p.push(cos(t) * rx * q, 0, -sin(t) * rz * q); uv.push(x + cos(t) * rx, z + sin(t) * rz); nor.push(0, 1, 0); idx.push(0, i + 1, (i + 1) % n + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); k.geo(mat, g, x, o.y ?? .003, z, { ry: o.ry || 0, color: o.color, cast: false });
 }
-const stain = (k, x, z, a, b, color, o = {}) => k.sign(CELLS['soft' + (o.v ?? Math.floor(k.rand() * 3))], x, o.y ?? .002, z, a * 2.3, b * 2.3, { rx: -PI / 2, ry: o.ry || 0, color });
-// Standing water: a damp halo in the concrete and a thin clear sheet that mirrors the sky
-function puddle(k, x, z, a, b, ry = 0) { stain(k, x, z, a * 1.35, b * 1.45, '#4b4a47', { ry, y: .002, v: 0 }); stain(k, x + a * .12, z, a * 1.2, b * 1.25, '#3f3e3c', { ry: ry + .5, y: .002, v: 1 }); blob(k, 'glass', x, z, a, b, { y: .0045, ry, n: 54, ragged: 1 }); }
+let layer = 0; // every stain sits a hair above the last one, so overlapping clouds blend instead of fighting for depth
+const stain = (k, x, z, a, b, color, o = {}) => k.sign(CELLS['soft' + (o.v ?? Math.floor(k.rand() * 3))], x, o.y ?? .0008 + (layer++ % 14) * .00026, z, a * 2.3, b * 2.3, { rx: -PI / 2, ry: o.ry || 0, color });
 // A tag tied to something: small card with a header band
 const tag = (k, x, y, z, head, text, o = {}) => k.sign({ head, headBg: o.headBg || GREEN, headFg: o.headFg || '#fff', text, bg: o.bg || '#f6f4ec', px: 620, headH: .28 }, x, y, z, o.w || .14, o.h || .2, { ry: o.ry || 0, rz: o.rz ?? .05 });
 
@@ -154,10 +153,10 @@ function reshores() {
 
 // ---- openings: a slab cannot really be cut from here, so the hole is a window drawn into the floor below (parallax is exact for a box) -------
 function holeMesh(list) {
-  const p = [], c = [], h = [], idx = []; list.forEach(([x, z, w, d], i) => { for (const [a, b] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) { p.push(x + a * w / 2, Y + .007, z + b * d / 2); c.push(x, z); h.push(w / 2, d / 2); } const v = i * 4; idx.push(v, v + 1, v + 2, v, v + 2, v + 3); });
+  const p = [], c = [], h = [], idx = []; list.forEach(([x, z, w, d], i) => { for (const [a, b] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) { p.push(x + a * w / 2, Y + .009, z + b * d / 2); c.push(x, z); h.push(w / 2, d / 2); } const v = i * 4; idx.push(v, v + 1, v + 2, v, v + 2, v + 3); });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aC', new THREE.Float32BufferAttribute(c, 2)); g.setAttribute('aH', new THREE.Float32BufferAttribute(h, 2)); g.setIndex(idx);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    name: 'l5-holes', polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    name: 'l5-holes', polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
     vertexShader: 'attribute vec2 aC, aH; varying vec3 vP; varying vec2 vH; varying vec3 vW; void main(){ vW = position; vP = vec3(position.x - aC.x, 0., position.z - aC.y); vH = aH; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
     fragmentShader: `varying vec3 vP, vW; varying vec2 vH;
       float h2(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 4375.5); }
@@ -171,6 +170,36 @@ function holeMesh(list) {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` })); m.name = 'l5-holes'; m.matrixAutoUpdate = false; return m;
+}
+
+// ---- standing water: a thin sheet that mirrors the soffit, the open pour strip and the sky. The slab above is a plane, so the reflection is exact
+// apart from the posts. list: [x, z, a, b, ry, keep] with keep = how much of the floor still shows through the film.
+function waterMesh(sim, list, rand) {
+  const p = [], e = [], idx = [], N = 60; for (const [x, z, a, b, ry = 0, keep = .72] of list) {
+    const v = e.length / 2, s = rand() * 9, q = rand() * 9, C = cos(ry), S = sin(ry); p.push(x, Y + .006, z); e.push(1, keep);
+    for (const f of [.74, 1]) for (let i = 0; i < N; i++) { const t = i / N * 2 * PI, r = f * (1 + .17 * sin(t * 3 + s) + .1 * sin(t * 5 + q) + .07 * sin(t * 9 + s * 3) + .045 * sin(t * 16 + q * 2)), u = cos(t) * a * r, w = sin(t) * b * r; p.push(x + u * C + w * S, Y + .006, z - u * S + w * C); e.push(f < 1 ? 1 : 0, keep); }
+    for (let i = 0; i < N; i++) { const j = (i + 1) % N, A = v + 1; idx.push(v, A + j, A + i, A + i, A + j, A + N + i, A + j, A + N + j, A + N + i); }
+  }
+  const g = new THREE.BufferGeometry(), sky = sim.scene.getObjectByName('sky')?.material?.uniforms, rgb = (r, a, b) => ({ value: new THREE.Vector3(r, a, b) }); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aE', new THREE.Float32BufferAttribute(e, 2)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'l5-water', transparent: true, premultipliedAlpha: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, side: THREE.DoubleSide, uniforms: { uT: { value: 0 }, uHor: sky?.uHor || rgb(.62, .72, .80), uZen: sky?.uZen || rgb(.16, .34, .58) },
+    vertexShader: 'attribute vec2 aE; varying vec2 vE; varying vec3 vW; void main(){ vE = aE; vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform float uT; uniform vec3 uHor, uZen; varying vec2 vE; varying vec3 vW;
+      float h2(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 4375.5); }
+      float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }
+      void main(){
+        vec2 q = vW.xz * 5.; vec3 n = normalize(vec3((n2(q + uT * .5) - .5) * .022, 1., (n2(q.yx - uT * .4) - .5) * .022)), V = normalize(cameraPosition - vW), R = reflect(-V, n); R.y = max(R.y, .004);
+        vec3 Q = vW + R * ((22.2 - vW.y) / R.y), sky = mix(uHor, uZen, 1. - exp(-R.y * 3.6)) * .85, c;
+        float side = min(min(Q.x + .5, 54.5 - Q.x), min(Q.z + .5, 36.5 - Q.z)), day = dot(uHor, vec3(.33)), rim = exp(-max(side, 0.) / 2.4);
+        if (side < 0.) c = (Q.x > 54.5 || Q.z > 36.5) ? sky * vec3(.42, .66, .52) : sky;
+        else if (Q.x < 33.6) { c = vec3(.052, .048, .043) * (.65 + .7 * n2(Q.xz * .7)) * (.35 + day) * (1. + 2.6 * rim); float a = min(abs(Q.z - 11.6), abs(Q.z - 24.5)), b = (fract((Q.x - 1.1) / 3.) - .5) * 3.; c += vec3(1.7, 1.2, .62) * exp(-(a * a + b * b) * 55.) + vec3(.10, .072, .04) * exp(-(a * a + b * b) * 1.1); }
+        else if (Q.x < 34.8) { c = sky * mix(1., .14, step(fract(Q.z / .4), .07)); }
+        else { float j = abs(fract((Q.x - 35.05) / .55 + .5) - .5) * .55; c = mix(vec3(.17, .105, .035), vec3(.060, .030, .016), step(.04, j)) * (.35 + day) * (1. + 2. * rim); }
+        gl_FragColor = vec4(c, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        float f = 1. - max(dot(n, V), 0.), F = clamp(.09 + 1.5 * f * f * f, 0., .97), e = smoothstep(0., .55, vE.x + (n2(vW.xz * 22.) - .5) * .35);
+        gl_FragColor = vec4(gl_FragColor.rgb * F * e, (1. - (1. - F) * vE.y) * e);
+      }` })); m.name = 'l5-water'; m.renderOrder = 2; m.matrixAutoUpdate = false; return m;
 }
 
 // ---- things only this floor has -----------------------------------------------------------------------------------------------------------
@@ -195,8 +224,8 @@ function deckTable(k, x, y, z, len, wid, o = {}) {
 function cylinderMould(k, x, y, z, label, o = {}) { k.cyl('plastic', x, y, z, .052, .2, { seg: 12, color: '#e8e8e2', cast: false }); k.cyl('plastic', x, y + .195, z, .056, .014, { seg: 12, color: o.lid || '#c43a2a', cast: false }); k.sign({ text: label, bg: '#fff', px: 700, font: HAND }, x, y + .11, z + .0545, .06, .07, { ry: 0 }); }
 
 export default { id: 'l5', init(sim) {
-  const LIT = { exposure: 1.18, hemi: .85, sun: 1.1 }, DARK = { exposure: .8, hemi: .55, sun: 1.1 };
-  let flap = null, base = null, t = 0;
+  const LIT = { exposure: 1.16, hemi: 1.05, sun: 1.05 }, DARK = { exposure: .8, hemi: .55, sun: 1.1 };
+  let flap = null, base = null, t = 0, wet = [], pool = null;
   const learn = (...ids) => ids.forEach((i) => sim.score?.learn?.(i)), h = (...a) => sim.ui.h(...a), p = (s) => h('p', null, s);
 
   sim.zones.define({
@@ -204,7 +233,7 @@ export default { id: 'l5', init(sim) {
     bounds: { min: [-.5, Y - .05, -.5], max: [54.5, Y + 4.45, 36.5] },
 
     build(k) {
-      const c0 = { cast: false }, posts = reshores(), S = round((posts.length + 1));
+      const c0 = { cast: false }, posts = reshores(), S = posts.length;
       k.push(0, Y, 0);
 
       // ---- reshores ------------------------------------------------------------------------------------------------------------------------
@@ -218,8 +247,12 @@ export default { id: 'l5', init(sim) {
       // ---- soffit: patches of curing compound, tie wire rust, inserts, bottom bars showing ----------------------------------------------------------
       for (let i = 0; i < 26; i++) { const x = 1.5 + k.rand() * 30, z = k.rand() < .5 ? 1 + k.rand() * 11 : 24 + k.rand() * 11; k.sign({ key: 'l5sheen' + i % 3, px: 60, custom(g, w, hh) { const q = g.createRadialGradient(w / 2, hh / 2, 1, w / 2, hh / 2, min(w, hh) / 2); q.addColorStop(0, i % 3 ? 'rgba(255,252,244,.62)' : 'rgba(60,56,50,.4)'); q.addColorStop(1, 'rgba(236,232,220,0)'); g.fillStyle = q; g.fillRect(0, 0, w, hh); } }, x, H - .006, z, 1.6 + k.rand() * 2.2, 1.2 + k.rand() * 1.4, { rx: PI / 2 }); }
       for (let i = 0; i < 60; i++) { const x = 1 + k.rand() * 32, z = i % 2 ? 1 + k.rand() * 11.6 : 23.4 + k.rand() * 12; if (!atDrop(x, z)) k.cyl('plastic', x, H - .012, z, .022, .014, { seg: 7, color: ['#2f7fd0', '#e04a2a', '#f0c020'][i % 3], cast: false }); } // cast-in hanger inserts
-      k.sign({ key: 'l5cover', px: 150, custom(g, w, hh) { let r = 31; const q = () => (r = (r * 16807) % 2147483647) / 2147483647; for (let j = 0; j < 170; j++) { const a = q() * 6.28, d = q(); g.globalAlpha = .5; g.fillStyle = q() < .5 ? '#4d4a45' : '#8a867e'; g.beginPath(); g.ellipse(w / 2 + cos(a) * d * w * .4, hh / 2 + sin(a) * d * hh * .36, 3 + q() * 9, 2 + q() * 6, q() * 3, 0, 7); g.fill(); } } }, 13.5, H - .004, 5.5, 2.5, 1.9, { rx: PI / 2 }); k.sign(CELLS.soft1, 13.5, H - .003, 5.5, 3.6, 2.8, { rx: PI / 2, color: '#fffdf4' });
-      for (let i = 0; i < 7; i++) k.pipe('rebar', [12.75 + i * .25, H - .008, 4.86 + (i % 2) * .1], [12.75 + i * .25, H - .008, 6.15 - (i % 3) * .1], .0125, { seg: 6, color: '#ffb488' }); for (let i = 0; i < 4; i++) k.pipe('rebar', [12.6 + (i % 2) * .1, H - .002, 5.05 + i * .3], [14.4 - (i % 3) * .1, H - .002, 5.05 + i * .3], .011, { seg: 6, color: '#ffb488' });
+      k.sign({ key: 'l5cover', px: 190, custom(g, w, hh) {
+        let r = 31; const q = () => (r = (r * 16807) % 2147483647) / 2147483647, edge = (a) => .74 + .13 * sin(a * 3 + 1) + .09 * sin(a * 5) + .05 * sin(a * 11 + 2), path = (f) => { g.beginPath(); for (let i = 0; i <= 80; i++) { const a = i / 80 * 6.283, d = edge(a) * f; g.lineTo(w * (.5 + .5 * cos(a) * d), hh * (.5 + .5 * sin(a) * d)); } g.fill(); };
+        g.fillStyle = '#d9d4c8'; g.globalAlpha = .35; path(1.16); g.globalAlpha = .9; g.fillStyle = '#6b665d'; path(1); for (let i = 0; i < 1500; i++) { const a = q() * 6.283, d = Math.sqrt(q()) * edge(a) * .97, s = .8 + q() * 3; g.globalAlpha = .5 + q() * .4; g.fillStyle = ['#3b3732', '#8f887b', '#a89f90', '#57524a', '#b7ae9e'][i % 5]; g.beginPath(); g.ellipse(w * (.5 + .5 * cos(a) * d), hh * (.5 + .5 * sin(a) * d), s, s * (.6 + q() * .4), q() * 3, 0, 7); g.fill(); }
+        g.globalAlpha = .4; g.strokeStyle = '#8a4320'; g.lineWidth = 7; for (let i = 0; i < 7; i++) { const x = w * (.2 + i * .1); g.beginPath(); g.moveTo(x, hh * .22); g.lineTo(x, hh * .8); g.stroke(); }
+      } }, 13.5, H - .004, 5.5, 2.5, 1.7, { rx: PI / 2 });
+      for (let i = 0; i < 7; i++) k.pipe('paint', [12.75 + i * .25, H - .012, 4.98 + (i % 2) * .1], [12.75 + i * .25, H - .012, 6.05 - (i % 3) * .1], .0125, { seg: 6, color: '#b0623a', cast: false }); for (let i = 0; i < 4; i++) k.pipe('paint', [12.65 + (i % 2) * .1, H - .004, 5.08 + i * .28], [14.35 - (i % 3) * .1, H - .004, 5.08 + i * .28], .011, { seg: 6, color: '#9c5432', cast: false });
       k.sign({ text: 'EXPOSED BAR?', fg: PINK, bg: 'none', font: HAND, px: 200 }, 13.5, H - .008, 4.35, 1.7, .34, { rx: PI / 2 });
 
       layout(k); eastShoring(k); stripping(k); testing(k); mockup(k); coring(k); shafts(k); honeycomb(k, c0); services(k); water(k); boards(k, posts, S);
@@ -227,7 +260,7 @@ export default { id: 'l5', init(sim) {
 
       // ---- moving parts --------------------------------------------------------------------------------------------------------------------------
       const g = new THREE.PlaneGeometry(2.3, 2.5, 12, 8).rotateY(PI / 2).toNonIndexed(), n = g.attributes.position.count, col = new Uint8Array(n * 4).fill(255); for (let i = 0; i < n; i++) { col[i * 4] = 40; col[i * 4 + 1] = 92; col[i * 4 + 2] = 160; } g.setAttribute('color', new THREE.BufferAttribute(col, 4, true));
-      flap = new THREE.Mesh(g, sim.mats.get('tarp')); flap.position.set(23.62, Y + 1.32, 31.5); flap.castShadow = flap.receiveShadow = true; flap.name = 'l5-tarp'; base = Float32Array.from(g.attributes.position.array); this.extra = [flap, holeMesh([[17.65, 14.55, 1.2, .8], [12.36, 24.72, .52, .42]])];
+      flap = new THREE.Mesh(g, sim.mats.get('tarp')); flap.position.set(23.62, Y + 1.32, 31.5); flap.castShadow = flap.receiveShadow = true; flap.name = 'l5-tarp'; base = Float32Array.from(g.attributes.position.array); pool = waterMesh(sim, wet, k.rand); this.extra = [flap, pool, holeMesh([[17.65, 14.55, 1.2, .8], [12.36, 24.72, .52, .42]])];
 
       for (const d of DEFICIENCIES) k.deficiency(d);
       people(k); interactions(k);
@@ -235,7 +268,7 @@ export default { id: 'l5', init(sim) {
 
     update(dt) {
       const e = sim.player.pos; this.light = e.x > 21.2 && e.x < 32.8 && e.z > 16.5 && e.z < 19.5 ? DARK : LIT;
-      if (!flap || hypot(e.x - 23.6, e.z - 31.5) > 26) return; t += dt; const a = flap.geometry.attributes.position, A = a.array, gust = .6 + .4 * sin(t * .43) * sin(t * .19 + 1);
+      t += dt; if (pool) pool.material.uniforms.uT.value = t; if (!flap || hypot(e.x - 23.6, e.z - 31.5) > 26) return; const a = flap.geometry.attributes.position, A = a.array, gust = .6 + .4 * sin(t * .43) * sin(t * .19 + 1);
       for (let i = 0; i < A.length; i += 3) { const y = base[i + 1], z = base[i + 2], loose = (1.25 - y) / 2.5, q = loose * loose * gust; A[i] = base[i] - q * (.16 + .13 * sin(t * 3.1 + z * 2.4 + y * 1.3) + .05 * sin(t * 7.3 - z * 5)); A[i + 1] = y + q * .03 * sin(t * 3.1 + z * 2.4); } a.needsUpdate = true;
     },
   });
@@ -346,7 +379,7 @@ export default { id: 'l5', init(sim) {
   function mockup(k) {
     const z = 31.45; for (const x of [24.5, 27.9]) { for (const s of [-.45, .45]) { k.box('lumber', x, 0, z + s, .089, 2.3, .089, { cast: true }); k.bar('lumber', [x, .05, z + s * 1.9], [x, .9, z + s], .038, .089, { cast: true }); } k.box('lumber', x, 2.3, z, .089, .14, 1.1, { cast: true }); k.collider(x, 0, z, .12, 2.4, 1.1); }
     const by = 2.61, prime = (a, b, w, d) => k.ibeam('steelRed', a, b, w, d, { cast: true }); prime([24.2, by, z], [28.2, by, z], .2, .34);
-    k.ibeam('fireproof', [24.2, by, z], [26.55, by, z], .285, .41, { tf: .055, tw: .085, cast: true }); for (let i = 0; i < 26; i++) k.sphere('fireproof', 24.3 + k.rand() * 2.3, by + [-.2, -.15, .15][i % 3], z + (k.rand() - .5) * .25, .03 + k.rand() * .035, { seg: 6, scale: [1.8, .6, 1.2], cast: false }); for (let i = 0; i < 9; i++) k.sphere('fireproof', 26.55 + k.rand() * .5, by + (k.rand() - .5) * .3, z + (i % 2 ? .07 : -.07), .05 + k.rand() * .03, { seg: 6, scale: [2, .8, .5], cast: false });
+    k.ibeam('fireproof', [24.2, by, z], [26.55, by, z], .285, .41, { tf: .055, tw: .085, cast: true }); for (let i = 0; i < 44; i++) k.sphere('fireproof', 24.25 + k.rand() * 2.4, by + [-.205, .205, -.12, .12][i % 4], z + (i % 4 < 2 ? (k.rand() - .5) * .27 : (k.rand() < .5 ? -.05 : .05)), .012 + k.rand() * .02, { seg: 5, scale: [2.2, .55, 1.5], cast: false }); for (let i = 0; i < 30; i++) { const q = k.rand(); k.sphere('fireproof', 26.5 + q * q * .6, by + [-.17, 0, .1, -.09][i % 4], z + (i % 4 ? (i % 2 ? .012 : -.012) : (k.rand() - .5) * .2), .012 + (1 - q) * .022, { seg: 5, scale: [1.8, 1.1, .8], cast: false }); }
     k.at(29.3, 0, z + .1, .25, () => { k.box('steelGrey', 0, 0, 0, .4, .02, .4, { cast: true }); k.ibeam('steelRed', [0, .02, 0], [0, 1.7, 0], .2, .2, { cast: true }); k.ibeam('fireproof', [0, .02, 0], [0, 1.2, 0], .28, .28, { tf: .055, tw: .08, cast: true }); for (const y of [.45, .8]) { k.pipe('metal', [.0, y, .12], [.0, y, .22], .002, { seg: 4, color: '#d9dcde' }); k.cyl('plastic', 0, y, .15, .025, .004, { rx: PI / 2, seg: 10, color: RED, cast: false }); } tag(k, .02, 1.38, .115, 'MOCK-UP', 'Column 2 h\n38 mm to gauge', { headBg: '#1f5fd6', w: .17, h: .22 }); k.collider(0, 0, 0, .4, 1.7, .4); });
     tag(k, 26.9, 2.2, z - .16, 'MOCK-UP', 'Beam 2 h  33 mm\nArchitect Wed 14:00', { headBg: '#1f5fd6', w: .24, h: .26, ry: PI });
     // enclosure: poly on the back and east, tarp on the windy west end (animated)
@@ -355,7 +388,7 @@ export default { id: 'l5', init(sim) {
     k.at(29.2, 0, 29.35, 0, () => { k.box('paint', 0, .3, 0, 1.2, .34, .56, { color: '#c46a1c', cast: true }); k.geo('paint', hopper(), -.2, .64, 0, { color: '#d9d4c6', cast: true }); k.cyl('paint', .42, .64, 0, .13, .24, { seg: 12, color: '#3a3f45', cast: true }); for (const s of [-1, 1]) { k.cyl('rubber', -.35, .17, s * .3 - .04, .17, .08, { rx: PI / 2, seg: 14, cast: true }); k.pipe('paint', [.45, .3, s * .2], [.45, 0, s * .2], .025, { color: '#3a3f45' }); } blob(k, 'fireproof', -.1, 0, .3, .2, { y: .92, n: 10 }); k.sign({ text: 'MIXER PUMP 2', bg: 'none', fg: '#fff', px: 260 }, .15, .46, .283, .6, .16); k.collider(0, 0, 0, 1.2, 1, .6); });
     k.prop('pallet', 26.8, 0, 29.35, {}); for (let i = 0; i < 17; i++) { const l = Math.floor(i / 4), q = i % 4; k.box('paper', 26.55 + (q % 2) * .52 + (l % 2) * .02, .15 + l * .125, 29.13 + Math.floor(q / 2) * .42, .5, .12, .4, { ry: (k.rand() - .5) * .08, color: '#e3dccb', cast: true }); } k.sign({ text: 'SPRAYED FIREPROOFING\nCementitious, 20 kg\nKeep dry', bg: 'none', fg: '#8c2a1c', px: 360 }, 26.8, .5, 28.915, .44, .24, { ry: PI }); k.collider(26.8, 0, 29.35, 1.1, .75, .9);
     k.tube('rubber', [[28.6, .4, 29.35], [28.1, .04, 29.6], [27.3, .035, 30.5], [26.6, .035, 31.9], [25.9, .035, 32.4], [26.2, .5, 32.25], [26.25, 1.1, 32.1]], .025, { bend: .25, seg: 7, cast: true });
-    stain(k, 25.9, 31.5, 2.2, 1.0, '#c9c4b8'); stain(k, 25.4, 31.6, 1.4, .8, '#d6d1c6'); for (let i = 0; i < 30; i++) k.sphere('fireproof', 24.4 + k.rand() * 4.2, .006, 30.8 + k.rand() * 1.5, .012 + k.rand() * .02, { seg: 5, scale: [1.4, .6, 1.2], cast: false });
+    stain(k, 25.9, 31.5, 2.1, 1.0, '#c4bfb3'); for (let i = 0; i < 30; i++) k.sphere('fireproof', 24.4 + k.rand() * 4.2, .006, 30.8 + k.rand() * 1.5, .012 + k.rand() * .02, { seg: 5, scale: [1.4, .6, 1.2], cast: false });
     k.prop('temp-heater', 22.62, 0, 31.5, { ry: PI / 2 }); k.prop('cord', 0, 0, 0, { pts: [[22.2, .02, 31.7], [22.0, .012, 32.6], [22.1, .012, 33.9], [22.25, .012, 34.6]], color: '#f0c020' });
     // the steel beam the mock-up stands for: D/4 to D/5, half sprayed
     for (const [a, b, half] of [[27.68, 35.32, true], [36.68, 44.32, false]]) { const m = (a + b) / 2; k.ibeam('steelRed', [a, 3.74, 27], [b, 3.74, 27], .19, .4, { cast: true }); if (half) { k.ibeam('fireproof', [a + .1, 3.74, 27], [m - .5, 3.74, 27], .27, .47, { tf: .055, tw: .08, cast: true }); tag(k, m - .1, 3.72, 27.11, 'BARE STEEL', 'Hangers first, then spray', { headBg: ORANGE, w: .36, h: .2, rz: 0 }); } for (const x of [a, b]) k.box('steelGrey', x + (x === a ? -.03 : .03), 3.45, 27, .02, .56, .36, c1); }
@@ -377,7 +410,10 @@ export default { id: 'l5', init(sim) {
     k.at(13.0, 0, 18.75, .5, () => { k.cyl('metal', 0, .12, 0, .23, .5, { seg: 18, color: '#c4c9cd', cast: true }); k.cyl('paint', 0, .62, 0, .24, .16, { r2: .19, seg: 18, color: '#e0a81c', cast: true }); k.box('paint', 0, .78, 0, .12, .05, .2, { color: '#23272b', cast: false }); for (let i = 0; i < 4; i++) k.sphere('rubber', cos(i * 1.57 + .78) * .2, .06, sin(i * 1.57 + .78) * .2, .05, { seg: 8 }); k.sign({ text: 'WET ONLY\nSLURRY', bg: '#fff', fg: '#111', px: 300 }, 0, .38, .2315, .24, .14); k.collider(0, 0, 0, .48, .8, .48); });
     k.tube('rubber', [[13.05, .55, 18.55], [13.25, .3, 18.3], [13.5, .035, 18.35], [13.95, .03, 18.7], [14.4, .03, 18.95], [14.7, .03, 18.75]], .024, { bend: .2, seg: 7, cast: true });
     // slurry: ring at the core, trail to the drain
-    for (let j = 0; j < 3; j++) for (let i = 0; i < 11; i++) { const q = i / 10; stain(k, 14.25 + 2.35 * q, 17.85 + 1.5 * q + .06 * sin(i * 1.7), (.52 - .2 * q) * (1 - j * .22), (.27 - .1 * q) * (1 - j * .25), ['#8f8d87', '#c6c4bd', '#dad8d1'][j], { ry: -.57 + .2 * sin(i * 3), y: .003 }); } blob(k, 'glass', 14.45, 17.98, .5, .2, { y: .0045, ry: -.6, n: 40, ragged: 1 }); blob(k, 'glass', 15.7, 18.8, .7, .1, { y: .0045, ry: -.57, n: 40, ragged: 1 }); stain(k, 16.6, 19.35, .34, .3, '#dad8d1', { y: .003 });
+    k.sign({ key: 'l5slurry', px: 210, custom(g, w, h) {
+      let r = 11; const q = () => (r = (r * 16807) % 2147483647) / 2147483647, X = (t) => w * (.12 + .78 * t), Z = (t) => h * (.5 + .07 * sin(t * 9) + .05 * sin(t * 21 + 1)), run = (wide, c, al, j) => { g.fillStyle = c; g.globalAlpha = al; for (let i = 0; i <= 90; i++) { const t = i / 90, s = h * wide * (t < .1 ? 1.5 - t * 4 : .8 + .22 * sin(t * 13 + j) + .16 * sin(t * 29) + (t > .92 ? .35 : 0)); g.beginPath(); g.ellipse(X(t) + (q() - .5) * 4, Z(t) + (q() - .5) * h * .03, s * 1.1, s, 0, 0, 7); g.fill(); } };
+      run(.235, '#c9c5bb', .10, 0); run(.17, '#b9b6ae', .5, 1); run(.115, '#9f9d97', .55, 2.4); run(.055, '#7f7d78', .5, .7); g.fillStyle = '#b9b6ae'; for (let i = 0; i < 150; i++) { g.globalAlpha = .3 + q() * .5; const t = q(), s = 1 + q() * 2.6; g.beginPath(); g.arc(X(t), Z(t) + (q() - .5) * h * .85, s, 0, 7); g.fill(); }
+    } }, 15.42, .0046, 18.6, 3.45, 1.15, { rx: -PI / 2, ry: -.568 }); wet.push([14.4, 17.95, .46, .24, -.57, .92], [15.5, 18.66, .75, .085, -.57, .92], [16.4, 19.22, .4, .13, -.5, .92]);
     k.prop('floor-drain', 16.6, 0, 19.35, {}); word(k, 'FD', 16.6, 19.68, .24, .16, { fg: '#2a5fd0' }); k.cyl('concreteWet', 16.6, .004, 19.35, .055, .006, { seg: 12, color: '#8b8984', cast: false });
     k.at(13.6, 0, 16.75, 0, () => { k.cyl('concreteRaw', 0, 0, 0, .058, .2, { seg: 16, cast: true, color: '#d8d5cf' }); k.cyl('concreteRaw', .17, .058, .02, .058, .24, { rx: PI / 2, ry: .4, seg: 16, cast: true, color: '#d2cfc8' }); });
     // unauthorised mark at C/3
@@ -435,20 +471,22 @@ export default { id: 'l5', init(sim) {
     k.prop('temp-panel', 10.4, 0, 13.7, { ry: PI }); k.prop('cord', 0, 0, 0, { pts: [[10.6, .3, 13.5], [10.9, .012, 13.0], [12.4, .012, 12.75], [14.0, .012, 12.8], [14.35, .012, 14.8], [14.1, .012, 17.0], [14.05, .3, 17.4]], color: '#f07a18' }); k.prop('cord', 0, 0, 0, { pts: [[10.2, .3, 13.5], [9.6, .012, 13.0], [9.2, .012, 16], [9.05, .012, 20], [9.2, .012, 23.4], [10.6, .012, 25.9]], color: '#f0c020' });
     k.prop('hose-reel', 9.95, 0, 22.1, { ry: PI }); k.prop('fire-extinguisher', 21.05 + .3, 0, 12.75, {}); k.prop('fire-extinguisher', 45.0, 0, 13.6, { ry: PI / 2 }); k.prop('floor-fan', 31.4, 0, 24.7, { ry: PI / 2 });
     // what comes next: shaft wall steel and liner board parked against the core, first duct hangers in the north corridor
-    k.prop('stud-bundle', 24.4, 0, 23.22, { len: 3.66 }); k.prop('drywall-stack', 28.7, 0, 23.5, { n: 14, kind: 'shaftliner' }); k.sign({ head: 'PLUMBLINE', headBg: '#5a4a9c', headFg: '#fff', text: 'Shaft wall, Level 5\nStarts Thu 8 Oct at 5210', bg: '#fff', px: 300 }, 26.6, 1.35, 22.812, .56, .36);
+    k.prop('stud-bundle', 24.4, 0, 23.22, { len: 3.66 }); k.prop('drywall-stack', 28.7, 0, 23.5, { n: 14, type: 'liner' }); k.sign({ head: 'PLUMBLINE', headBg: '#5a4a9c', headFg: '#fff', text: 'Shaft wall, Level 5\nStarts Thu 8 Oct at 5210', bg: '#fff', px: 300 }, 26.6, 1.35, 22.812, .56, .36);
     for (const [i, x] of [22.6, 25.0, 27.4, 29.8].entries()) { for (const s of [-.55, .55]) { k.pipe('galv', [x, 3.42, 12.3 + s], [x, H, 12.3 + s], .006, { seg: 5 }); k.cyl('galv', x, H - .02, 12.3 + s, .022, .02, { seg: 7, cast: false }); } k.box('galv', x, 3.4, 12.3, .041, .041, 1.3, { cast: true }); if (i !== 2) tag(k, x + .03, 3.28, 12.75, 'NM-11', `Supply duct\nHanger ${i + 1} of 14`, { headBg: '#1f5c9e', ry: -PI / 2, w: .16, h: .2 }); }
     // layout table and the surveyor's kit
     k.prop('plan-table', 19.4, 0, 8.82, { ry: 0 }); k.prop('total-station', 17, 0, 11.7, { ry: PI / 2, h: 1.38 }); k.at(16.1, 0, 12.45, .5, () => { k.box('plastic', 0, 0, 0, .44, .36, .32, { color: '#e0a81c', cast: true }); k.box('plastic', 0, .34, 0, .46, .03, .34, { color: '#23272b', cast: false }); }); for (let i = 0; i < 4; i++) k.cyl('paint', 16.55 + i * .08, 0, 12.6 + (i % 2) * .06, .032, .2, { seg: 10, color: [PINK, ORANGE, PINK, '#2a5fd0'][i], cast: true });
-    k.at(30.5, 0, 11.7, 0, () => { k.pipe('paint', [0, .0, 0], [0, 1.72, 0], .012, { seg: 7, color: '#f2f2ee', cast: true }); for (const y of [.3, .9, 1.5]) k.cyl('paint', 0, y, 0, .0135, .3, { seg: 7, color: '#d8241c', cast: false }); k.cyl('paint', 0, 1.72, 0, .045, .1, { seg: 10, color: '#e0a81c', cast: true }); k.cyl('glassDark', -.045, 1.77, 0, .03, .01, { rz: PI / 2, seg: 10, cast: false }); });
+    k.at(30.5, 0, 11.7, 0, () => { k.pipe('paint', [0, .0, 0], [0, 1.72, 0], .012, { seg: 7, color: '#f2f2ee', cast: true }); for (const y of [.3, .9, 1.5]) k.cyl('paint', 0, y, 0, .0135, .3, { seg: 7, color: '#d8241c', cast: false }); k.cyl('paint', 0, 1.72, 0, .045, .1, { seg: 10, color: '#e0a81c', cast: true }); k.cyl('glassDark', -.045, 1.77, 0, .03, .01, { rz: PI / 2, seg: 10, cast: false }); for (const a of [.6, 2.6]) k.pipe('paint', [0, 1.15, 0], [cos(a) * .42, .01, sin(a) * .42], .009, { seg: 6, color: '#2b2f33', cast: true }); k.sign({ text: 'PRISM SET\nDo not touch', bg: '#f7c600', fg: '#111', px: 420 }, -.02, 1.32, 0, .16, .11, { ry: -PI / 2 }); });
+    // north rooms: soffit patching off a rolling scaffold, the electricians' first drop, track for the corridor walls
+    k.prop('rolling-scaffold', 8.9, 0, 4.52, { tag: 'green' }); stain(k, 8.8, 4.5, 1.7, 1.1, '#d3d0c8'); k.prop('bucket', 7.2, 0, 5.0, { color: '#6d7378' }); k.prop('gang-box', 2.25, 0, 8.75, { label: 'VOLTLINE 03', color: '#c46a1c' }); k.prop('cable-reel', 3.9, 0, 6.7, { ry: .5 }); k.prop('stud-bundle', 28.6, 0, 4.52, { len: 3.66, ry: .02 }); k.prop('work-light', 10.9, 0, 6.5, { on: true, ry: -2.5 });
     // dust and boot traffic along the corridors
-    for (const [x, z, a, b] of [[11, 11.8, 4, .8], [26, 11.9, 4.5, .7], [12, 24.4, 4, .8], [7.4, 18, .8, 4], [46.7, 18, .8, 5], [17, 30, 1.2, 4], [24, 24.5, 5, .9], [15, 18, 2.6, 2]]) { stain(k, x, z, a, b, '#cfc8ba'); stain(k, x + a * .3, z + b * .2, a * .7, b * .6, '#8f8676'); }
+    for (const [x, z, a, b] of [[11, 11.8, 4, .8], [26, 11.9, 4.5, .7], [12, 24.4, 4, .8], [7.4, 18, .8, 4], [46.7, 18, .8, 5], [17, 30, 1.2, 4], [24, 24.5, 5, .9], [15, 18, 2.6, 2]]) stain(k, x, z, a, b, '#c6bdab');
   }
 
   // ================================================================================================================================================
   // Rain came in through the pour strip overnight
   // ================================================================================================================================================
   function water(k) {
-    for (const [x, z, a, b] of [[35.9, 24.7, 2.2, .72], [34.32, 28.7, .5, 1.9], [34.28, 21.2, .42, 1.7], [38.3, 24.1, .75, .34], [34.3, 11.6, .5, 1.0], [34.2, 6.2, .45, 1.6], [34.25, 33.6, .45, 1.3]]) puddle(k, x, z, a, b);
+    for (const [x, z, a, b] of [[35.9, 24.7, 2.2, .72], [34.32, 28.7, .5, 1.9], [34.28, 21.2, .42, 1.7], [38.3, 24.1, .75, .34], [34.3, 11.6, .5, 1.0], [34.2, 6.2, .45, 1.6], [34.25, 33.6, .45, 1.3]]) { stain(k, x, z, a * 1.25, b * 1.3, '#96928a'); wet.push([x, z, a, b]); }
     k.prop('ladder', 34.37, 0, 27.9, { ry: PI / 2, h: 5.2, lean: .17, tied: false }); k.prop('bucket', 39.6, 0, 25.4, { color: '#f0c020' }); k.at(40.2, 0, 25.5, .8, () => { k.cyl('metal', 0, .1, 0, .2, .42, { seg: 16, color: '#c4c9cd', cast: true }); k.cyl('paint', 0, .52, 0, .21, .14, { r2: .16, seg: 16, color: '#1f5c9e', cast: true }); k.tube('rubber', [[.15, .4, .1], [.5, .1, .3], [.9, .03, -.1], [1.3, .03, -.3]], .022, { bend: .2, seg: 7 }); k.collider(0, 0, 0, .42, .66, .42); });
     k.sign({ head: 'CAUTION', headBg: '#f7c600', headFg: '#111', text: 'Wet floor', bg: '#fff', px: 300 }, 33.2, .62, 24.75, .3, .34, { ry: -PI / 2, rx: -.16 }); k.box('plastic', 33.26, .0, 24.75, .02, .82, .32, { rz: .0, color: '#f7c600', cast: true });
   }
@@ -459,7 +497,7 @@ export default { id: 'l5', init(sim) {
   function boards(k, posts, count) {
     // RS-05 on the wall of stair A
     k.at(9.292, 0, 19.75, -PI / 2, () => { k.box('ply', 0, 1.0, .012, 1.9, 1.3, .02, { cast: false }); k.sign({ key: 'l5rs05', px: 380, custom(g, w, hh) {
-      g.fillStyle = '#fbfaf5'; g.fillRect(0, 0, w, hh); const s = w * .74 / 56, X = (x) => w * .035 + (x + .5) * s, Z = (z) => hh * .1 + (z + .5) * s, T = (t, x, y, px, c = INK, a = 'left', wt = 700) => { g.font = `${wt} ${px}px ${COND}`; g.fillStyle = c; g.textAlign = a; g.textBaseline = 'middle'; g.fillText(t, x, y); };
+      g.fillStyle = '#fbfaf5'; g.fillRect(0, 0, w, hh); const s = w * .74 / 56, X = (x) => w * .035 + (x + .5) * s, Z = (z) => hh * .1 + (z + .5) * s, T = (t, x, y, px, c = INK, a = 'left', wt = 700) => { g.font = `${wt} ${px}px ${COND}`; const m = g.measureText(t).width, room = w * .985 - x; if (a === 'left' && x > w * .7 && m > room) g.font = `${wt} ${px * room / m}px ${COND}`; g.fillStyle = c; g.textAlign = a; g.textBaseline = 'middle'; g.fillText(t, x, y); };
       g.fillStyle = '#e9f1da'; for (const [a, b, c, d] of [[0, 10.2, 54, 12.9], [0, 23.1, 54, 25.8], [6, 10.2, 8.7, 25.8], [45.3, 10.2, 48, 25.8], [15.2, 25.8, 19, 36]]) g.fillRect(X(a), Z(b), (c - a) * s, (d - b) * s); g.fillStyle = '#f6dcd2'; g.fillRect(X(34.8), Z(-.5), 19.7 * s, 10.5 * s); g.fillRect(X(34.8), Z(26), 19.7 * s, 10.5 * s); g.fillRect(X(48), Z(10), 6.5 * s, 16 * s);
       g.strokeStyle = INK; g.lineWidth = 2; g.strokeRect(X(-.5), Z(-.5), 55 * s, 37 * s); g.lineWidth = 1.4; for (const [a, b, c, d] of [[21, 13.2, 33, 16.6], [21, 19.4, 33, 22.8], [9.3, 14.5, 12.3, 21.5], [41.7, 14.5, 44.7, 21.5], [34.5, 14.5, 38, 17.5]]) g.strokeRect(X(a), Z(b), (c - a) * s, (d - b) * s);
       g.fillStyle = INK; for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) if (!(i === 3 && j === 2)) g.fillRect(X(i * 9) - 2.5, Z(j * 9) - 2.5, 5, 5); g.fillStyle = '#c8102e'; for (const [x, z] of posts) { g.beginPath(); g.arc(X(x), Z(z), 1.9, 0, 7); g.fill(); } g.setLineDash([6, 4]); g.strokeStyle = '#1f5fd6'; g.beginPath(); g.moveTo(X(34.2), Z(-.5)); g.lineTo(X(34.2), Z(36.5)); g.stroke(); g.setLineDash([]);
@@ -483,18 +521,17 @@ export default { id: 'l5', init(sim) {
   function people(k) {
     const n = (id, name, trade, x, z, yaw, anim, talkLine, o = {}) => k.npc({ id, name, trade, at: W(x, 0, z), yaw, anim, talkLine, ...o });
     n('layout-bea', 'Bea Lindqvist', 'survey', 16.42, 11.7, -90, 'operate', 'Shaft walls and corridor walls go first. Everybody else measures from those lines, so I close back to two control points before I snap one.', { look: { gender: 'f', hat: '#f4f4f0', age: 41 } });
-    n('l5-rod', 'Kofi Mensah', 'survey', 30.62, 12.15, 60, 'signal', 'I hold the prism plumb and Bea does the talking. If she says left two, I go left two.', { look: { hat: '#f4f4f0', skin: 6 } });
     n('struct-wes', 'Wes Bright', 'consultant', 26.3, 10.5, -35, 'tablet', 'Somebody patched this before I saw it. Now it has to be opened up again so I can see how deep it goes.', { look: { gender: 'm', hat: '#22262a', vest: 'orange', age: 52 } });
     n('lab-queenie', 'Queenie Doyle', 'labour', 19.45, 31.55, -90, 'kneel', 'The box stays between 15 and 25 degrees. I write it down every morning, even when nobody asks.', { tool: null, look: { gender: 'f', hat: '#f2c500', age: 47 } });
     n('fire-ola', 'Ola Nilsen', 'fireproofing', 26.35, 32.1, 0, 'drill-up', 'This is the sample the architect signs tomorrow. Thickness, bond, how it looks. After that every beam has to match it.', { look: { gender: 'm', hat: '#c4141c', mask: true, outfit: 'coverall', age: 44 } });
-    n('l5-tech', 'Amara Osei-Tutu', 'commissioning', 19.2, 29.6, -90, 'tablet', 'I read the breaks out loud and write them on the board the same day. A number in an inbox does not strip a slab.', { role: undefined, look: { gender: 'f', hat: '#f4f4f0', skin: 6 } });
+    n('l5-patch', 'Emeka Obi', 'concrete', 8.65, 4.5, 90, 'drill-up', 'Grind the fins, fill the big holes, rub the rough spots. A ceiling hides it, but the fireproofing and the hanger guys need it flat.', { at: W(8.65, 2, 4.5), tool: 'grinder', look: { hat: '#f2c500', skin: 6, mask: true } });
     n('l5-strip-a', 'Rui Tavares', 'formwork', 10.4, 32.15, 0, 'hammer', 'Nails out, then stack. If it lands on the floor with the nails in, it finds a boot.', { low: true, look: { hat: '#1f8a4c', age: 50 } });
     n('l5-strip-b', 'Deepa Nair', 'formwork', 10.6, 27.2, -90, 'carry', 'We strip, we reshore, we fly it up. Six tables for pour 15 as soon as the crane is free of pour 14.', { path: [W(10.4, 0, 27.25), W(13.2, 0, 27.25)], pathSpeed: .8, pause: 2.5, look: { gender: 'f', hat: '#1f8a4c' } });
     n('l5-core', 'Jamal Carter', 'plumbing', 14.22, 18.42, 0, 'operate', 'Scan first, permit on the post, water on, vacuum on. The vacuum quit ten minutes ago, I know, I know.', { look: { hat: '#1f5fae', skin: 5 } });
     n('l5-squeegee', 'Mirela Popa', 'labour', 38.9, 24.7, 90, 'sweep', 'All of that came in through the pour strip last night. Water, then dust, then water again. That is Level 5.', { look: { gender: 'f', hat: '#f2c500' } });
     n('l5-riser-a', 'Tom Sikora', 'pipefitting', 38.62, 15.0, 90, 'hammer', 'The riser clamp carries the pipe, not the hanger above. Both ears sit on steel or I do not let go of the chain.', { look: { hat: '#1f5fae', age: 38 } });
     n('l5-riser-b', 'Hana Suzuki', 'pipefitting', 35.7, 13.75, 180, 'signal', 'Hold it there. Down ten. Down five. Stop.', { look: { gender: 'f', hat: '#1f5fae' } });
-    n('l5-shore', 'Vince Amato', 'formwork', 10, 12.3, -90, 'walk', 'I tap every post on the way past. A snug one rings. A loose one just clunks, and then I get the wrench.', { path: [W(9.6, 0, 12.35), W(20.4, 0, 12.4)], pause: 3, look: { hat: '#1f8a4c', age: 58 } });
+    n('l5-shore', 'Vince Amato', 'formwork', 10, 10.85, -90, 'walk', 'I tap every post on the way past. A snug one rings. A loose one just clunks, and then I get the wrench.', { path: [W(9.8, 0, 10.85), W(21.8, 0, 10.85)], pause: 3, look: { hat: '#1f8a4c', age: 58 } });
   }
 
   // ================================================================================================================================================

@@ -11,7 +11,7 @@ const VARIANTS = [
 const DYN = ['cone', 'drum', 'barricade', 'propane-bottle', 'stepladder', 'wheelbarrow', 'broom', 'shovel', 'bucket', 'tool-bag', 'hardhat', 'radio'];
 export default async ({ sim, step, shot, log, page }) => {
   const env = process.env, ok = (name, c, v = '') => { log((c ? 'PASS ' : 'FAIL ') + name, typeof v === 'string' ? v : JSON.stringify(v)); if (!c) failed.push(name); return c; }, failed = [];
-  const catalogue = (await import('../src/world/props_site.js')).NAMES; const list = env.VAR ? VARIANTS : (env.PROPS ? env.PROPS.split(',') : catalogue).map((n) => [n, {}, '']);
+  const catalogue = (await import('../src/world/props_site.js')).NAMES; const want = env.PROPS ? env.PROPS.split(',') : catalogue, list = env.VAR ? VARIANTS.filter((v) => want.includes(v[0])) : want.map((n) => [n, {}, '']);
   // lay everything out in rows on a slab, each with a floor label
   const info = await sim(({ list }) => {
     const S = window.__sim, T = S.THREE; S.ui?.hud?.visible?.(false); S.player.enabled = false; S.engine.sunDir.set(.42, .78, .5).normalize(); S.scene.fog.far = 900; const k = new S.Kit(S, { chunk: [6, 6], rand: S.rng('sheet') }); k.box('concreteFloor', 0, -.3, 200, 60, .3, 440, { solid: true });
