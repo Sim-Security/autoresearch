@@ -34,7 +34,7 @@ export const EVENTS = [
     say: 'Tasha. There is water on Level 3, south side. It is running toward my board. I do not know where it comes from. My guys are asking if they should keep hanging.',
     ask: [{ t: 'Clean water or dirty?', say: 'Looks like rain. But there is a test on the domestic water upstairs today, so do not hold me to it.' }],
     options: [
-      { t: 'Stop, lift the board off the floor. I am coming to look.', say: 'We are lifting it. Bring a flashlight.', fx: { quality: 1 }, go: { at: 'l3-south', r: 5, stand: [37.4, 9, 25.35], yaw: 60, text: 'Look at the water on Level 3', late: { say: 'Tasha mopped it up and carried on. Nobody knows where the water came from.', fx: { quality: -2 } },
+      { t: 'Stop, lift the board off the floor. I am coming to look.', say: 'We are lifting it. Bring a flashlight.', fx: { quality: 1 }, go: { at: 'l3-south', r: 3.5, stand: [36.9, 9, 23.7], yaw: -128, text: 'Look at the water on Level 3', late: { say: 'Tasha mopped it up and carried on. Nobody knows where the water came from.', fx: { quality: -2 } },
         scene: { from: 'dry-tasha', say: 'There. It comes down the wall from the slab edge above, where the glass is not in yet. The bottom row of board is wet for eight metres. It was hung yesterday.',
           ask: [{ t: 'How wet is the board?', say: 'Put your thumb on it. The paper is soft and it wicked up a hand high.' }, { t: 'What about the wool behind it?', say: 'I have not opened it. If the board is wet, the wool is wetter.' }],
           options: [
@@ -89,12 +89,12 @@ export const EVENTS = [
     miss: { say: 'Tess took the ground herself and did the urgent picks. She wrote down that she could not reach you.', fx: { team: -1 } },
     why: 'A blind lift by voice is normal work, but only with a dedicated channel, agreed words and a signal person who has done it. If the signal stops, the load stops. New people learn next to an experienced one, not alone.' },
 
-  { id: 'sink-hole', title: 'The road is going down', from: 'civil-hank', via: 'radio', place: { name: 'Haul road, south side', at: [22, -.15, 42.6] }, learn: ['trade-site-utilities', 'safety-traffic'], roles: ['superintendent', 'hse', 'field-coordinator'], weight: 1.4,
+  { id: 'sink-hole', title: 'The road is going down', from: 'civil-hank', via: 'radio', place: { name: 'Truck road by the hoist', at: [21.9, -.15, 40.4] }, learn: ['trade-site-utilities', 'safety-traffic'], roles: ['superintendent', 'hse', 'field-coordinator'], weight: 1.4,
     when: { time: [430, 960], rained: true }, do: [['stage', 'sink-hole']],
-    say: 'Hank here. There is a dip in the haul road, south side, right where the storm drain crosses. Yesterday it was not there. A concrete truck drove over it ten minutes ago.',
+    say: 'Hank here. There is a dip in the truck road by the hoist, right where the storm drain crosses. Yesterday it was not there. A concrete truck drove over it ten minutes ago.',
     ask: [{ t: 'How deep?', say: 'A hand deep on top. I put a bar in and it went down to my elbow with no resistance.' }],
     options: [
-      { t: 'Close that lane and hold the trucks at Gate A. I am coming.', say: 'Cones are up. The gate knows.', fx: { safety: 2, schedule: -1 }, go: { at: { name: 'Haul road, south side', at: [25.4, -.15, 41.4] }, r: 4, stand: [24.7, -.15, 42.6], yaw: 90, text: 'Look at the hole in the haul road', late: { say: 'Hank plated the road himself, and half the site used it before he was done.', fx: { safety: -2 } },
+      { t: 'Close that lane and hold the trucks at Gate A. I am coming.', say: 'Cones are up. The gate knows.', fx: { safety: 2, schedule: -1 }, go: { at: { name: 'Truck road by the hoist', at: [21.9, -.15, 40.4] }, r: 3, stand: [23.3, -.15, 41.7], yaw: 118, text: 'Look at the hole in the truck road', late: { say: 'Hank plated the road himself, and half the site used it before he was done.', fx: { safety: -2 } },
         scene: { from: 'civil-hank', say: 'See the edge? It is hollow under there. The rain washed the fill into a broken joint in the drain. A loaded mixer is 30 tonnes.',
           ask: [{ t: 'What do you need to fix it properly?', say: 'Four hours. Dig it out, fix the joint, fill it in layers and compact every layer.' }, { t: 'Can we plate it?', say: 'A plate on hollow ground is a lid. It holds until it does not.' }],
           options: [
@@ -205,7 +205,7 @@ export const EVENTS = [
     when: { time: [430, 990] }, do: [['stage', 'wrench'], ['sound', 'clank', { pos: [44, 1, 39.6], volume: 1 }]],
     say: 'Omar. A wrench just landed next to the main entrance. Big one. Two painters were walking in, and it missed them by the length of a car. They laugh about it. I am not laughing.',
     options: [
-      { t: 'Close the entrance and keep the painters there. I am coming.', say: 'Closed. People go around by the hoist. I have put a bucket over the wrench so nobody takes it for a souvenir.', fx: { safety: 2 }, go: { at: 'entrance', r: 4.5, stand: [42.6, -.15, 41.4], yaw: -60, text: 'Look at the wrench by the main entrance', late: { say: 'The painters went to work, and somebody put the wrench in his pocket. We will never know whose it was.', fx: { safety: -2 } },
+      { t: 'Close the entrance and keep the painters there. I am coming.', say: 'Closed. People go around by the hoist. I have put a bucket over the wrench so nobody takes it for a souvenir.', fx: { safety: 2 }, go: { at: 'entrance', r: 3, stand: [44, -.15, 39.9], yaw: -55, text: 'Look at the wrench by the main entrance', late: { say: 'The painters went to work, and somebody put the wrench in his pocket. We will never know whose it was.', fx: { safety: -2 } },
         scene: { from: 'firstaid-omar', say: 'Here. 600 long, no lanyard, no name on it. The dent in the ground is as deep as my thumb. Above us is the swing stage and Level 5. The painters want to go.',
           ask: [{ t: 'Who works up there right now?', say: 'Ana\u2019s glaziers on the stage, and two of Ola\u2019s people at the slab edge. Both say it was not them.' }],
           options: [

@@ -85,20 +85,23 @@ function create(sim) {
   function movers() {
     hits.length = 0; const p = sim.player.pos; chest.set(p.x, p.y + 1, p.z); world.intersectionsWithShape(chest, noTurn, ball, collect, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, MOVERS); let worst = null;
     for (const col of hits) {
-      const bd = col.parent(), info = ph.meta.get(col.handle) || {}; if (info.tag === 'npc' || info.tag === 'door' || info.tag === 'gate' || bd === sim.player.platform?.body) continue; const dyn = bd.isDynamic(); if (dyn && (bd.isSleeping() || bd.mass() < 120 || sim.player.held?.body === bd)) continue;
-      const q = col.projectPoint(chest, true)?.point; if (!q) continue; const dx = chest.x - q.x, dz = chest.z - q.z, dy = chest.y - q.y; if (Math.abs(dy) > 1.1) continue; const d = Math.hypot(dx, dz), v = bd.velocityAtPoint(q), sp = Math.hypot(v.x, v.z); if (sp < .8 || (!dyn && sp > 40)) continue; const close = d > .05 ? (v.x * dx + v.z * dz) / d : sp; if (close < .5) continue;
+      const bd = col.parent(), info = ph.meta.get(col.handle) || {}; if (/npc|door|gate/.test(info.tag || '') || bd === sim.player.platform?.body) continue; const dyn = bd.isDynamic(); if (dyn && (bd.isSleeping() || bd.mass() < 120 || sim.player.held?.body === bd)) continue;
+      const q = col.projectPoint(chest, true)?.point; if (!q) continue; const dx = chest.x - q.x, dz = chest.z - q.z, dy = chest.y - q.y; if (Math.abs(dy) > 1.1) continue; const d = Math.hypot(dx, dz), v = bd.velocityAtPoint(q), sp = Math.hypot(v.x, v.z); if (sp < .8 || (!dyn && sp > 40)) continue; const close = d > .05 ? (v.x * dx + v.z * dz) / d : sp; if (close < .5) continue; const when = (v.x * dx + v.z * dz) / (sp * sp); if (Math.hypot(dx - v.x * when, dz - v.z * when) > .6) continue; // it will pass by
       if (dyn && !/crane|load|hook/.test(info.tag || '') && sp < 1.6) continue; const t = (d - .32) / close; if (!worst || t < worst.t) worst = { t, d, close, v, q, info, hang: /crane|load|hook|bucket/.test(`${info.tag} ${info.name}`) };
     } return worst;
   }
   function loads() { const out = []; for (const m of sim.machines.map.values()) { const s = m.state, k = s?.hook; if (!k || !Number.isFinite(k.x) || m === sim.machines.active || s.vane || /parked|out of service/i.test(s.cycle || '')) continue; if (s.load || s.loaded || s.cycleKg > 200) out.push({ x: k.x, y: k.y - (s.loadDrop ?? 3), z: k.z, r: s.loadR ?? 1.4, name: s.loadName || (s.cycleKg ? 'The concrete bucket' : 'A load') }); } return out; }
   function under() { const p = sim.player.pos; for (const l of loads()) { const up = l.y - p.y - 1.8, d = Math.hypot(l.x - p.x, l.z - p.z); if (up < .4 || d > l.r + 3) continue; a.set(p.x, p.y + 1.75, p.z); if (ph.ray(a, UP, Math.min(up, 60), { groups: ph.GROUPS.solidRay })) continue; return { ...l, d, up: up + 1.8 }; } return null; }
   // Is there an open drop within a metre? A floor that ends, and nothing solid at rail height on the way there. Returns the drop in metres
+  const dropAt = (x, y, z) => { const g = ph.ray(a.set(x, y, z), DOWN, 40, { groups: ph.GROUPS.solidRay }); return g ? g.dist - .7 : 40; };
   function edge() {
     const pl = sim.player, p = pl.pos; if (pl.ladders.some((l) => Math.hypot(l.x - p.x, l.z - p.z) < 1.8 && p.y > l.y0 - 1 && p.y < l.y1 + 1)) return 0;
     let sx = 0, sz = 0, worst = 0;
     for (let i = 0; i < 8; i++) {
-      const t = i * Math.PI / 4, dx = Math.sin(t), dz = Math.cos(t); a.set(p.x + dx * 1.05, p.y + .7, p.z + dz * 1.05); const g = ph.ray(a, DOWN, 40, { groups: ph.GROUPS.solidRay }), drop = g ? g.dist - .7 : 40; if (drop < 2.4) continue;
-      turnQ.setFromAxisAngle(UP, t); b.set(p.x + dx * .62, p.y + .95, p.z + dz * .62); if (world.intersectionWithShape(b, turnQ, slim, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, ph.GROUPS.player, undefined, pl.body)) continue; sx += dx; sz += dz; worst = Math.max(worst, drop);
+      const t = i * Math.PI / 4, dx = Math.sin(t), dz = Math.cos(t); const drop = dropAt(p.x + dx * 1.05, p.y + .7, p.z + dz * 1.05); if (drop < 2.4) continue;
+      turnQ.setFromAxisAngle(UP, t); b.set(p.x + dx * .62, p.y + .95, p.z + dz * .62); if (world.intersectionWithShape(b, turnQ, slim, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, ph.GROUPS.player, undefined, pl.body)) continue;
+      if (dropAt(p.x + dx * 1.05 + dz * .28, p.y + .7, p.z + dz * 1.05 - dx * .28) < 2.4 && dropAt(p.x + dx * 1.05 - dz * .28, p.y + .7, p.z + dz * 1.05 + dx * .28) < 2.4) continue; // a slot nobody fits through, like the well between two stair flights
+      sx += dx; sz += dz; worst = Math.max(worst, drop);
     } if (worst) edgeSide.set(p.x + sx, p.y, p.z + sz); return worst;
   }
   const LIVE = /panel|\blive\b|wire|energi[sz]ed|conductor|switchgear|bus ?bar/i; function live() { const p = sim.player.pos; for (const d of sim.inspect.items.values()) { if (!(d.live || (d.trade === 'electrical' && d.category === 'safety' && d.severity === 3 && d.kind !== 'good' && LIVE.test(d.title)))) continue; if (Math.abs(d.pos.y - p.y - 1.1) > 1.7 || Math.hypot(d.pos.x - p.x, d.pos.z - p.z) > .95 || sim.inspect.found(d.id)) continue; return d; } return null; }

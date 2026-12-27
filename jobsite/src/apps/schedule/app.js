@@ -1,11 +1,11 @@
 // Schedule: a P6-style scheduling app for thumbs. This file is the shell: toolbar, dock, pages, modes, and the wiring between the chart (view.js) and the open file (ui_doc.js).
 // Open it with sim.ui.apps.open('schedule', { task:'basics' } | { act:'ST-L6-50' } | { layout:'look3' } | { page:'health'|'lookahead'|'log'|'files'|'compare'|'lessons'|'legend' } | { pane:'hist'|'trace'|'tools'|'view'|'base' }).
-import { dayNum, isoDate, addWorkdays, formatDate, isWorkday, isMilestone } from './cpm.js';
+import { dayNum, isoDate, addWorkdays, formatDate, isWorkday } from './cpm.js';
 import { KEY, ELEMENT_GROUPS } from './hospital.js';
 import { createGantt, SCALES, scaleOf } from './view.js';
-import { createDoc, COLUMNS, LAYOUTS, plural } from './ui_doc.js';
+import { createDoc, COLUMNS, LAYOUTS } from './ui_doc.js';
 import { css } from './ui_css.js';
-import { icons, kit, short, p6, dow } from './ui_kit.js';
+import { icons, kit, p6, dow } from './ui_kit.js';
 import { TERMS, TERM_OF, COL_TERM, TYPE_TERM, barTerm } from './ui_terms.js';
 import { openActivity } from './ui_details.js';
 import { f9Dialog, runF9, logPage, viewPane, toolsPane, tracePane, histPane, basePane } from './ui_tools.js';
@@ -91,7 +91,7 @@ function mount(root, { sim, params = {}, tools, bar, close }) {
   function size() {
     if (gone || !root.isConnected) return; const W = root.clientWidth, H = root.clientHeight + (strip.parentNode === root ? strip.offsetHeight : 0), land = W > H && H < 600 || W >= 1000, wide = W >= 1000 && H >= 560; if (land !== cx.land || strip.parentNode === null) { cx.land = land; root.classList.toggle('sch-land', land); bar.classList.toggle('land', land); if (land) bar.insertBefore(strip, tools); else root.prepend(strip); } cx.wide = wide; root.classList.toggle('sch-wide', wide);
     if (dock && (!land || wide)) dockEl.style.height = Math.round(Math.min(main.clientHeight - 130, main.clientHeight * (cx.dockH || (wide ? .42 : .48)))) + 'px'; else dockEl.style.height = ''; const hw = host.clientWidth, stacked = hw < 700; if (!hw) return; zoom.querySelectorAll('.more').forEach((b) => { b.hidden = host.clientHeight < 290; b.style.display = b.hidden ? 'none' : ''; }); zoom.style.display = host.clientHeight < 170 ? 'none' : '';
-    const flip = stacked !== view.v.stacked || !view.v.w; view.v.stacked = stacked; if (flip) { const want = cx.splits[stacked ? 's' : 'l'] ?? (stacked ? 150 : hw > 1000 ? 594 : 334); view.v.split = Math.min(want, hw - 60); if (d.run) cx.refresh(); } view.size(); cx.onScroll?.();
+    const flip = stacked !== view.v.stacked || !view.v.w; view.v.stacked = stacked; if (flip) { const want = cx.splits[stacked ? 's' : 'l'] ?? (stacked ? 150 : hw > 1000 ? 616 : 334); view.v.split = Math.min(want, hw - 60); if (d.run) cx.refresh(); } view.size(); cx.onScroll?.();
   }
   const ro = new ResizeObserver(() => requestAnimationFrame(() => { if (!gone && (host.clientWidth !== view.v.w || host.clientHeight !== view.v.h || root.clientWidth !== cx.w)) { cx.w = root.clientWidth; size(); } })); ro.observe(root); ro.observe(host); document.fonts?.ready?.then?.(() => !gone && view.draw());
   const keys = (e) => { if (ui.modalCount || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; if (e.key === 'F9') { e.preventDefault(); cx.f9(); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); step(e.shiftKey ? 'redo' : 'undo'); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); step('redo'); } }; window.addEventListener('keydown', keys);
@@ -99,21 +99,21 @@ function mount(root, { sim, params = {}, tools, bar, close }) {
   /** Put the date the lesson is about in the middle of the chart, big enough to see it move against its grey ghost. */
   cx.finishLine = () => { const id = d.lesson?.id === 'switchgear-late' ? 'MS-060' : 'MS-100', r = d.row(id); if (!r || dock && dock.key !== 'lesson') return; view.v.px = Math.max(3, Math.min(9, view.v.px)); view.look(dayNum(r.finish), .5, 0); view.goto(id, { x: false }); };
   /** After another file is opened: clean slate, bars in view. */
-  cx.opened = () => { mode = null; cx.unnote(); d.frozen = false; d.result = null; d.peeked = false; cx.walk = []; cx.last = null; cx.lessonTab = null; cx.tab = 'general'; if (dock) { dock.onClose = null; cx.undock(); } cx.refresh(); size(); if (d.lesson) { if (d.p.activities.length < 60) { view.fitAll(); if (view.v.px > 14) { view.v.px = 14; view.v.left = view.v.t0 - 1; view.draw(); } } else if (d.lesson.measures.length) cx.finishLine(); else { view.v.px = 1.2; view.look(dayNum(d.p.dataDate), .1, 0); } recheck(cx, paintBar); } else { view.v.px = SCALES.find((s) => s.id === (LAYOUTS[d.view.layout]?.scale || 'month')).px; cx.lookNow(); } view.settle(); };
+  cx.opened = () => { mode = null; cx.unnote(); d.frozen = false; d.result = null; d.peeked = false; cx.walk = []; cx.last = null; cx.lessonTab = null; cx.tab = 'general'; if (dock) { dock.onClose = null; cx.undock(); } cx.refresh(); size(); if (d.lesson) { if (d.p.activities.length < 60) { view.fitAll(); if (view.v.px > 14) { view.v.px = 14; view.v.left = view.v.t0 - 1; view.draw(); } } else if (d.lesson.measures.length) cx.finishLine(); else { view.v.px = 1.2; view.look(dayNum(d.p.dataDate), .1, 0); view.goto('L2-50', { x: false, ms: 0 }); } recheck(cx, paintBar); } else { view.v.px = SCALES.find((s) => s.id === (LAYOUTS[d.view.layout]?.scale || 'month')).px; cx.lookNow(); } view.settle(); };
 
   // ---------------------------------------------------------------- start
   size(); d.open('current'); if (params.layout && LAYOUTS[params.layout]) { const l = LAYOUTS[params.layout]; Object.assign(d.view, JSON.parse(JSON.stringify({ group: l.group, sort: l.sort, quick: l.quick, cols: l.cols, show: l.show, label: l.label, color: l.color, layout: params.layout }))); } if (params.file && !String(params.file).startsWith('lesson')) d.open(params.file); cx.opened();
   if (params.act && d.act(params.act)) cx.openAct(params.act, params.tab || 'general'); else if (params.page) ({ health: healthPage, lookahead: lookaheadPage, log: logPage, files: filesPage, compare: comparePage, lessons: lessonsPage, legend: legendPage }[params.page] || lessonsPage)(cx); else if (params.pane) ({ hist: histPane, trace: (c) => cx.trace(KEY.pour14), tools: toolsPane, view: viewPane, base: basePane }[params.pane] || toolsPane)(cx); else if (!d.store.seen && !params.task && !params.layout) hello();
-  if (!params.act && !params.pane) { const at = view.m.byId.get(KEY.prePour14); if (at) view.top(at.y - 60); }
+  if (!params.act) { const at = view.m.byId.get(KEY.prePour14); if (at) view.top(at.y - 60); }
   function hello() { const end = () => { d.keep('seen', 1); cx.undock(); }; cx.dock({ key: 'hello', kicker: 'Riverbend, 190 activities', title: 'The live schedule', onClose: () => d.keep('seen', 1), again: hello, render: (el) => el.append(h('div', { class: 'sch-pad' }, h('p', null, 'Blue has happened. Red is critical: a day lost there is a day lost at the finish. Green still has float. The job is forecast 11 working days late, and this is where you find out why.'), h('p', { class: 'sch-quiet' }, 'Drag to look around, pinch to zoom, tap an activity to open it. The black grip opens the table.'), h('div', { class: 'sch-row' }, h('button', { class: 'btn btn-go', type: 'button', data: { act: 'first-lesson' }, onClick: () => { end(); briefPage(cx, 'basics'); } }, 'Start lesson 1, six minutes'), h('button', { class: 'btn', type: 'button', data: { act: 'look-around' }, onClick: end }, 'Look around')), h('button', { class: 'btn', type: 'button', onClick: () => { end(); cx.legend(); } }, 'What do the colours mean?'))) }); }
   app.current = { doc: d, view, cx, clientOf: (id, where) => view.clientOf(id, where), run: () => d.run };
   return {
     startTask(id) { briefPage(cx, id); },
-    back() { if (pop) { closePop(); return true; } if (page) { cx.closePage(); return true; } if (mode) { mode.kind === 'link' ? cx.linkMode(false) : cx.askMode(false); return true; } if (dock) { if (d.lesson && dock.key !== 'lesson' && !d.frozen) lessonPane(cx); else cx.undock(); return true; } if (d.lesson) { d.frozen = false; d.open('current'); cx.opened(); lessonsPage(cx); return true; } return false; },
-    unmount() { gone = true; cx.pending?.(); clearTimeout(cx.checkT); window.removeEventListener('keydown', keys); ro.disconnect(); view.destroy(); d.frozen = d.frozen || false; d.save(true); d.flush(); app.current = null; },
+    back() { if (pop) { closePop(); return true; } if (page) { cx.closePage(); return true; } if (mode) { mode.kind === 'link' ? cx.linkMode(false) : cx.askMode(false); return true; } if (d.frozen) { cx.thaw(); return true; } if (dock) { if (d.lesson && dock.key !== 'lesson' && !d.frozen) lessonPane(cx); else cx.undock(); return true; } if (d.lesson) { d.frozen = false; d.open('current'); cx.opened(); lessonsPage(cx); return true; } return false; },
+    unmount() { gone = true; cx.pending?.(); clearTimeout(cx.checkT); window.removeEventListener('keydown', keys); ro.disconnect(); view.destroy(); d.save(true); d.flush(); app.current = null; },
   };
 }
 
 const app = { id: 'schedule', name: 'Schedule', icon: 'gantt', group: 'plan', order: 11, blurb: 'The live CPM schedule: critical path, look-aheads, what-ifs and ten graded lessons.', roles: ['scheduler', 'superintendent', 'project-manager', 'field-coordinator', 'project-coordinator'], tasks: LESSONS.map(({ id, title, brief, roles, minutes, level }) => ({ id, title, brief, roles, minutes, level })), current: null, mount };
 export default { id: 'schedule', init(sim) { icons(); sim.ui.apps.register(app); } };
-export { app, mount, short, plural, isMilestone };
+export { app };

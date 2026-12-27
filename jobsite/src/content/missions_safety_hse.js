@@ -255,7 +255,7 @@ export const HSE = [
       { type: 'talk', npc: 'asuper-noor', dialogue: 'ms-h5-noor', text: 'Find Noor on Level 2' },
       { type: 'use', interact: 'l2-read-purge', text: 'Read the purge log in OR 3' },
       { type: 'talk', npc: 'medgas-eli', dialogue: 'ms-h5-eli', text: 'Talk to Eli about the permit' },
-      { type: 'inspect', text: 'Check the floor: two findings near hot work', ids: ['l2-gas-uncapped', 'l2-ladder-scaffold', 'l2-zone-valve-blocked', 'l2-duct-open', 'l2-gas-unlabelled'], need: 2 },
+      { type: 'inspect', text: 'Walk the floor: find two hazards nearby', ids: ['l2-zone-valve-blocked', 'l2-ladder-scaffold', 'l2-duct-open'], need: 2, hint: 'Look at what you would need in an emergency, and at who is standing on what.' },
       { type: 'talk', npc: 'l2-firewatch', dialogue: 'ms-h5-nadia', text: 'Ask Nadia how long she stays' },
       { type: 'app', app: 'safety', task: 'hot-work', text: 'Handle the hot work permit for Level 3' },
       { type: 'choice', who: 'elec-sunny', title: 'A second fire problem', text: '"Two smoke detectors by the link bridge are still in plastic bags from yesterday\'s brazing. The hospital\'s fire desk thinks they are live. My guys put them on, so tell me what you want."', options: [
@@ -420,7 +420,7 @@ export const HSE = [
       { type: 'goto', text: 'The horn sounds. Go to muster point 2', at: [95, G, 27], r: 5, hint: 'East side, past the trailers. Walk, do not run. You are being watched.' },
       { type: 'talk', npc: 'hse-ife', dialogue: 'ms-h8-ife', text: 'Get the count from Ife' },
       { type: 'goto', text: 'All clear. Walk to Level 3, stair B', at: [46.6, Y.l3, 13.4], r: 4, hint: 'Stair B is by grid line 6. The missing three were working on Level 3 east.' },
-      { type: 'inspect', text: 'Find what stands between people and the way out', ids: ['l3-egress', 'l4-stair-blocked', 'l5-standpipe', 'l1-exit-sign'], need: 2 },
+      { type: 'inspect', text: 'Find what stands between people and the way out', ids: ['l3-egress', 'l4-stair-blocked', 'l5-standpipe', 'l3-cord-door'], need: 2 },
       { type: 'talk', npc: 'l3-boarder-a', dialogue: 'ms-h8-raj', text: 'Ask Raj why his crew stayed' },
       { type: 'choice', who: 'super-ray', title: 'The whole site is watching', text: '"Eleven minutes, everybody accounted for in the end. I will put it down as a pass. Agreed?"', options: [
         { t: 'Pass, with a comment about Level 3', fx: { safety: -1, schedule: 1 }, say: 'In a year somebody reads "pass" and nobody reads the comment. In a real fire, three people were still upstairs.' },

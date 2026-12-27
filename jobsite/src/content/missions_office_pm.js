@@ -63,9 +63,9 @@ const missions = [
     learn: ['cost-change-pricing', 'process-change-order', 'contract-types'], kpi: { cost: 1 },
     steps: [
       { type: 'note', title: 'CO-041, as it stands', text: 'Hybrid imaging, operating room 4, Level 2. Status: rough estimate, $1.15 million. Signed so far: one directive, for the support steel only. Dana\'s message from the mediation: "NOBODY starts anything else. Not even layout."' },
-      { type: 'goto', text: 'Go to operating room 4 on Level 2', at: [27, 4.5, 11.55], r: 6, hint: 'North corridor, just east of the link bridge.' },
+      { type: 'goto', text: 'Go to operating room 4 on Level 2', at: [33, 4.5, 11.55], r: 4.5, hint: 'North corridor, just east of the link bridge. You will see the welding light.' },
       { type: 'use', interact: 'l2-co041', text: 'Open the CO-041 drawing in the room' },
-      { type: 'inspect', text: 'Check how the last ceiling plates went in', ids: ['l2-boom-bolt'], need: 1 },
+      { type: 'inspect', text: 'Check the finished ceiling plates in operating room 2', hint: 'OR 2 is ahead of this one: its boom plates are up already. Look at the ceiling.', ids: ['l2-boom-bolt'], need: 1 },
       { type: 'talk', npc: 'l2-welder', dialogue: 'mo-pm3-kirk', text: 'Ask the welder what he was told to build' },
       { type: 'talk', npc: 'hvac-ben', dialogue: 'mo-pm3-ben', text: 'Ask Ben what the change does to his air' },
       { type: 'app', app: 'finance', task: 'price-co41', text: 'Build the price for CO-041' },

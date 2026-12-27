@@ -162,11 +162,11 @@ export const TALKS = {
   'mt-s7-ruth': {
     a: ['I have read it. I read every page. On page three there is a line, “testing sequence unchanged”. Why is that in there? It is the longest thing on the page. Could you not take something there?',
       ['No. That time belongs to your patients.', 'b', { best: true, quality: 2 }], ['We could look at it, if you wish.', 'c', { quality: -1 }], ['Clearpath will not let us.', 'd']],
-    b: ['That is the first time a contractor has told me no and I felt better. Good. When do I see the first of these days?', ['On 11 December the roof mats fly. You are welcome to watch.', 'e', { best: true, schedule: 1, team: 1 }], ['In the February report.', 'f']],
+    b: ['That is the first time a contractor has told me no and I felt better. Good. When do I see the first of these days?', ['On 24 November the first roof mats fly. You are welcome to watch.', 'e', { best: true, schedule: 1, team: 1 }], ['In the February report.', 'f']],
     c: ['If I wish. You would sell me two weeks of testing, because I asked nicely? I was a nurse for eleven years. Try again.', ['You are right. We leave the testing alone.', 'b', { best: true }]],
     d: ['So you would, but they will not. That is a different answer from the one I was hoping for.', ['We would not either. It protects your patients.', 'b', { best: true }]],
     e: ['I will bring my own hat. You know, the last plan had nothing in it that I could stand in front of. Send me the date in writing.'],
-    f: ['February is a long time to believe something. Is there nothing before that?', ['The roof mats fly on 11 December.', 'e', { best: true }]],
+    f: ['February is a long time to believe something. Is there nothing before that?', ['The first roof mats fly on 24 November.', 'e', { best: true }]],
   },
   // ---- 8 backward from opening day
   'mt-s8-anya': {
@@ -364,8 +364,8 @@ export const MISSIONS = [
         ['“We will be finished on time.”', '“I have that sentence in writing already, from May.”', { team: -2 }]),
       talk('owner-ruth', 'mt-s7-ruth', 'Answer the line she has underlined'),
       choose({ title: 'How will it die?', who: 'super-ray' }, 'Ray has listened from the door. When Ruth has left, he says: “Nice. Now tell me how this plan dies.” It hangs on roof weather, a yard that people park on, and one inspector.',
-        ['Three triggers with a date each, and what we do if one of them is missed', '“Mats not flying by 11 December: second forming crew.” Ray pins it on the inside of the trailer door. He looks at it every morning.', { schedule: 3, best: true }],
-        ['It will not die. We have two days of reserve in it', 'It snows on 14 December. The two days last until lunch.', { schedule: -2 }],
+        ['Three triggers with a date each, and what we do if one of them is missed', '“No mats in the air by 24 November: second tying crew.” Ray pins it on the inside of the trailer door. He looks at it every morning.', { schedule: 3, best: true }],
+        ['It will not die. We have two days of reserve in it', 'It snows on 3 December. The two days last until lunch.', { schedule: -2 }],
         ['We look at it again in the monthly update, together with the whole team', 'Recovery plans do not die in monthly updates. They are already dead when they get there.', { schedule: -1 }]),
       quiz('Buying days', 'q-crash-limit', 'q-process-schedule-recovery'),
     ],

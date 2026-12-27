@@ -1,9 +1,8 @@
 // Running the calculation and reading the result: F9 dialog, schedule log, layouts and filters, tools menu, logic trace, histogram, leveling, baselines.
-import { formatDate, trace, floatPaths, criticalChain, histogram, dayNum, isoDate, addWorkdays, level, clearLeveling, isMilestone, variance, activityOf, earnedValue, calendarOf } from './cpm.js';
-import { COLUMNS, QUICK, GROUPS, SORTS, LAYOUTS, plural, money } from './ui_doc.js';
+import { formatDate, trace, floatPaths, criticalChain, histogram, dayNum, isoDate, level, clearLeveling, isMilestone, variance, activityOf, earnedValue, calendarOf } from './cpm.js';
+import { COLUMNS, QUICK, GROUPS, SORTS, LAYOUTS, plural } from './ui_doc.js';
 import { LEVEL_CODES } from './hospital.js';
 import { TRADES } from '../../config.js';
-import { TERMS } from './ui_terms.js';
 import { INK, scaleOf } from './view.js';
 import { dow, short, p6 } from './ui_kit.js';
 
@@ -85,7 +84,7 @@ export function histPane(cx, pick) {
       g.fillStyle = INK.sheet; g.fillRect(0, 0, x0, H); if (x0 > 130) { let ly = 16; const put = (t, c, sw) => { if (sw) { g.fillStyle = sw; g.fillRect(12, ly - 5, 10, 10); } g.fillStyle = c; g.textAlign = 'left'; let q = t; while (q && g.measureText(q).width > x0 - (sw ? 62 : 48)) q = q.slice(0, -1); g.fillText(q.length < t.length ? q.trimEnd() + '…' : q, sw ? 28 : 12, ly); ly += 20; }; put(S.key === 'total' ? 'Everyone' : nameOf(S.key), INK.ink); put('people', INK.ink2, INK.ink2); if (cur.limit) put('over limit', INK.ink2, INK.red); } g.save(); g.beginPath(); g.rect(x0, 0, w - x0, H); g.clip(); const n = cur.max.length; for (let i = Math.max(0, Math.floor((d0 - t0) / step) * step); i < n; i += step) { const X0 = X(t0 + i); if (X0 > w) break; let m = 0; for (let j = i; j < Math.min(n, i + step); j++) if (cur.max[j] > m) m = cur.max[j]; if (!m) continue; const bw = Math.max(1, step * px - (px * step > 5 ? 1.5 : 0)); g.fillStyle = INK.ink2; g.fillRect(X0, Y(Math.min(m, cur.limit || m)), bw, H - 22 - Y(Math.min(m, cur.limit || m))); if (cur.limit && m > cur.limit) { g.fillStyle = INK.red; g.fillRect(X0, Y(m), bw, Y(cur.limit) - Y(m)); } }
       if (cur.limit) { g.strokeStyle = INK.red; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, Y(cur.limit)); g.lineTo(w, Y(cur.limit)); g.stroke(); } g.strokeStyle = INK.blue; g.lineWidth = 2; g.beginPath(); g.moveTo(X(dayNum(d.run.dataDate)), 0); g.lineTo(X(dayNum(d.run.dataDate)), H - 22); g.stroke(); g.fillStyle = INK.ink2; g.textAlign = 'center'; for (const f of [.2, .5, .8]) { const x = x0 + (w - x0) * f; g.fillText(formatDate(isoDate(Math.round(d0 + (x - x0) / px)), px > 1.2 ? 'short' : 'p6').replace(/^\d+-/, ''), x, H - 10); } g.restore();
       g.fillStyle = INK.ink; g.textAlign = 'right'; for (const [q, c] of [[cur.peak, INK.ink], ...(cur.limit && Math.abs(Y(cur.limit) - Y(cur.peak)) > 14 ? [[cur.limit, INK.red]] : []), [0, INK.ink2]]) { g.fillStyle = c; g.fillText(q, x0 - 8, Math.min(Y(q), H - 31)); } g.strokeStyle = INK.ink; g.lineWidth = 1; g.beginPath(); g.moveTo(x0 - .5, 0); g.lineTo(x0 - .5, H - 22); g.moveTo(0, H - 22.5); g.lineTo(w, H - 22.5); g.stroke();
-    }; const vv = cx.view.v, pk = dayNum(cur.peakDate); if (S.shown !== S.key + S.by) { S.shown = S.key + S.by; if (cx.view.x(pk) < vv.split + 20 || cx.view.x(pk) > vv.w - 20) cx.view.look(pk, .45); } requestAnimationFrame(() => cx.onScroll?.());
+    }; const vv = cx.view.v, pk = dayNum(cur.peakDate); if (S.shown !== S.key + S.by) { S.shown = S.key + S.by; if (cx.view.x(pk) < vv.split + 20 || cx.view.x(pk) > vv.w - 20) cx.view.look(pk, .45, 0); } requestAnimationFrame(() => cx.onScroll?.());
   }, onClose: () => { cx.onScroll = null; } });
 }
 export function levelSheet(cx) {
@@ -102,4 +101,3 @@ export function basePane(cx) {
       late.length > 0 && [h('h3', null, 'Furthest behind'), h('div', { class: 'sch-items' }, late.slice(0, 8).map(([id, x]) => h('button', { type: 'button', onClick: () => cx.openAct(id) }, `${id} ${d.act(id).name}, +${x.finishSlip} d`)))], !d.lesson && k.field('Freeze today’s dates as a new baseline', h('div', { class: 'sch-row' }, h('div', { style: { flex: '1 1 160px' } }, nm), h('button', { class: 'btn', type: 'button', onClick: () => { const b = d.addBaseline(nm.value.trim() || 'Baseline ' + short(d.today)); ui.toast(`${b.name} saved.`, { kind: 'good' }); cx.refresh(); cx.redock(); } }, 'Save')), 'The last three are kept'), !d.lesson && /^BL[1-9]/.test(d.bl.id) && h('button', { class: 'btn', type: 'button', onClick: () => { d.dropBaseline(d.bl.id); cx.refresh(); cx.redock(); } }, 'Delete this baseline'), h('p', { class: 'sch-quiet' }, 'Nobody re-baselines to hide a slip. The ', k.term('baseline', 'baseline'), ' changes when the owner agrees to a new plan.')));
   } });
 }
-export { TERMS, addWorkdays };

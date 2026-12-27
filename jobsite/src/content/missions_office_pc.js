@@ -170,7 +170,7 @@ const missions = [
         opt('File it. The city only asks for a report, and it has a date and a logo', 'The city inspector asks for the readings. There are none. The water turn-on moves by a week, and from now on he reads every page you send.', { quality: -2, schedule: -1 }),
         opt('Call the owner. Somebody is sending us invented test reports', 'It was a clerk with a template. The owner now thinks Northfork cheats, and Rosa hears about it from the owner.', { team: -2, quality: 1 }),
       ] },
-      { type: 'goto', text: 'Go up to Level 2, operating room 3', at: [14, 4.5, 11.55], r: 4.5, hint: 'North corridor. The brazing bench is through the doorway.' },
+      { type: 'goto', text: 'Go up to Level 2, operating room 3', at: [19.75, 4.5, 11.55], r: 4, hint: 'North corridor, west of the link bridge. The brazing bench is through the wide doorway.' },
       { type: 'use', interact: 'l2-read-purge', text: 'Read the purge log on the brazing bench' },
       { type: 'talk', npc: 'medgas-eli', dialogue: 'mo-pc7-eli', text: 'Ask Eli why he writes everything down' },
       { type: 'app', app: 'submittals', task: 'closeout', text: 'Jump to December 2027 and close it out' },

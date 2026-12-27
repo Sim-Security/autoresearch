@@ -1,10 +1,9 @@
 // Full-screen reports: schedule health, the 3-week look-ahead sheet, what-if copies, comparing two versions, the legend, and the form for a new activity.
-import { healthCheck, dayNum, isoDate, dayOfWeek, formatDate, isMilestone, compare, workdaysBetween, makeBaseline, linkKey, activityOf, calendarOf, edit } from './cpm.js';
-import { LEVEL_CODES, ELEMENT_GROUPS, COMPANIES, hospitalBaseline } from './hospital.js';
+import { healthCheck, dayNum, isoDate, dayOfWeek, isMilestone, workdaysBetween, makeBaseline, linkKey, activityOf, calendarOf, edit } from './cpm.js';
+import { LEVEL_CODES, COMPANIES, hospitalBaseline } from './hospital.js';
 import { TRADES } from '../../config.js';
-import { plural, COLUMNS } from './ui_doc.js';
-import { dow, short, p6 } from './ui_kit.js';
-void COLUMNS;
+import { plural } from './ui_doc.js';
+import { short, p6 } from './ui_kit.js';
 const acts = (n) => plural(n, 'activity').replace('activitys', 'activities');
 
 export function healthPage(cx) {
@@ -41,11 +40,10 @@ export function comparePage(cx, a, b) {
   cx.page({ title: 'Compare', body: [h('div', { class: 'sch-two' }, k.field('From', k.select(opts, a, (v) => comparePage(cx, v, b), { label: 'From' })), k.field('To', k.select(opts.slice(2), b, (v) => comparePage(cx, a, v), { label: 'To' }))), k.gauge([{ k: 'Finish, from', v: p6(A.finish) }, { k: 'Finish, to', v: p6(B.finish) }, { k: 'Difference', v: sign(slip), kind: slip > 0 ? 'bad' : slip < 0 ? 'good' : '' }, { k: 'Activities moved', v: moved.length }]), !A.plan && h('section', { class: 'sch-paper' }, h('h4', null, 'What was changed'), h('p', { class: 'from' }, 'The cause. An owner asks for this list first.'), cause.length ? h('ul', null, cause.slice(0, 30).map((t) => h('li', null, t))) : h('p', null, 'Nothing. The two versions hold the same work and logic.')),
     ms.length > 0 && h('section', { class: 'sch-paper' }, h('h4', null, 'Milestones that moved'), ms.map(line)), moved.length > ms.length && h('section', { class: 'sch-paper' }, h('h4', null, 'Activities that moved most'), moved.filter((x) => !isMilestone(x.act)).slice(0, 25).map(line)), !A.plan && A.run && b === d.key && h('button', { class: 'btn', type: 'button', onClick: () => { d.bl = makeBaseline(A.p, A.run, { id: 'cmp', name: d.files()[a]?.name || 'Other version' }); cx.closePage(); cx.refresh(); ui.toast('The grey bars show the other version now.'); } }, 'Show the other version as grey bars')] });
 }
-void compare; void edit; void formatDate; void dow;
 
 // ------------------------------------------------------------------ legend
 export function legendPage(cx) {
-  const { h, k } = cx, s = (inner) => h('span', { html: `<svg width="86" height="34" viewBox="0 0 86 34" aria-hidden="true">${inner}</svg>` }), row = (svg, key, text) => [s(svg), h('button', { type: 'button', onClick: () => cx.explain(key) }, text)]; void k;
+  const { h } = cx, s = (inner) => h('span', { html: `<svg width="86" height="34" viewBox="0 0 86 34" aria-hidden="true">${inner}</svg>` }), row = (svg, key, text) => [s(svg), h('button', { type: 'button', onClick: () => cx.explain(key) }, text)];
   cx.page({ title: 'Legend', body: [h('p', { class: 'sch-quiet' }, 'Tap a line for the full explanation.'), h('div', { class: 'sch-key' },
     row('<path d="M4 10h40v14H4z" fill="#1d57cf"/>', 'actual', 'Work that is done (actual)'), row('<path d="M4.800 10.800h60v13h-60z" fill="#b4dcc3" stroke="#1a8a4c" stroke-width="1.500"/>', 'rd', 'Work left, with float'), row('<path d="M4 10h60v14H4z" fill="#d92b1c"/>', 'critical', 'Work left, critical'), row('<path d="M4 10h30v14H4z" fill="#1d57cf"/><path d="M34 17h16" stroke="#15181a" stroke-width="1.500" stroke-dasharray="3 2"/><path d="M50 10h30v14H50z" fill="#d92b1c"/>', 'retained', 'Started, then waiting for its logic (retained logic)'), row('<path d="M4 6h50v11H4z" fill="#b4dcc3" stroke="#1a8a4c" stroke-width="1.500"/><path d="M4 23h40v5H4z" fill="#9aa1a6"/>', 'baseline', 'Baseline: the plan we agreed to'), row('<path d="M4 10h30v14H4z" fill="#b4dcc3" stroke="#1a8a4c" stroke-width="1.500"/><path d="M34 17h40M74 11v12" stroke="#4b5157" stroke-width="2"/>', 'tf', 'Total float: how far it can slip'), row('<path d="M30 14h44v12H30z" fill="#d92b1c"/><path d="M8 9h66M8 5v8" stroke="#d92b1c" stroke-width="2" stroke-dasharray="4 3"/>', 'tf', 'Negative float: it should already be done by the left end'), row('<path d="M43 7l10 10-10 10-10-10z" fill="#15181a"/>', 'milestone', 'Milestone, red when critical'), row('<path d="M4 13h76v6H4zM4 13v13l8-7zM80 13v13l-8-7z" fill="#15181a"/>', 'summary', 'Summary of a band'), row('<path d="M4 9h30M34 9v16M34 25h38" stroke="#d92b1c" stroke-width="2" fill="none"/><path d="M80 25l-8-4.500v9z" fill="#d92b1c"/>', 'driving', 'Driving link'), row('<path d="M4 9h30M34 9v16M34 25h38" stroke="#7b8288" stroke-width="1.500" stroke-dasharray="4 3" fill="none"/><path d="M80 25l-8-4.500v9z" fill="#7b8288"/>', 'relfloat', 'Link that is not driving today'), row('<path d="M43 2v30" stroke="#1d57cf" stroke-width="2.500"/>', 'datadate', 'Data date'), row('<path d="M43 2v30" stroke="#d92b1c" stroke-width="2" stroke-dasharray="7 4"/>', 'must', 'Contract finish'), row('<path d="M43 8v24" stroke="#d92b1c" stroke-width="2"/><circle cx="43" cy="7" r="4" fill="#d92b1c"/>', 'constraint', 'Constraint pin: red is hard, blue is soft'), row('<path d="M20 2h20v30H20z" fill="#dfe3e3"/>', 'nonwork', 'Days off on the site calendar')),
     h('p', { class: 'sch-quiet' }, 'In the table, A after a date means actual and * means the date is held by a constraint. Those marks are the same in the tools you will meet at work.')] });
@@ -59,4 +57,3 @@ export function addSheet(cx, after) {
     cx.pending?.(); const aid = idIn.value.trim().toUpperCase(), name = nm.value.trim(); if (!name) { err.textContent = 'Give it a name that says what gets done and where.'; return false; } const r = d.edit('Add ' + aid, (st, p) => { const q = edit.addActivity(p, { id: aid, name, wbs: near?.wbs || p.wbs?.[0]?.id, dur: v.dur, ...(v.cal && v.cal !== p.defaultCal && { cal: v.cal }), codes: { trade: v.trade, level: v.level, phase: near?.codes?.phase || 'sitework', resp: COMPANIES[v.trade] || '' }, res: [] }); if (q.ok && v.tie && near) edit.link(p, near.id, aid); return q; }); if (!r.ok) { err.textContent = r.error + '.'; return false; } d.sel = aid; cx.refresh(); cx.openAct(aid, 'succ'); cx.view.goto(aid); ui.toast('Added. Now tell the schedule who is waiting for it, then press F9.', { kind: 'good' });
   } }] }); return m;
 }
-void ELEMENT_GROUPS;
