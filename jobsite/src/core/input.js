@@ -3,6 +3,7 @@
 //   input.sticks.left/right {x,y} for machine controls; input.lift (-1..1) from the vertical slider / R,F keys
 //   input.down(key) / input.pressed(name) for buttons: 'use','inspect','jump','tablet','crouch','grab','back'
 //   input.setMode('walk'|'machine'|'none', {left:'label', right:'label', lift:'label'})
+import { spent } from '../ui/ui.js';
 export function createInput(sim, surface) {
   const keys = new Set(), edge = new Set(); const st = { l: null, r: null }; let look = { x: 0, y: 0 }, mode = 'none', labels = {}; const tapHandlers = new Set();
   const mk = (side) => { const el = document.createElement('div'); el.className = 'stick stick-' + side; el.innerHTML = '<div class="stick-ring"></div><div class="stick-knob"></div><div class="stick-label"></div>'; surface.appendChild(el); return el; };
@@ -17,7 +18,7 @@ export function createInput(sim, surface) {
     try { surface.setPointerCapture(e.pointerId); } catch { /* synthetic events */ }
   });
   surface.addEventListener('pointermove', (e) => { const b = rect(); for (const k of ['l', 'r']) { const s = st[k]; if (!s || s.id !== e.pointerId) continue; s.x = e.clientX - b.left; s.y = e.clientY - b.top; s.moved += Math.abs(s.x - s.lx) + Math.abs(s.y - s.ly); if (mode === 'walk' && k === 'r') { const f = (s.type === 'mouse' ? .0032 : .0052) * (sim.state?.get('settings.look') ?? 1); look.x += (s.x - s.lx) * f; look.y += (s.y - s.ly) * f * (sim.state?.get('settings.invertY') ? -1 : 1); } s.lx = s.x; s.ly = s.y; if (k === 'l' || mode === 'machine') show(k === 'l' ? elL : elR, s); } });
-  const up = (e) => { for (const k of ['l', 'r']) { const s = st[k]; if (!s || s.id !== e.pointerId) continue; st[k] = null; show(k === 'l' ? elL : elR, null); if (s.moved < 9 && (e.timeStamp || performance.now()) - s.t < 320 && e.type === 'pointerup') { const b = rect(); const ndc = { x: (s.x / b.width) * 2 - 1, y: -(s.y / b.height) * 2 + 1 }; for (const h of [...tapHandlers]) if (h(ndc, s) === true) break; } } };
+  const up = (e) => { for (const k of ['l', 'r']) { const s = st[k]; if (!s || s.id !== e.pointerId) continue; st[k] = null; show(k === 'l' ? elL : elR, null); if (s.moved < 9 && (e.timeStamp || performance.now()) - s.t < 320 && e.type === 'pointerup') { const b = rect(); const ndc = { x: (s.x / b.width) * 2 - 1, y: -(s.y / b.height) * 2 + 1 }; for (const h of [...tapHandlers]) if (h(ndc, s) === true) { spent(); break; } } } };
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) surface.addEventListener(t, up);
   surface.addEventListener('contextmenu', (e) => e.preventDefault());
   const MAP = { KeyE: 'use', Enter: 'use', KeyF: 'inspect', Space: 'jump', Tab: 'tablet', KeyC: 'crouch', KeyG: 'grab', Escape: 'back', KeyM: 'map' };

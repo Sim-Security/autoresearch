@@ -6,6 +6,7 @@
 //   cloud(content, n) revision cloud with delta n · delta(n) revision triangle · mark(text) highlighter · empty({icon, title, text, action})
 //   field(label, control, hint) · segmented([{value, label, sub}], value, onChange) · toggle(on, onChange, label) · range({min, max, step, value, onInput, format, label}) · input({...})
 //   hat(colour, code, size) hard hat with a sticker · press(el, fn) button handler that also works while the other thumb is on the stick
+//   spent() call it when you act on pointerup yourself, so that the click which follows does not press what you have just opened
 //   fullscreen(on?) and wake(): only from a click, failures are caught · apps.* · hud.* (see ui/hud.js)
 import { ICONS } from './icons.js';
 
@@ -24,11 +25,22 @@ export function h(tag, attrs, ...kids) {
 }
 export function icon(name, size = 22) { const s = document.createElement('span'); s.className = 'ico'; s.style.width = s.style.height = size + 'px'; s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.dot}</svg>`; return s; }
 
+// One tap, one press. After a finger lifts the browser still sends a click to whatever is under it by then, which may be a screen that the same tap has
+// just opened. `spent()` uses up that click; the guard also drops any click that lands in another screen than the one the finger went down on.
+let used = 0, lastTap = -1e4; export function spent() { used = performance.now() + 450; }
+const scopeOf = (n) => n?.closest?.('.modal-wrap,.app,.tt-root,.layer') || n?.ownerDocument?.body || null;
+function tapGuard() {
+  let from = null, at = 0; const drop = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
+  addEventListener('pointerdown', (e) => { used = 0; from = scopeOf(e.target); at = lastTap = performance.now(); }, true);
+  addEventListener('click', (e) => { if (!e.detail || !e.isTrusted) return; if (performance.now() < used) { used = 0; return drop(e); } if (from && performance.now() - at < 1500 && scopeOf(e.target) !== from) drop(e); }, true);
+}
+
 // A click is not sent for a second finger while the first one is steering, so HUD buttons listen to the pointer itself.
 export function press(el, fn, o = {}) {
   let id = null; const off = () => { id = null; el.classList.remove('held'); };
   el.addEventListener('pointerdown', (e) => { if (e.button > 0) return; e.preventDefault(); e.stopPropagation(); id = e.pointerId; el.classList.add('held'); if (o.down) fn(e); });
-  el.addEventListener('pointerup', (e) => { if (e.pointerId !== id) return; const b = el.getBoundingClientRect(), pad = 18; off(); if (!o.down && e.clientX > b.left - pad && e.clientX < b.right + pad && e.clientY > b.top - pad && e.clientY < b.bottom + pad) fn(e); });
+  el.addEventListener('pointerup', (e) => { if (e.pointerId !== id) return; const b = el.getBoundingClientRect(), pad = 18; off(); if (!o.down && e.clientX > b.left - pad && e.clientX < b.right + pad && e.clientY > b.top - pad && e.clientY < b.bottom + pad) { spent(); fn(e); } });
+  el.addEventListener('touchend', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   for (const t of ['pointercancel', 'lostpointercapture']) el.addEventListener(t, off);
   el.addEventListener('click', (e) => { if (e.detail === 0) fn(e); }); // keyboard and scripted clicks only
   el.addEventListener('contextmenu', (e) => e.preventDefault()); return el;
@@ -37,6 +49,7 @@ export function press(el, fn, o = {}) {
 const HAT = (c, code) => `<svg viewBox="0 0 64 44" aria-hidden="true"><path d="M9 33C9 17 18 6 32 6s23 11 23 27z" fill="${c}" stroke="#15181a" stroke-width="2.500" stroke-linejoin="round"/><path d="M26 6.600V3.800h12v2.800M22 32V16M42 32V16" fill="none" stroke="#15181a" stroke-width="2.500" stroke-linecap="round"/><path d="M3 33.500c0-1 .800-1.800 1.800-1.800h54.400c1 0 1.800.800 1.800 1.800C61 37.500 56 40 48 40H16C8 40 3 37.500 3 33.500z" fill="${c}" stroke="#15181a" stroke-width="2.500" stroke-linejoin="round"/>${code ? `<rect x="19.500" y="15" width="25" height="13" rx="1.500" fill="#fff" stroke="#15181a" stroke-width="1.500"/><text x="32" y="25.300" text-anchor="middle" font-family="'Barlow Condensed',sans-serif" font-weight="700" font-size="11.500" fill="#15181a">${code}</text>` : ''}</svg>`;
 
 export function createUI(sim) {
+  tapGuard();
   const root = document.getElementById('ui'), layers = {};
   for (const n of ['hud', 'notes', 'screen', 'modal', 'toast', 'fade']) { layers[n] = h('div', { class: 'layer layer-' + n }); root.append(layers[n]); }
   const apps = new Map(), modals = []; let open = null, lock = null, wantLock = false, serial = 0;
@@ -62,7 +75,8 @@ export function createUI(sim) {
       const body = h('div', { class: 'modal-body' }, typeof o.body === 'string' ? o.body.split('\n\n').map((p) => h('p', null, p)) : o.body);
       const acts = h('div', { class: 'modal-actions' }, (o.actions || [{ label: 'Close', kind: 'primary' }]).map((a) => h('button', { class: 'btn btn-' + (a.kind || 'plain'), type: 'button', onClick: async () => { const r = await a.onClick?.(api); if (!a.keep && r !== false) close(a.value ?? a.label); } }, a.icon && icon(a.icon, 18), a.label)));
       const card = h('div', { class: 'modal' + (o.wide ? ' modal-wide' : '') + (o.tall ? ' modal-tall' : '') + (o.class ? ' ' + o.class : ''), role: 'dialog', 'aria-modal': 'true', tabindex: '-1', ...(o.title ? { 'aria-labelledby': tid } : { 'aria-label': 'Dialog' }) }, (o.title || o.kicker) && h('header', { class: 'modal-head' }, h('div', null, o.kicker && h('div', { class: 'kicker' }, o.kicker), o.title && h('h2', { id: tid }, o.title)), o.dismiss !== false && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Close', onClick: () => close(null) }, icon('x'))), body, acts);
-      const wrap = h('div', { class: 'modal-wrap' + (o.tall ? ' tall' : ''), on: { pointerdown: (e) => { if (e.target === wrap && o.dismiss !== false) close(null); } } }, card);
+      let onWrap = false; const wrap = h('div', { class: 'modal-wrap' + (o.tall ? ' tall' : ''), on: { pointerdown: (e) => { onWrap = e.target === wrap; }, click: (e) => { if (e.target === wrap && onWrap && o.dismiss !== false) close(null); } } }, card);
+      if (performance.now() - lastTap > 500) { const t0 = performance.now(); wrap.addEventListener('click', (e) => { if (e.isTrusted && e.detail && performance.now() - t0 < 350) { e.stopPropagation(); e.preventDefault(); } }, true); } // it came up by itself: a tap that was already on its way is not an answer
       layers.modal.append(wrap); const api = { close, el: card, body, actions: acts, promise, then: promise.then.bind(promise) }; const rec = { close, o, card }; modals.push(rec); sync(); card.focus({ preventScroll: true }); return api;
     },
     sheet(o) { return ui.modal({ ...o, tall: true }); },
