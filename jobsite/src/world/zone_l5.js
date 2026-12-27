@@ -73,7 +73,7 @@ export const DEFICIENCIES = [
     ['*Propane bottles are stored indoors, loose and with no cage', 'The bottles must lie flat on the floor', 'There should be more bottles so the heater never runs out'], 'stop-work',
     'Propane is heavier than air. A leak runs along the slab, down the shaft and the sleeves, and waits for a spark. One bottle connected to a heater is in use. A row of spares is storage.',
     'Take them down in the hoist with nobody else riding and lock them upright in the outdoor cage. Bring up one bottle at a time for the heater in use.', 'Site fire safety plan, compressed gas storage'),
-  D('l5-slurry', 'Core slurry running into the floor drain', 'deficiency', 'site', 2, 'plumbing', ['field-coordinator', 'qaqc', 'superintendent'], W(16.6, .04, 19.35), .8,
+  D('l5-slurry', 'Core slurry running into the floor drain', 'deficiency', 'environment', 2, 'plumbing', ['field-coordinator', 'qaqc', 'superintendent'], W(16.6, .04, 19.35), .8,
     'Follow the grey trail from the core drill.',
     ['The slurry shows that the bit is worn out', 'It is rainwater and will dry by itself', '*Cement slurry is running into the drain body and will set inside the pipe'], 'observation',
     'Slurry is water and fine cement. It hardens in the trap and the pipe below. Nobody finds out until the drain backs up after the ceilings close. It also must not reach the storm sewer.',

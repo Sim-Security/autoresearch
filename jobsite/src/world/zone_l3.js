@@ -503,7 +503,7 @@ function flap(zone, dt, sim) {
 // ============================================================ people
 function people(k) {
   const grey = { hat: '#8b9094' }, n = (id, trade, at, yaw, anim, o = {}) => k.npc({ id, trade, at: [at[0], Y, at[1]], yaw, anim, ...o });
-  n('fc-mateo', 'gc', [4.6, 9.62], 180, 'measure', { name: 'Mateo Silva', role: 'field-coordinator', look: { hat: '#ffffff', vest: 'lime' }, talkLine: 'Two lines, one wall. I check it before anybody shoots track.' });
+  n('fc-mateo', 'gc', [4.6, 9.62], 180, 'measure', { name: 'Mateo Silva', role: 'field-coordinator', look: { gender: 'm', age: 27, skin: 4, beard: 1, hat: '#ffffff', vest: 'lime' }, talkLine: 'Two lines, one wall. I check it before anybody shoots track.' });
   n('dry-tasha', 'steel-studs', [14.2, 11.3], 20, 'point', { name: 'Tasha Greene', role: 'Interiors foreperson', look: { ...grey, vest: 'orange', gender: 'f' }, talkLine: 'Follow the rooms east and you can watch a wall grow up.' });
   n('plumb-rosa', 'plumbing', [23.35, 8.05], 90, 'hammer', { name: 'Rosa Marin', role: 'Plumbing foreperson', look: { hat: '#1f5fd6', gender: 'f' }, talkLine: 'Test it, tag it, then you can bury it.' });
   n('lv-kim', 'low-voltage', [27.75, 4.45], 90, 'hammer', { name: 'Kim Tan', role: 'Low voltage foreperson', tool: 'pliers', look: { hat: '#1f5fd6', gender: 'f' }, talkLine: 'Every blue cable has a name at both ends.' });

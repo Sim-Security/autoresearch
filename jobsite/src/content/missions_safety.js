@@ -1,6 +1,7 @@
 // Safety and quality missions: eight days as HSE coordinator, eight as Quality coordinator, easy to hard.
 // The writing lives in missions_safety_hse.js and missions_safety_qc.js, what they teach in missions_safety_learn.js.
 // This file hands them to the game and puts the right people in the right place while one of them is running.
+import * as THREE from '../../vendor/three.js';
 import { GRADE as G, LEVELS } from '../config.js';
 import { HSE } from './missions_safety_hse.js';
 import { QC } from './missions_safety_qc.js';
@@ -34,27 +35,34 @@ export const STAND_INS = [
 // stage cues: [{ from: step index, sound, who: { npcId: [x, y, z, yaw, anim, { follow: true }] } }]
 // People who are no longer needed stay where they are until you have walked off, and are back at their own work after that.
 function createStage(sim) {
-  const home = new Map(), leaving = new Set(); const trail = []; let key = '', wait = 0, want = {};
+  const home = new Map(), leaving = new Set(), late = new Set(); const trail = []; let key = '', wait = 0, want = {};
   const flat = (a, b) => Math.hypot(a.x - b[0], a.z - b[2]);
   for (const e of ['mission:start', 'mission:step']) sim.bus.on(e, (p) => show(p?.id, p?.index | 0)); // before the runner starts to look for the next person
   for (const e of ['mission:done', 'mission:leave']) sim.bus.on(e, () => show());
   const show = (id, step) => { const k = id && STAGE.has(id) ? id + ':' + step : ''; if (k === key) return; key = k; wait = 0; const cues = k ? STAGE.get(id) : [], sound = cues.find((c) => c.from === step)?.sound; apply(cues, step); if (sound) sim.audio.play(sound); };
+  // Nobody appears or vanishes in front of you: people walk if the way is open, otherwise they move while you look elsewhere
+  const seen = (x, y, z) => { const p = sim.player.pos, f = sim.player.forward, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); return Math.abs(y - p.y) < 3 && d < 28 && (d < 2.5 || (dx * f.x + dz * f.z) / (d * (Math.hypot(f.x, f.z) || 1)) > .4); };
+  const open = (a, b) => sim.physics.clear(new THREE.Vector3(a.x, a.y + 1, a.z), new THREE.Vector3(b[0], b[1] + 1, b[2]));
   function remember(n) { if (!home.has(n.id)) home.set(n.id, { at: [n.pos.x, n.pos.y, n.pos.z], yaw: n.yaw, anim: n.anim, path: n.path, zone: n.zone, hidden: n.hidden }); }
+  function take(n) { remember(n); const was = n.hidden; n.path = null; n.zone = undefined; n.hidden = false; return was; }
   function place(n, [x, y, z, yaw = n.yaw, anim = 'idle']) { n.dest = null; n.pos.set(x, y, z); n.yaw = yaw; n.anim = anim; n.settled = false; n.zoneOf = undefined; if (n.person) n.person.speed = 0; }
   function sendHome(id) { const n = sim.npc.get(id), h = home.get(id); home.delete(id); leaving.delete(id); if (!n || !h) return; n.path = h.path; n.zone = h.zone; n.hidden = h.hidden; place(n, [...h.at, h.yaw, h.anim]); }
   function apply(cues, step) {
-    want = { ...(cues.filter((c) => c.from <= step).pop()?.who || {}) }; for (const id of home.keys()) if (want[id]) leaving.delete(id); else { leaving.add(id); const n = sim.npc.get(id); if (n) n.dest = null; }
+    late.clear(); want = { ...(cues.filter((c) => c.from <= step).pop()?.who || {}) }; for (const id of home.keys()) if (want[id]) leaving.delete(id); else { leaving.add(id); const n = sim.npc.get(id); if (n) n.dest = null; }
     for (const id of Object.keys(want)) {
-      const n = sim.npc.get(id); if (!n) continue; remember(n); const spot = want[id], follow = spot[5]?.follow, was = n.hidden; n.path = null; n.zone = undefined; n.hidden = false;
+      const n = sim.npc.get(id), spot = want[id], follow = spot[5]?.follow; if (!n) { late.add(id); continue; } const was = take(n);
       if (follow && !was && flat(n.pos, [sim.player.pos.x, 0, sim.player.pos.z]) < 25) { n.zoneOf = undefined; continue; } // comes along, see update
-      const close = !was && Math.abs(n.pos.y - spot[1]) < 1 && flat(n.pos, spot) < 14; if (flat(n.pos, spot) < .4 && Math.abs(n.pos.y - spot[1]) < 1) { n.yaw = spot[3] ?? n.yaw; n.anim = spot[4] || 'idle'; n.zoneOf = undefined; } else if (close && sim.npc.impl?.walkTo) sim.npc.impl.walkTo(id, spot.slice(0, 3), spot[4] || 'idle', () => { n.yaw = spot[3] ?? n.yaw; }); else place(n, spot);
+      const level = Math.abs(n.pos.y - spot[1]) < 1, d = flat(n.pos, spot); if (level && d < .4) { n.yaw = spot[3] ?? n.yaw; n.anim = spot[4] || 'idle'; n.zoneOf = undefined; }
+      else if (!was && level && d < 14 && sim.npc.impl?.walkTo && open(n.pos, spot)) { n.zoneOf = undefined; sim.npc.impl.walkTo(id, spot.slice(0, 3), spot[4] || 'idle', () => { n.yaw = spot[3] ?? n.yaw; }); }
+      else if (was || sim.ui.blocking || !(seen(n.pos.x, n.pos.y, n.pos.z) || seen(...spot))) place(n, spot); else late.add(id);
     }
   }
   return {
     get moved() { return [...home.keys()]; },
     update(dt) {
       wait -= dt; if (wait > 0 || (!key && !leaving.size)) return; wait = .3; const p = sim.player.pos;
-      for (const id of leaving) { const n = sim.npc.get(id); if (!n || n.hidden || flat(n.pos, [p.x, 0, p.z]) > 24 || Math.abs(n.pos.y - p.y) > 3) sendHome(id); }
+      if (!sim.npc.impl?.talking) for (const id of late) { const n = sim.npc.get(id), spot = want[id]; if (!spot) late.delete(id); else if (n && !seen(n.pos.x, n.pos.y, n.pos.z) && !seen(...spot)) { late.delete(id); take(n); place(n, spot); } } // also people whose floor was not built yet
+      if (!sim.npc.impl?.talking) for (const id of leaving) { const n = sim.npc.get(id); if (!n || n.hidden || !seen(n.pos.x, n.pos.y, n.pos.z) && !seen(...home.get(id).at) && flat(n.pos, [p.x, 0, p.z]) > 8) sendHome(id); }
       // A follower walks where you walked, a few steps behind. If you got away he catches up while you are not looking, so he is there when you turn round.
       const last = trail[trail.length - 1]; if (!last || flat(p, last) > .8 || Math.abs(last[1] - p.y) > 1.5) { trail.push([p.x, p.y, p.z]); if (trail.length > 5) trail.shift(); }
       for (const id in want) {

@@ -83,7 +83,7 @@ export function createMaterials(initialQuality) {
     names: Object.keys(TABLE), get painted() { return painted; },
     get(name) {
       let m = cache.get(name); if (m) return m;
-      if (!TABLE[name]) { const page = /^signs\d+$/.test(name) && globalThis.__sim?.signs?.pages.find((p) => p.mat.name === name); if (page) return page.mat; console.warn('unknown material', name); globalThis.__sim?.errors?.push('unknown material ' + name); return api.get('concrete'); }
+      if (!TABLE[name]) { const page = /^signs\d+$/.test(name) && globalThis.__sim?.signs?.pages.find((p) => p.mat.name === name); if (page) return page.mat; console.warn('unknown material', name); globalThis.__sim?.errors?.push('unknown material ' + name + ' ' + ((new Error().stack || '').match(/src\/(?!core)[\w/]+\.js:\d+/) || [''])[0]); return api.get('concrete'); }
       cache.set(name, m = make(name)); return m;
     },
     // Reflections: texture is a PMREM cube, level follows the brightness of the ambient light (1 = clear day)

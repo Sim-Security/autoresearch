@@ -185,13 +185,14 @@ export const QC = [
         { t: 'Nobody closes anything on this corridor until Ola has been', fx: { schedule: -2, team: -1 }, say: 'Safe. But forty metres of finished ceiling now wait for one hole, and six people learn to stop asking you.' },
         { t: 'Hold this one bay. Close the rest. Ola seals it today, we photograph the label, then you close', best: true, fx: { quality: 3, schedule: 1 }, say: 'Colt moves his lift ten metres. Ola is there at three. At half past three the tile goes in and the photo is in the log.' },
         { t: 'Close it. A pipe that small makes no difference in a fire', fx: { quality: -3 }, say: 'Smoke needs a gap the width of a finger, and it kills people two rooms from the fire. This wall is there so patients do not have to be moved.' } ] },
-      { type: 'choice', who: 'insp-carl', time: '14:00', title: 'Carl has a question', text: 'Carl looks at the foam and then at you. "How many more like this one?"', options: [
+      { type: 'choice', who: 'insp-carl', time: '14:00', title: 'Carl has a question', text: 'Carl looks up at the open gap, then at you. "How many more like this one?"', options: [
         { t: '"That is the only one."', fx: { quality: -2, team: -1 }, say: 'He finds the next one in four minutes. From now on he checks everything you tell him.' },
         { t: '"All our seals are in Ola\'s log, so we are covered."', fx: { quality: -1 }, say: '"The log shows what was sealed," Carl says. "I asked what was not."' },
         { t: '"I do not know yet. I looked at twelve and found two. You get the full list on Friday."', best: true, fx: { quality: 3, team: 2 }, say: 'Carl writes something down. "Friday, then." He signs the good wall and leaves. That is as friendly as he gets.' } ] },
       { type: 'quiz', text: 'Two questions about fire walls', ids: ['q-qc-foam', 'q-qc-label'] },
     ],
     debrief: 'A fire wall buys time, so patients who cannot walk do not have to. Every hole in it has to be closed by a system that was burned in a test with that wall, that pipe and that gap. Builder foam has never passed that test. It burns.\n\nThe foam was not Ola\'s work. Somebody cored a late hole, felt a draught and closed it with what they had in their pouch, because late holes never got onto Ola\'s list. Fix the list and the foam stops.\n\nWith an inspector, the strongest sentence is "I do not know yet, and this is when you will". You hold what is about to be hidden, you show what you found yourself, and next time he believes you.',
+    stage: [{ from: 6, who: { 'insp-carl': [21, 0, 11.5, -90, 'tablet'] } }],
     talk: {
       'ms-q4-carl': {
         a: ['Fire walls, two o\'clock. Show me the wall, then show me the paper. Anything you want to tell me before I find it?',
@@ -296,6 +297,7 @@ export const QC = [
       { type: 'quiz', text: 'Two questions, looking up', ids: ['q-qc-ceiling', 'q-qc-access'] },
     ],
     debrief: 'A ceiling hides more expensive decisions than any other surface in a hospital. Once it is shut, a missing seal, a buried valve or a slow leak belongs to the owner until something goes wrong.\n\nA strong coordinator asks two questions of everything above the grid. Is it right? And can somebody reach it in ten years, on a ladder, with a patient next door?\n\nThen comes the skill nobody teaches: releasing work in pieces. Everybody around you had a fair reason to want it closed. You gave them thirty-two metres and held two bays, with a name and a time on each. And the stained tile was never about the tile. Water in a hospital ceiling grows things.',
+    stage: [{ from: 1, who: { 'mill-saoirse': [26.6, 0, 11.4, -90, 'idle'] } }],
     talk: {
       'ms-q6-saoirse': {
         a: ['Would you look at this grid. Dead level, forty metres. All I want in this world is to put the tiles in. What is stopping me?',
@@ -404,6 +406,7 @@ export const QC = [
       { type: 'quiz', text: 'Two questions before turnover', ids: ['q-qc-item', 'q-qc-substantial'] },
     ],
     debrief: 'A deficiency walk is looking with somebody else\'s eyes. A patient sees the ceiling. A cleaner sees the seam. A nurse reaches for oxygen without looking. Each one finds things a builder walks past.\n\nAn item is worth writing when a stranger could fix it: room, wall, what, which trade, by when. "Touch up as required" is a wish.\n\nAnd a list is not a verdict. Substantial completion means the owner can use the floor for what it was built for, with the rest small and written down. An unsealed fire wall, swapped gas outlets or a gap in the lead are not small, however tidy the room looks. Put them on top, say them out loud, and the other 136 become ordinary work.',
+    stage: [{ from: 1, who: { 'qc-lena': [39.8, 0, 21.6, 0, 'tablet'], 'arch-tomas': [36.9, 0, 11.4, 0, 'point'] } }],
     talk: {
       'ms-q8-lena': {
         a: ['Thirty-odd rooms, one day. If you look at everything the same way, you will see nothing by lunch. How do you look at a room?',

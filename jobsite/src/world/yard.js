@@ -1,5 +1,5 @@
 // The working yard south of the tower: pedestrian gate and plaza, walkway, laydown bays by trade, truck bay, crane landing zone,
-// waste, washout, temporary power and the hoist queue. The first thing every player sees.
+// waste, washout and temporary power. The hoist queue belongs to machines/hoist, the sign-in table to systems/onboarding. The first thing every player sees.
 //
 // PLAN (world metres). North row z 46.4..56.5, telehandler aisle z 57..61, south row z 61.5..70. Letters follow drawing C-101:
 //   zone A formwork and rebar x 0..18, zone B prefab x 18..38, zone C interiors x 38..57. People: walkway x 68.1..69.9 north from the

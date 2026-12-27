@@ -171,7 +171,8 @@ function createRunner(sim) {
     cur = { m, i: 0, res: again ? old.res || [] : [], kpi0: again && old.kpi0 ? old.kpi0 : { ...state.get('kpi') }, xp0: again ? old.xp0 ?? 0 : state.get('xp.byRole.' + m.role, 0) || 0, logAt: again ? old.logAt || 0 : sim.score?.log?.[0]?.t ?? 0, seenLog: sim.score?.log?.length || 0, shuffle: shuffler(id) }; if (!again) keep(id, { tries: (old.tries || 0) + 1, res: [], step: 0 }); beat = null;
     const i = again ? old.step : 0; cur.i = i; bus.emit('mission:start', payload()); const mine = cur, go = () => { if (cur === mine && !st) begin(i); }; if (o.brief === false || again) { go(); if (again) ui.toast(`Step ${i + 1} of ${m.steps.length}.`, { title: m.title, icon: 'list' }); } else brief(m, go); return true;
   }
-  const shuffler = (id) => (list, k) => sim.rng(`${id}-${k}`).shuffle(list);
+  const ORDERED = /^(\$?[\d.,]+|Part \d|(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day)/; // numbers and weekdays stay in their natural order
+  const shuffler = (id) => (list, k) => list.every((x) => ORDERED.test(typeof x.t === 'string' ? x.t : x.o?.label || x.o?.t || '')) ? list : sim.rng(`${id}-${k}`).shuffle(list);
   function leave(quiet) { if (!cur) return false; const was = cur; release(); waiting = null; if (open) { const m = open; open = null; st = null; m.close(null); } if (!was.daily) persist(); st = null; cur = null; if (!was.daily) state.set('run', null); publish(); bus.emit('mission:leave', { id: was.m.id, daily: !!was.daily }); if (!quiet && !was.daily) ui.toast('Your progress is kept. Pick it up again whenever you like.', { title: was.m.title, icon: 'pause' }); return true; }
   function abort() { if (!cur) return false; const { m, daily } = cur; leave(true); if (!daily) keep(m.id, { status: memo(m.id).done ? 'done' : undefined, step: 0, res: [] }); return true; }
   function resume() { const id = state.get('run'); if (cur || !id) return false; if (!sim.missions.get(id)) { state.set('run', null); return false; } return start(id, { force: true, brief: false }); }
@@ -179,7 +180,7 @@ function createRunner(sim) {
   // ---- briefing, mission sheet, debrief --------------------------------------------------------------------------
   const roleName = (r) => ROLES[r]?.name || 'Everyone', stepText = (s) => s.text && s.type !== 'choice' && s.type !== 'note' ? s.text : typeof H[s.type]?.text === 'function' ? H[s.type].text(s) : H[s.type]?.text || '';
   const block = (m, extra = []) => ui.titleBlock({ title: m.title, sub: roleName(m.role), noLabel: 'Job', no: String((sim.missions.list(m.role).indexOf(m) + 1) || 1).padStart(2, '0'), cells: extra });
-  const topics = (m) => (m.learn || []).map((id) => sim.knowledge.topics.get(id)).filter(Boolean);
+  const topics = (m) => (m.learn || []).map((id) => sim.knowledge.find(id)).filter(Boolean);
   function brief(m, go) { clearToasts();
     const g = who(m.giver), t = topics(m); let yes = false;
     ui.modal({ class: 'ms-dlg ms-brief', wide: true, body: [block(m, [{ k: 'Starts', v: m.time || clock(sim.time.minutes) }, { k: 'From', v: g?.name || 'Site office' }, { k: 'Steps', v: String(m.steps.length) }, memo(m.id).best != null && { k: 'Your best', v: String(memo(m.id).best) }].filter(Boolean)), g && head(m.giver), h('p', { class: 'ms-say' }, m.brief || ''), h('ol', { class: 'ms-list' }, m.steps.slice(0, 5).map((s) => h('li', null, stepText(s))), m.steps.length > 5 && h('li', { class: 'more' }, `and ${m.steps.length - 5} more`)), t.length > 0 && h('p', { class: 'ms-learn' }, h('b', null, 'You will learn: '), t.map((x) => x.title).join(', '))],
