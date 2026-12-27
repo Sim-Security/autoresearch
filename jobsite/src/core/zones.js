@@ -11,8 +11,8 @@ export function createZones(sim) {
     define(z) { z.built = false; z.stats = { ms: 0, tris: 0 }; list.push(z); byId.set(z.id, z); return z; },
     ensure(id) {
       const z = typeof id === 'string' ? byId.get(id) : id; if (!z || z.built) return z; z.built = true; const t0 = performance.now(); const kit = new Kit(sim, { zone: z.id, chunk: z.chunk || (z.exterior ? [48, 48] : [28, 20]), rand: rng(z.id) });
-      try { z.build?.(kit, sim); } catch (e) { console.error('[zone]', z.id, e); sim.errors.push(`zone ${z.id}: ${e.stack || e}`); }
-      const { detail, shell } = kit.finish(); z.detail = detail; z.shell = shell; z.stats.tris = Math.round(kit.tris); if (z.extra) for (const o of z.extra) detail.add(o); sim.scene.add(detail, shell); detail.visible = false; z.stats.ms = Math.round(performance.now() - t0); z.onBuilt?.(sim); sim.bus.emit('zone:built', z); return z;
+      const was = sim.signs.group; sim.signs.group = z.id; try { z.build?.(kit, sim); } catch (e) { console.error('[zone]', z.id, e); sim.errors.push(`zone ${z.id}: ${e.stack || e}`); }
+      const { detail, shell } = kit.finish(); sim.signs.group = was; z.detail = detail; z.shell = shell; z.stats.tris = Math.round(kit.tris); if (z.extra) for (const o of z.extra) detail.add(o); sim.scene.add(detail, shell); detail.visible = false; z.stats.ms = Math.round(performance.now() - t0); z.onBuilt?.(sim); sim.bus.emit('zone:built', z); return z;
     },
     // which zone is this point in? smallest non-exterior bounds win
     at(p) { let best = null, vol = 1e18; for (const z of list) if (z.bounds && inside(z.bounds, p)) { const b = z.bounds, v = (b.max[0] - b.min[0]) * (b.max[1] - b.min[1]) * (b.max[2] - b.min[2]) * (z.exterior ? 1e6 : 1); if (v < vol) { vol = v; best = z; } } return best; },

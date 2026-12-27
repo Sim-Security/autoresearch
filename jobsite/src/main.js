@@ -29,9 +29,8 @@ async function start() {
   const only = params.get('only')?.split(','); if (params.get('fresh')) sim.state.reset();
   sim.physics = await createPhysics(); progress(.08, 'Setting control lines');
   const canvas = document.getElementById('view'); sim.engine = createEngine(sim, canvas); Object.assign(sim, { renderer: sim.engine.renderer, scene: sim.engine.scene, camera: sim.engine.camera });
-  sim.mats = createMaterials(sim.engine.quality); sim.signs = createSigns(sim.renderer); sim.props = createProps(sim); sim.zones = createZones(sim); sim.input = createInput(sim, document.getElementById('touch')); sim.player = createPlayer(sim); sim.interact = createInteract(sim);
+  sim.engine.setQuality(params.get('q') || sim.state.get('settings.quality', 'auto')); sim.mats = createMaterials(sim.engine.quality); sim.signs = createSigns(sim.renderer, sim.engine.qualityName); sim.props = createProps(sim); sim.zones = createZones(sim); sim.input = createInput(sim, document.getElementById('touch')); sim.player = createPlayer(sim); sim.interact = createInteract(sim);
   sim.inspect = createInspect(sim); sim.npc = createNpcs(sim); sim.missions = createMissions(sim); sim.machines = createMachines(sim); sim.audio = createAudio(sim); sim.knowledge = createKnowledge(sim); sim.ui = createUI(sim);
-  sim.engine.setQuality(params.get('q') || sim.state.get('settings.quality', 'auto'));
   try { await Promise.race([Promise.all([document.fonts.load('700 20px Barlow'), document.fonts.load('700 20px "Barlow Condensed"')]), new Promise((r) => setTimeout(r, 1800))]); } catch { /* fallback fonts */ }
   const list = MODULES.filter((m) => !only || only.includes(m.id)); let n = 0;
   const loaded = await Promise.all(list.map(async (m) => { try { const mod = (await import(m.path)).default; progress(.08 + .4 * (++n / list.length)); return { m, mod }; } catch (e) { n++; if (/Failed to fetch dynamically|error loading dynamically|Importing a module/i.test(String(e))) { sim.missing.push(m.id); console.warn('module not loaded:', m.id); } else sim.fault('import ' + m.id, e); return null; } }));
@@ -51,7 +50,7 @@ async function start() {
       if (!sim.time.paused && !sim.ui.blocking) sim.time.minutes += dt * sim.time.scale * .5; // 1 real second = 0.5 site minutes
       if (!sim.ui.blocking) { sim.player.update(dt); sim.physics.step(dt, (h) => { for (const [id, m] of live) if (m.fixed) { try { m.fixed(h, sim); } catch (e) { sim.fault('fixed ' + id, e); m.fixed = null; } } sim.player.fixed(h); }); sim.player.syncCamera(sim.physics.alpha, dt); sim.interact.update(dt); sim.zones.update(dt); }
       for (const [id, m] of live) if (m.update) { try { m.update(dt, sim); } catch (e) { sim.fault('update ' + id, e); m.faults = (m.faults || 0) + 1; if (m.faults > 5) m.update = null; } }
-      sim.ui.update(dt); sim.input.endFrame(); if (quiet) { sim.scene.updateMatrixWorld(); sim.camera.updateMatrixWorld(); } else if (!covered || forced) sim.engine.render(drawDt || dt); if (!forced && !quiet) sim.engine.govern(raw);
+      sim.ui.update(dt); sim.input.endFrame(); sim.signs.sweep(); if (quiet) { sim.scene.updateMatrixWorld(); sim.camera.updateMatrixWorld(); } else if (!covered || forced) sim.engine.render(drawDt || dt); if (!forced && !quiet) sim.engine.govern(raw);
     } catch (e) { sim.fault('frame', e); }
   }
   const loop = (t) => { if (!sim.frozen) tick(t); requestAnimationFrame(loop); }; requestAnimationFrame(loop);

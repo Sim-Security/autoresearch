@@ -1,32 +1,48 @@
-// Shared canvas atlas for every printed thing in the world: safety signs, room numbers, stencils, tags, labels, drawings on walls.
-// All signs on one page share one material = one draw call.
+// Every printed thing in the world: safety signs, room numbers, stencils, tags, labels, drawings on walls.
+// Prints share atlas pages; all signs on one page share one material = one draw call. A page is only a list of drawing instructions until the
+// camera meets it: then it is painted on ONE shared scratch canvas, uploaded, and later thrown away again when nobody has looked at it for a while.
+// Phones have very little picture memory, so never keep a canvas per page here.
 import * as THREE from '../../vendor/three.js';
-const SIZE = 2048;
-export function createSigns(renderer) {
-  const pages = []; const cache = new Map();
-  function newPage() {
-    const c = document.createElement('canvas'); c.width = c.height = SIZE; const g = c.getContext('2d'); g.clearRect(0, 0, SIZE, SIZE);
-    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.generateMipmaps = true; tex.flipY = false;
+const TIERS = { low: { size: 1024, small: .62, large: .44, keep: 5 }, medium: { size: 1024, small: .85, large: .6, keep: 9 }, high: { size: 2048, small: 1, large: 1, keep: 8 } };
+export function createSigns(renderer, tier) {
+  const T = TIERS[tier] || TIERS.medium, SIZE = T.size, pages = [], groups = new Map(); let frame = 0, scratch = null, G = null;
+  function paper() { if (!scratch) { scratch = document.createElement('canvas'); scratch.width = scratch.height = SIZE; G = scratch.getContext('2d', { willReadFrequently: true }); } return G; }
+  function newPage(group) {
+    const tex = new THREE.Texture(); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.flipY = false;
     const mat = new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: 0.05, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexColors: true });
     mat.name = 'signs' + pages.length; mat.userData.tile = 1; mat.userData.atlas = true;
-    const p = { c, g, tex, mat, x: 0, y: 0, row: 0 }; pages.push(p); return p;
+    const p = { tex, mat, group, shelves: [], used: 0, ops: [], live: false, stale: false, seen: -1, paints: 0 }; mat.onBeforeRender = () => meet(p); pages.push(p); return p;
   }
-  function alloc(w, h) {
-    w = Math.min(SIZE, Math.ceil(w)) + 4; h = Math.min(SIZE, Math.ceil(h)) + 4;
-    let p = pages[pages.length - 1] || newPage();
-    if (p.x + w > SIZE) { p.x = 0; p.y += p.row; p.row = 0; }
-    if (p.y + h > SIZE) p = newPage();
-    const r = { p, x: p.x + 2, y: p.y + 2, w: w - 4, h: h - 4 }; p.x += w; p.row = Math.max(p.row, h); return r;
+  // called for every draw of a page, just before its texture is bound
+  function meet(p) { p.seen = frame; if (!p.live || p.stale) paint(p); }
+  function paint(p) {
+    const g = paper(); if (!g) return; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, SIZE, SIZE);
+    for (const o of p.ops) { g.save(); g.translate(o.x, o.y); g.beginPath(); g.rect(0, 0, o.rw, o.rh); g.clip(); g.scale(o.rw / o.w, o.rh / o.h); try { o.draw(g, o.w, o.h); } catch (e) { if (!o.bad) { o.bad = true; globalThis.__sim?.fault?.('sign ' + (o.key || ''), e); } } g.restore(); }
+    p.tex.image = scratch; p.tex.needsUpdate = true; p.live = true; p.stale = false; p.paints++;
+  }
+  const drop = (p) => { p.tex.dispose(); p.live = false; };
+  // shelves: each cell goes on the tightest shelf that has room, else a new shelf, else a new page of the same group
+  function alloc(group, w, h) {
+    let set = groups.get(group); if (!set) groups.set(group, set = { pages: [], cache: new Map() }); let best = null, bp = null;
+    for (const p of set.pages) for (const s of p.shelves) if (s.h >= h && s.h <= h * 1.35 + 6 && s.x + w <= SIZE && (!best || s.h < best.h)) { best = s; bp = p; }
+    if (!best) { bp = set.pages.find((p) => p.used + h <= SIZE); if (!bp) for (const p of set.pages) for (const s of p.shelves) if (s.h >= h && s.x + w <= SIZE && (!best || s.h < best.h)) { best = s; bp = p; } if (!bp) set.pages.push(bp = newPage(group)); if (!best) { best = { y: bp.used, h, x: 0 }; bp.used += h; bp.shelves.push(best); } }
+    const r = { p: bp, x: best.x + 2, y: best.y + 2 }; best.x += w; return r;
   }
   const wrap = (g, text, max) => { const out = []; for (const para of String(text).split('\n')) { let line = ''; for (const word of para.split(' ')) { const t = line ? line + ' ' + word : word; if (g.measureText(t).width > max && line) { out.push(line); line = word; } else line = t; } out.push(line); } return out; };
   return {
-    pages,
-    // draw(g, w, h) paints into a cell of w x h pixels. Returns {mat, uv:[u0,v0,u1,v1]}. key makes identical signs share a cell.
+    pages, size: SIZE,
+    group: '', // zone being built: its prints share pages, so a floor you have left can be forgotten as a whole
+    // draw(g, w, h) paints into a cell of w x h pixels. It runs later, and again whenever the page is needed after a break, so it must not depend on
+    // anything that changes. Returns {mat, uv:[u0,v0,u1,v1]}. key makes identical signs share a cell.
     custom(key, w, h, draw) {
-      if (key && cache.has(key)) return cache.get(key);
-      const r = alloc(w, h); const { g } = r.p; g.save(); g.translate(r.x, r.y); g.beginPath(); g.rect(0, 0, r.w, r.h); g.clip(); draw(g, r.w, r.h); g.restore(); r.p.tex.needsUpdate = true;
-      const out = { mat: r.p.mat, uv: [r.x / SIZE, r.y / SIZE, (r.x + r.w) / SIZE, (r.y + r.h) / SIZE] }; if (key) cache.set(key, out); return out;
+      const group = this.group || (globalThis.__sim?.ready ? 'late' : ''); const known = key && groups.get(group)?.cache.get(key); if (known) return known;
+      const big = Math.max(w, h), k = Math.min(1, (SIZE - 8) / big, big <= 256 ? T.small : Math.max(T.large, 256 * T.small / big)), rw = Math.max(4, Math.ceil(w * k)), rh = Math.max(4, Math.ceil(h * k));
+      const { p, x, y } = alloc(group, rw + 4, rh + 4); p.ops.push({ key, x, y, w, h, rw, rh, draw }); p.stale = p.live;
+      const out = { mat: p.mat, uv: [x / SIZE, y / SIZE, (x + rw) / SIZE, (y + rh) / SIZE] }; if (key) groups.get(group).cache.set(key, out); return out;
     },
+    // once per frame: forget pages nobody has looked at, oldest first, when more are held than the budget allows
+    sweep() { frame++; if (frame % 90) return; let live = pages.filter((p) => p.live); if (live.length <= T.keep) return; live = live.filter((p) => frame - p.seen > 240).sort((a, b) => a.seen - b.seen).slice(0, live.length - T.keep); for (const p of live) drop(p); },
+    stats: () => ({ pages: pages.length, live: pages.filter((p) => p.live).length, paints: pages.reduce((n, p) => n + p.paints, 0), prints: pages.reduce((n, p) => n + p.ops.length, 0) }),
     // Text sign. o: { text, head, bg, fg, headBg, headFg, border, align, font, px } sized w x h metres.
     text(o, wm, hm) {
       const ppm = Math.min(o.px || 220, 900 / Math.max(wm, hm)); const key = 't' + JSON.stringify([o, wm, hm]);
