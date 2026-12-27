@@ -72,7 +72,7 @@ export function createStage(sim, missions) {
     return true;
   }
   function restore(id) { const h = home.get(id), n = h?.n; for (const o of h?.twins || []) o.hidden = false; home.delete(id); now.delete(id); walking.delete(id); lent.delete(id); if (!h || !n) return; place(n, ...h.pos); n.zone = h.zone; n.yaw = h.yaw; n.anim = h.anim; n.path = h.path; }
-  return {
+  const stage = {
     get size() { return home.size; },
     update(dt) {
       wait -= dt; if (wait > 0) return; wait = .3; if (walking.size) follow(.3); const a = sim.missions.impl?.active, m = a && mine.get(a.id), k = m ? a.id + ':' + a.index : ''; if (k === key && (!m || ([...now.values()].every((v) => v.done) && ![...home].some(([id, h]) => pick(id) !== h.n)))) return; key = k;
@@ -81,4 +81,6 @@ export function createStage(sim, missions) {
       for (const id in want) { const s = String(want[id]), v = now.get(id); if (v?.done && v.s === s) continue; now.set(id, { s, done: put(id, want[id], m) }); } // somebody whose floor is not built yet arrives when it is
     },
   };
+  // The runner looks for the person right after it announces a step, so everybody has to stand there before that
+  sim.bus.on('mission:step', () => stage.update(1)); return stage;
 }

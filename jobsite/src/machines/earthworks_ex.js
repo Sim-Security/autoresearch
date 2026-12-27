@@ -5,6 +5,7 @@
 import * as THREE from '../../vendor/three.js';
 import { EX, TRUCK } from './earthworks_mesh.js';
 import { aim } from './earthworks_rig.js';
+import { shave } from './earthworks_fleet.js';
 const { sin, cos, abs, min, max, hypot, atan2, acos, sqrt, sign, PI } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), wrap = (a) => atan2(sin(a), cos(a));
 const SPEED = { swing: .85, boom: .42, stick: .62, bucket: 1.25, track: 1.05 }, ACCEL = { swing: .95, boom: 1.9, stick: 2.4, bucket: 5, track: 1.1 };
 export const KEYS = ['x', 'y', 'z', 'yaw', 'pitch', 'roll', 'swing', 'boom', 'stick', 'bucket', 'tl', 'tr', 'fill'];
@@ -77,7 +78,7 @@ export function createExcavator(E, unit) {
     const limit = soft ? .62 : .05; if ((hp > (soft ? .3 : .06) && down && cmd.boom < 0) || (pen > limit && down)) { S.boom = keep.boom; S.stick = keep.stick; S.bucket = keep.bucket; v.boom = max(0, v.boom) * .5; v.stick *= .4; v.bucket *= .5; L.stall = true; L.jack = min(.05, L.jack + dt * .08); pose(S, false); sample(); } else L.jack = max(0, L.jack - dt * .12);
     L.res += ((pen > 0 ? clamp(.12 + pen * 1.15 + (soft ? 0 : .5)) : 0) - L.res) * min(1, dt * 12);
     if (pen > .03 && soft && biting && tick % 3 === 0) {
-      let vol = 0; for (const p of tooth) { const h = H(p.x, p.z), d = h - p.y; if (d > .03) { E.onCut?.(p, d); vol += T().dig(p.x, p.z, .62, min(d * .95, .42)) * .62; } }
+      E.onCut?.(tooth[1], pen); const ux = -sn, uz = cs, vol = shave(E, tooth[1].x, tooth[1].z, ux, uz, .6, .27, tooth[1].y, (tooth[2].y - tooth[0].y) / .84 * sign((tooth[2].x - tooth[0].x) * ux + (tooth[2].z - tooth[0].z) * uz), .42).cut;
       if (vol) { const face = sweep > -.05 ? 1 : .25, room = max(0, 1.12 * EX.capacity - S.fill), take = min(room, vol * face); S.fill += take; L.dug += vol; if (vol - take > .01 && tick % 6 === 0) soil.emit(tooth[1], .02, .5); if (tick % 24 === 0) sim.audio.play('dig', { pos: tooth[1], volume: .7 }); }
     }
   }

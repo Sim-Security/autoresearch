@@ -26,7 +26,7 @@ export default async ({ page, sim, step, shot, log }) => {
   const plan = MISSIONS.filter((m) => !only.length || only.some((o) => m.id.startsWith(o)));
   // ---- everything a mission points at exists, and a person can stand and get there
   const ids = await sim(async (list) => {
-    const s = window.__sim, bad = [], { safeSpot } = await import('/src/apps/map_places.js'); for (const z of new Set(list.flatMap((m) => m.steps.map((q) => q.zone)).filter(Boolean))) s.zones.ensure(z); s.step(2);
+    const s = window.__sim, bad = [], { safeSpot } = await import('/src/apps/map_places.js'); for (const z of new Set(list.flatMap((m) => m.steps.map((q) => q.zone)).filter(Boolean))) s.zones.ensure(z); for (const z of new Set(list.flatMap((m) => m.steps.flatMap((q) => q.ids || [])).map((k) => /^(l[1-6]|b1|icra)-/.exec(k)?.[1]).filter(Boolean))) s.zones.ensure(z); s.step(2);
     for (const m of list) { if (!s.missions.get(m.id)) bad.push('not registered: ' + m.id); if (!s.npc.get(m.giver)) bad.push(m.id + ': no giver ' + m.giver); for (const t of m.learn) if (!s.knowledge.topics.has(t)) bad.push(m.id + ': no topic ' + t);
       for (const [i, q] of m.steps.entries()) { const at = `${m.id} step ${i + 1}: `; if (q.type === 'talk' && !s.npc.get(q.npc)) bad.push(at + 'no person ' + q.npc); if (q.type === 'choice' && q.who && !s.missions.impl.who(q.who)) bad.push(at + 'no person ' + q.who);
         if (q.type === 'use' && !s.interact.get(q.interact)) bad.push(at + 'nothing to use: ' + q.interact); if (q.type === 'app') { const a = s.ui.apps.get(q.app); if (!a || !(a.tasks || []).some((t) => t.id === q.task)) bad.push(at + `no app task ${q.app}/${q.task}`); }

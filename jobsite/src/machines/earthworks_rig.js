@@ -31,10 +31,15 @@ export class Rig {
     face.push = (...a) => { own.push(...a); return face; }; face.pop = () => { own.pop(); return face; }; face.at = (x, y, z, ry, f) => { own.push(x, y, z, ry || 0); f(face); own.pop(); return face; }; Object.defineProperty(face, 'identity', { get: () => own.identity }); Object.defineProperty(face, 'M', { get: () => own.M });
     fn(face); for (const k of [own, all]) k.pop();
   }
+  // Site dirt in the vertex colours: mud up to the knees of the machine, dust on whatever faces the sky, more on what touches soil
+  grime(b) {
+    if (b.mat !== 'paint' && b.mat !== 'metal') return; const at = this.at ||= this.bones.map((o) => { const u = this.units.find((x) => o.name.startsWith(x.id + ':')), n = o.name.slice(u.id.length + 1); return [...u.rest[n], /^(bucket|blade|scoop|drum|w\d|link)$/.test(n) ? 1 : 0]; }), mud = [38, 25, 14], dust = [112, 92, 66];
+    for (let r = 0; r < b.runs.length; r++) { const [from, bone] = b.runs[r], to = b.runs[r + 1]?.[0] ?? b.v, [ox, oy, oz, soil] = at[bone]; for (let v = from; v < to; v++) { const x = b.pos[v * 3] + ox, y = b.pos[v * 3 + 1] + oy, z = b.pos[v * 3 + 2] + oz, up = b.nor[v * 4 + 1] / 127, n = .5 + .5 * Math.sin(x * 3.1 + Math.sin(z * 4.3 + y * 2.2) * 1.9) * Math.sin(z * 2.7 + x * 1.3 + 1.7), low = soil ? .42 : Math.max(0, 1 - y / 1.35), m = Math.min(.82, (low ** 1.25) * (.4 + .75 * n)), d = up > .35 ? .1 + .2 * n : .05 * n; for (let c = 0; c < 3; c++) { let q = b.col[v * 4 + c]; q += (dust[c] - q) * d; q += (mud[c] - q) * m; b.col[v * 4 + c] = q; } } }
+  }
   build(scene) {
     const sim = this.sim; for (const u of this.units) scene.add(u.root); scene.updateMatrixWorld(true); const skeleton = this.skeleton = new THREE.Skeleton(this.bones);
     for (const [key, k] of this.kits) for (const b of k.bufs.values()) {
-      if (!b.v) continue; const g = b.geometry(), si = new Uint16Array(b.v * 4), sw = new Uint8Array(b.v * 4); for (let r = 0; r < b.runs.length; r++) { const [from, bone] = b.runs[r], to = b.runs[r + 1]?.[0] ?? b.v; for (let v = from; v < to; v++) { si[v * 4] = bone; sw[v * 4] = 255; } }
+      if (!b.v) continue; this.grime(b); const g = b.geometry(), si = new Uint16Array(b.v * 4), sw = new Uint8Array(b.v * 4); for (let r = 0; r < b.runs.length; r++) { const [from, bone] = b.runs[r], to = b.runs[r + 1]?.[0] ?? b.v; for (let v = from; v < to; v++) { si[v * 4] = bone; sw[v * 4] = 255; } }
       g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true)); const page = sim.signs.pages.find((p) => p.mat.name === b.mat)?.mat, mat = page || sim.mats.get(b.mat), m = new THREE.SkinnedMesh(g, mat);
       m.name = `earthworks-${key}-${b.mat}`; m.matrixAutoUpdate = false; m.bindMode = 'detached'; m.bind(skeleton, ID); m.castShadow = !page && !mat.transparent && b.mat !== 'emissive'; m.receiveShadow = !mat.isMeshBasicMaterial; if (mat.transparent) m.renderOrder = 2; const u = this.units.find((x) => x.id === key); m.boundingSphere = u ? u.sphere : (this.sphere ||= new THREE.Sphere(new THREE.Vector3(), 60)); scene.add(m); this.meshes.push(m); this.tris += b.i / 3;
     }
@@ -54,7 +59,7 @@ export function plate(k, mat, pts, z0, z1, o = {}) {
 // Round bar along z: pins, bosses, wheels, drums
 export const pin = (k, mat, x, y, z0, z1, r, o = {}) => k.pipe(mat, [x, y, z0], [x, y, z1], r, { caps: true, seg: o.seg || (r > .25 ? 24 : r > .08 ? 12 : 8), ...o });
 // Surface of revolution round the z axis: rows [[z, r], ...]
-export function lathe(k, mat, rows, x, y, z, o = {}) { const g = new THREE.LatheGeometry(rows.map(([a, r]) => new THREE.Vector2(r, a)), o.seg || 20); g.rotateX(Math.PI / 2); if (o.flip) g.scale(1, 1, -1); k.geo(mat, g, x, y, z, o); g.dispose(); }
+export function lathe(k, mat, rows, x, y, z, o = {}) { const g = new THREE.LatheGeometry(rows.map(([a, r]) => new THREE.Vector2(r, a)), o.seg || 20); g.rotateX(Math.PI / 2); if (o.flip) { g.scale(1, 1, -1); const i = g.index.array; for (let n = 0; n < i.length; n += 3) { const t = i[n]; i[n] = i[n + 1]; i[n + 1] = t; } } k.geo(mat, g, x, y, z, o); g.dispose(); }
 // Four-sided loft between two rectangles: [x, y0, y1, z0, z1] rows. Hoods, counterweights, tapered booms
 export function loft(k, mat, rows, o = {}) {
   const pos = [], idx = [], uv = []; const quad = (a, b, c, d) => { const v = pos.length / 3; pos.push(...a, ...b, ...c, ...d); const w = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), h = Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2]); uv.push(0, 0, w, 0, w, h, 0, h); idx.push(v, v + 1, v + 2, v, v + 2, v + 3); };
