@@ -398,6 +398,7 @@ function paintAtlas(size) {
 // ---- things people hold ---------------------------------------------------------------------------------------------------------
 // Tool space: origin at the grip, +Y along the handle toward the thumb, +Z where the knuckles point. Long tools (root: true) are placed by the animation and the hands follow.
 const TOOLS = {
+  radio(g, o) { g.box([0, .005, .004], [.052, .118, .032], { ...o, slot: 'black', bevel: .006 }); g.box([0, .03, .022], [.038, .03, .004], { ...o, slot: 'steel', bevel: .002 }); g.rod([-.016, .062, .004], [-.016, .185, .004], .005, .0035, { ...o, slot: 'black' }); g.rod([.014, .062, .004], [.014, .078, .004], .008, .008, { ...o, slot: 'body' }); },
   hammer(g, o) { g.rod([0, -.11, 0], [0, .1, 0], .0155, .0135, { ...o, slot: 'body', seg: 10 }); g.rod([0, .1, 0], [0, .215, 0], .0105, .0095, { ...o, slot: 'steel' }); g.rod([0, .222, -.012], [0, .222, .052], .0135, .0135, { ...o, slot: 'steel', seg: 10 }); g.rod([0, .222, .044], [0, .222, .058], .0165, .0165, { ...o, slot: 'steel', seg: 10 }); for (const x of [-.009, .009]) { g.rod([x * .4, .224, -.012], [x, .218, -.05], .0085, .006, { ...o, slot: 'steel', seg: 6 }); g.rod([x, .218, -.05], [x * 1.3, .2, -.078], .006, .003, { ...o, slot: 'steel', seg: 6 }); } },
   drill(g, o, bit = .12) { g.box([0, -.015, -.002], [.033, .115, .042], { ...o, slot: 'black', rot: [.12, 0, 0], bevel: .012 }); g.box([0, -.092, .006], [.07, .05, .108], { ...o, slot: 'black', bevel: .01 }); g.box([0, -.066, .006], [.064, .014, .1], { ...o, slot: 'body', bevel: .004 }); g.rod([0, .068, -.078], [0, .068, .075], .032, .031, { ...o, slot: 'body', seg: 12 }); g.rod([0, .068, -.088], [0, .068, -.076], .024, .032, { ...o, slot: 'black', seg: 12 }); g.rod([0, .068, .075], [0, .068, .092], .031, .024, { ...o, slot: 'black', seg: 12 }); g.rod([0, .068, .092], [0, .068, .128], .02, .013, { ...o, slot: 'steel', seg: 10 }); g.rod([0, .068, .128], [0, .068, .128 + bit], .0045, .0035, { ...o, slot: 'steel', seg: 6 }); g.box([0, .022, .024], [.012, .026, .012], { ...o, slot: 'body' }); },
   screwgun(g, o) { TOOLS.drill(g, o, .035); g.rod([0, .068, .118], [0, .068, .15], .012, .009, { ...o, slot: 'body', seg: 10 }); },
@@ -429,7 +430,7 @@ const TOOLS = {
 };
 const ROOTED = new Set(['tablet', 'clipboard', 'shovel', 'broom', 'roller', 'remote', 'box', 'lumber', 'studs', 'pipe', 'rebar']);
 export const TOOL_NAMES = Object.keys(TOOLS);
-function buildTool(name) { const g = new Sculpt(1), b = B.toolR; TOOLS[name](g, { skin: [b, b, 1] }); return g.geometry(); }
+function buildTool(name) { if (!TOOLS[name]) { console.warn(`people: there is no tool called "${name}"`); name = 'radio'; } const g = new Sculpt(1), b = B.toolR; TOOLS[name](g, { skin: [b, b, 1] }); return g.geometry(); }
 // Which tool goes with which task, by trade
 const pick = (map) => (trade) => map[trade] ?? map._;
 const TOOL_FOR = {
