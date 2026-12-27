@@ -13,7 +13,7 @@ Chippy | @trade-formwork | A carpenter. You will hear it more in Canada than in 
 Gang box = job box | A big lockable steel box for tools. It belongs to one crew, so ask before you move it, and never park one in an exit route.
 Sea can = container | A steel shipping container used for storage on site. Check that the ground under it can take the load and that water does not pond around the doors.
 Go-back | @process-punch-list | Work a crew has to return for after it moved on, such as one missing hanger or a box behind the wrong stud. Go-backs cost far more than doing it once, so clear them before the lift or the ceiling grid arrives.
-Punch out | @process-punch-list | To finish and correct every item on the deficiency list for a room, so nobody has to open it again.
+Punch out = punch | @process-punch-list | To finish and correct every item on the deficiency list for a room, so nobody has to open it again.
 Make-ready | @schedule-lookahead | Removing whatever blocks a task before its start date: material, access, drawings, inspections, the crew ahead. Most of a coordinator's week is make-ready work.
 Hold the line | @process-layout | Build exactly to the marked line or elevation and do not let the work drift. In a schedule meeting it means the date does not move.
 Shoot elevation = shoot grade | @process-layout | Measure a height with a laser or level from a known benchmark. "Shoot the slab at grid C4" means go and check how high it really is.
@@ -53,7 +53,7 @@ Lunch and learn | A short talk by a supplier over lunch. Useful, but a sales tal
 RFI = request for information | @process-rfi | A written question to the designers about something missing, unclear or in conflict. A good one covers one issue, shows the location, proposes an answer and says when the answer is needed.
 ASI = architect's supplemental instructions | @process-change-order | A written instruction from the architect that clarifies or slightly changes the work with no change in price or time. If you think it does cost something, say so in writing before you build it.
 SI = supplemental instruction, site instruction | @process-change-order | The Canadian cousin of the ASI: an instruction from the consultant that does not change price or time. Some firms also call their own written orders to trades site instructions, so check who signed it.
-CCD = construction change directive, change directive | @process-change-order | An order signed by the owner to do changed work now and settle the price later. Track the labour and material every day, because those records become the price.
+CCD = construction change directive | @process-change-order | An order signed by the owner to do changed work now and settle the price later. Track the labour and material every day, because those records become the price.
 CCN = contemplated change notice, proposal request | @process-change-order | The consultant asks what a possible change would cost. It is a request for a price, not permission to do the work.
 PCO = potential change order | @process-change-order | An entry in the contractor's log for something that may become a change. Log it the day you hear about it, even without a price.
 COR = change order request | @process-change-order | The priced package the contractor sends to the owner: scope, quotes, markup, days and backup. When it is signed it becomes a change order.
@@ -96,15 +96,21 @@ Scope of work | @cost-bid-levelling | The part of a subcontract that says what a
 RCP | @doc-drawings | Short for reflected ceiling plan. When a room gets crowded overhead, ask for the latest RCP and check that lights, grilles, sprinklers and booms still fit the grid.
 Reflected ceiling plan | @doc-drawings | A plan of the ceiling drawn as if the floor were a mirror, so left and right match the floor plan. It shows grid, lights, diffusers, sprinkler heads and access panels.
 NIC = not in contract | @doc-drawings | Marks something that is shown but is not part of the contractor's work. Ask who does have it and what they need from you.
-OFCI = owner furnished, contractor installed | @process-procurement | The owner buys it and the contractor installs it. Someone still has to receive it, store it, check it and know its power and water needs.
-CFCI = contractor furnished, contractor installed | @process-procurement | The contractor buys it and installs it. This is the normal case, and drawings only spell it out where equipment lists mix several owners.
-OFOI = owner furnished, owner installed | @process-procurement | The owner buys it and puts it in. The contractor still provides the space, the backing and the services it plugs into.
+OFCI = owner furnished contractor installed | @process-procurement | The owner buys it and the contractor installs it. Someone still has to receive it, store it, check it and know its power and water needs.
+CFCI = contractor furnished contractor installed | @process-procurement | The contractor buys it and installs it. This is the normal case, and drawings only spell it out where equipment lists mix several owners.
+OFOI = owner furnished owner installed | @process-procurement | The owner buys it and puts it in. The contractor still provides the space, the backing and the services it plugs into.
 TYP = typical | @doc-drawings | One detail applies everywhere the same condition occurs. If a spot looks different, do not assume that it is typical.
 UNO = unless noted otherwise | @doc-drawings | The general rule applies until a note on that sheet says something else.
 NTS = not to scale | @doc-drawings | Do not measure from this drawing. In practice, never scale any drawing: use the written dimensions or ask.
 VIF = verify in field | @doc-drawings | Measure the real thing before you order or cut. It hands the risk of a wrong dimension to whoever skips the measurement.
 AFF = above finished floor | @doc-drawings | The height above the finished floor surface, not above the bare slab. On floors with thick tile or a topping the difference is enough to spoil a row of outlets.
 TOS = top of steel, top of slab | @doc-drawings | The elevation of the upper surface of a beam or slab. The abbreviation has two meanings, so check the legend on that sheet.
+CL = centreline | @doc-drawings | A dimension to the middle of a thing, such as a column or a pipe. Half of the mistakes with it come from measuring to the face.
+SIM = similar | @doc-drawings | The detail is nearly right for this place, with a difference that you have to find. Ask if the difference is not obvious.
+Clear opening | @doc-drawings | The free width or height you can really pass through, with frame and hardware taken off. Beds, magnets and lifts care about this number and not about the door size.
+Quantity takeoff = takeoff | @cost-forecast | Measuring amounts from the drawings: square metres of board, metres of pipe, tonnes of rebar. Do a rough one yourself before you trust any delivery count.
+Turnover package | @process-closeout | The folder for one system or area at handover: tests, as-builts, manuals, warranties, keys. Build it as the work gets done, floor by floor.
+Closeout | @process-closeout | Everything between the last big trade and the last payment: deficiencies, documents, training, permits, keys. It starts at the first submittal, whatever people say.
 
 # Contracts and money @role-project-manager
 GMP = guaranteed maximum price | @contract-types | A ceiling on what the owner pays unless the scope changes. Costs above it belong to the contractor. This tower has a GMP of $186.0M.
@@ -163,6 +169,11 @@ Substantial completion = substantial performance | @process-closeout | The point
 Ready-for-takeover | @process-closeout | A milestone in the Canadian CCDC 2 (2020) contract that comes after substantial performance and needs things like occupancy, manuals and training. The one-year warranty starts there.
 Final completion | @process-closeout | Every deficiency closed and every document handed over, so the last money can be released.
 Warranty period | @process-closeout | The time, often one year, when the contractor must fix defects at no cost. The contract says what day it starts, so write that date on the handover papers.
+Builder's risk = course of construction insurance | @contract-types | Insurance for the building itself while it is under construction, such as after a fire or a flood. Report damage right away, because late reports are a reason to refuse a claim.
+Joint check | @cost-progress-claim | A payment made out to a subcontractor and its supplier together, so that the supplier surely gets paid.
+Unit rate | @cost-change-pricing | A price for one unit of work, such as one metre of pipe in place. Agree on rates for likely extras before you need them.
+Flow-down | @contract-types | A subcontract clause that binds the trade to the same rules as the main contract, such as notice periods and safety duties.
+Entitlement | @contract-delay-notice | Whether you have a right to more time or money at all. Settle that before you argue about how much.
 
 # Schedule @role-scheduler
 Critical path | @schedule-critical-path | The longest chain of linked activities from now to the finish. If any one of them slips a day, the end date slips a day.
@@ -203,6 +214,11 @@ S-curve | @cost-forecast | A graph of cumulative cost or progress. Slow at the s
 Weather day | @contract-delay-notice | A day lost to weather. The schedule should already include the normal number for the season, so only days beyond that can support a claim.
 Long-lead item | @process-procurement | Anything that takes months to arrive: switchgear, elevators, air handlers, curtain wall. It often controls the schedule before a single worker is on site.
 Lead time | @process-procurement | The time from order to delivery. Add the submittal review before it and the shipping and checking after it.
+Float | @schedule-float | Spare time before an activity delays something else. People usually mean total float. Zero means critical.
+Handoff | @schedule-lookahead | One crew passing an area to the next, clean, complete and checked. Most lost hours on a floor are lost between two trades, not inside one.
+Phasing | @schedule-logic | Splitting the job into parts that are built and opened in a set order, so that the hospital can keep working next door.
+Just-in-time delivery = JIT | @role-superintendent | Material that arrives when the crew needs it and goes straight to its place. It saves space and punishes bad planning.
+Swing space | @role-superintendent | A temporary place to move people or a department while their own area is under construction.
 
 # Safety @role-hse
 JHA = job hazard analysis, JSA | @safety-flha | A step-by-step list of a task, what could hurt somebody at each step and how that is controlled. It is written before the task starts.
@@ -246,6 +262,12 @@ Lift plan | @safety-lifting | The page that shows load weight, radius, rigging, 
 Working load limit = WLL | @safety-lifting | The heaviest load a sling, shackle or hook may carry. The sling angle changes it, so the number on the tag is only the start.
 Tag line | @safety-lifting | A rope on a crane load that lets a person on the ground keep it from spinning. Never wrap it around your hand.
 Scaffold tag | @trade-scaffold | A tag at the access point that says whether a scaffold is safe to use, limited or closed. No green tag, no climbing.
+WHMIS | @role-hse | The Canadian system for hazardous products at work: labels, safety data sheets and training. The United States has the Hazard Communication Standard for the same purpose.
+EMR = experience modification rate | @safety-incident | A number that insurers in the United States use to compare a company's injury costs with its peers. Below 1.0 is better than average.
+Respirator fit test | @role-hse | A test that shows if a tight mask really seals on this person's face. A beard breaks the seal, whatever the mask costs.
+Benching and sloping | @safety-excavation | Cutting the sides of an excavation back in steps or at an angle so that they cannot fall in. How steep depends on the soil, and water makes it worse.
+Limits of approach | @role-hse | The closest that a person, boom or load may come to a live power line. The distance grows with the voltage, so ask the utility for the number.
+Clearance height | @safety-fall-protection | The free space that a falling worker needs below the anchor before the lanyard has stopped the fall. Add up the parts before you choose the gear.
 
 # Hospital and infection control @process-icra
 ICRA = infection control risk assessment | @process-icra | A form that compares the type of work with the patients nearby and sets the precautions: barriers, negative air, cleaning. Infection prevention signs it before work starts.
@@ -278,6 +300,9 @@ Five-gauss line | @trade-medical-equipment | The boundary around an MRI where th
 Pneumatic tube | @trade-low-voltage | A network of tubes that shoots samples and medicine around the hospital. The bends are wide, so its route needs space early.
 Ligature-resistant | @trade-doors | Hardware and fittings made so that nothing can be tied to them, used in mental health rooms. An ordinary screw or handle in one of these rooms is a serious deficiency.
 Terminal clean | @process-icra | The full cleaning of a room before patients use it. After it, nobody opens a ceiling tile without permission.
+Air scrubber | @process-icra | A portable HEPA fan that cleans the air inside a room and blows it back in. A negative air machine sends it outside the work area instead.
+Hard barrier | @process-icra | A sealed temporary wall of studs and board between construction and patients. It often needs a fire rating, so check before you build it from plywood.
+Compartment | @safety-emergency | A part of a hospital floor behind smoke or fire barriers where patients can be moved to safety without leaving the floor.
 
 # Earth and foundations @trade-earthworks
 Geotechnical report = soils report | A study of the ground: soil layers, water level, bearing capacity. It tells you what to expect. When the digging shows something else, give notice.
@@ -297,6 +322,9 @@ Footing | @trade-concrete | The wide concrete base that spreads the load of a co
 Raft slab = mat foundation | @trade-concrete | One thick slab under the whole building that spreads all the loads together.
 Catch basin | @trade-site-utilities | A drain in the ground that collects surface water. Protect it during construction, or the mud ends up in the city's pipes.
 Silt fence | A fabric fence that keeps muddy water on the site. It only works if the bottom edge is buried.
+Cut and fill | Moving soil from the high spots to the low ones. If the two amounts match, few trucks leave the site.
+Swell | The extra volume of soil once it is dug. A hole of 100 cubic metres can fill trucks with 125.
+Frost depth = frost line | How deep the ground freezes in winter. Footings go below it, and fresh subgrade needs insulation until it is covered.
 
 # Concrete and formwork @trade-concrete
 Pour = placement | @process-pre-pour | Placing concrete. Pour 14 on Level 6 is 210 cubic metres, which is about 26 trucks of 8 cubic metres.
@@ -345,6 +373,8 @@ Punching shear | The tendency of a column to push through a flat slab. It is why
 Grout | A flowing cement mix that fills gaps, such as under a steel base plate. It has to be placed before the full load comes on.
 Placing boom | @machine-concrete-pump | The arm of a concrete pump that swings the hose over the pour. Keep it far away from power lines.
 Washout | @trade-concrete | The lined place where trucks and pumps rinse out. The water is caustic and must not reach a drain.
+Drop panel | The thicker part of a slab around a column that helps to carry the load into it.
+Bulkhead form = stop end | @trade-formwork | The vertical form that closes the end of a pour. Rebar passes through it, so the next pour is tied to this one.
 
 # Structural steel @trade-structural-steel
 Anchor rod = anchor bolt | @process-anchor-rod-survey | A threaded rod cast into the foundation that holds down a column. Survey it before the steel ships, while moving it is still possible.
@@ -369,6 +399,9 @@ Topping out | @role-superintendent | The day the highest piece of structure goes
 Mill certificate = mill test report | The steel mill's paper that lists the strength and chemistry of a batch.
 SFRM = spray fireproofing | @trade-fireproofing | A sprayed coating that keeps steel cool long enough in a fire. Other trades knock it off, so patch it before the ceiling closes.
 Intumescent coating | @trade-fireproofing | A paint that swells into a thick insulating char in a fire. It is used where the steel stays visible, and its thickness is measured.
+Dead load and live load | Dead load is the weight of the building itself. Live load is people, beds, equipment and stored material, and that is the part a site can overdo.
+Load path | The way that weight travels from a floor down to the soil. Cut one part of it, and the load goes looking for another way.
+Bay | The area between four columns. On this tower one bay is 9 m by 9 m.
 
 # Envelope and roof @trade-curtain-wall
 Abutment | @trade-masonry | The part of a structure that takes the push or weight at the end of a bridge or arch. On a roof, the place where the membrane meets a wall, which is a favourite spot for leaks.
@@ -428,9 +461,13 @@ Mock-up | @process-mockup | A full-size sample of a room or wall that everyone r
 Above-ceiling inspection | @process-above-ceiling | The last check of everything over the ceiling before tiles go in: hangers, insulation, firestop, labels, access.
 In-wall inspection | @process-in-wall-inspection | The check of pipe, wire, boxes, backing and insulation before the second side of the wall is boarded.
 Final clean | @process-closeout | The last cleaning before handover, done after the dusty work stops for good.
+Furring | @trade-steel-studs | Thin framing fixed to a wall or ceiling so that board can be attached or pipes can hide behind it.
+Demising wall | @trade-steel-studs | A wall between two tenants or departments. It usually goes up to the slab and has a sound or fire rating.
+Chase | @trade-steel-studs | A hollow space between two walls for pipes and ducts. Check the width against the largest pipe with its insulation and its fittings.
+Demo = demolition | @trade-labour | Taking out what is there. In a hospital it starts with finding out what is live, what contains asbestos and who is on the other side.
 
 # Mechanical and plumbing @trade-hvac
-MEP = mechanical, electrical and plumbing | @process-mep-coordination | All the building services together. In a hospital they take up most of the ceiling and a very large share of the budget.
+MEP = mechanical electrical and plumbing | @process-mep-coordination | All the building services together. In a hospital they take up most of the ceiling and a very large share of the budget.
 AHU = air handling unit | The big box with fans, filters and coils that supplies conditioned air. Too large for a normal door, so its route into the building is planned at the start.
 RTU = rooftop unit | A packaged air unit that sits on the roof on a curb.
 FCU = fan coil unit | A small unit with a fan and a coil that heats or cools one room. It needs power, piping, a drain and a way in to change the filter.
@@ -466,7 +503,7 @@ Brazing | @trade-medical-gas | Joining copper with a filler metal that melts abo
 Nitrogen purge | @process-nitrogen-purge | Running nitrogen through copper pipe while it is brazed so that no black scale forms inside. Scale in an oxygen line can end up in a patient.
 Flushing | @process-flushing | Running water through new pipe at speed until dirt and debris are gone. Dirty water kills control valves and pump seals.
 Balancing valve | @process-balancing | A valve that sets the water flow through one branch. Leave it alone after the balancer has marked it.
-TAB = testing, adjusting and balancing | @process-balancing | Measuring and setting air and water flows until each room gets what the design asks for. It needs finished ceilings, clean filters and working controls.
+TAB = testing adjusting and balancing | @process-balancing | Measuring and setting air and water flows until each room gets what the design asks for. It needs finished ceilings, clean filters and working controls.
 BAS = building automation system, BMS | @trade-controls | The computer system that runs and monitors heating, cooling and room pressure. Nothing can be commissioned until its points are checked.
 Sequence of operations | @trade-controls | The written description of how a system should behave: when the fan starts, what happens when a filter clogs. Commissioning tests against it, line by line.
 Point-to-point check | @trade-controls | Proving that every sensor and valve is wired to the right spot on the screen. Crossed wires show up here, if somebody looks.
@@ -478,6 +515,9 @@ Sprinkler head | @trade-sprinkler | The part that opens in a fire. Do not paint 
 Standpipe | @trade-sprinkler | A vertical pipe with hose valves for the fire department. During construction it has to climb with the building.
 Fire department connection = siamese | @trade-sprinkler | The inlet on the outside wall where the fire truck pumps water in. Never block it with a fence or a pallet.
 Pre-action system | @trade-sprinkler | Sprinkler pipe that stays dry until a detector also senses fire. Used where an accidental leak would be a disaster, such as over an MRI or a data room.
+HVAC = heating ventilation and air conditioning | The systems that heat, cool, filter and move air. In a hospital they also control where germs can go.
+Humidifier | Adds moisture to supply air, for comfort and to limit static electricity in operating rooms. It needs clean steam, a drain and room for the duct to dry behind it.
+Isolation valve | @trade-pipefitting | A valve that lets you shut off one branch and not the whole floor. If it is buried above a hard ceiling, you will drain the floor anyway.
 
 # Electrical and low voltage @trade-electrical
 Switchgear | @process-procurement | The large cabinets that receive the main power and protect the feeders. Ours is a 52-week item, and nothing gets permanent power before it lands.
@@ -504,6 +544,8 @@ Low voltage | @trade-low-voltage | Data, nurse call, security, audio and similar
 IDF and MDF | @trade-low-voltage | The telecom rooms. The main one is the MDF and each floor has an IDF. They need cooling, power and a clean room early.
 Fire alarm verification | @trade-low-voltage | Testing every device and what it triggers, with a signed report. No verification, no occupancy.
 Device | A switch, outlet, sensor or detector. "Devices are in" means that the wall is finished.
+Load transfer test | A test that cuts normal power and shows that the generator picks up each branch in time. Plan it with everyone who works on that power.
+Dome light | @trade-low-voltage | The light over a patient room door that shows who called. It is part of the nurse call system and needs a clear view down the corridor.
 
 # Quality and inspection @role-qaqc
 QA and QC = quality assurance, quality control | @process-itp | QA is the system that makes good work likely. QC is checking the work itself.
@@ -522,6 +564,8 @@ Special inspection = third-party inspection | @process-inspections | Testing by 
 Cover-up = closing in | @process-in-wall-inspection | Hiding work behind board, ceiling, insulation or concrete. Never cover anything before its inspection is signed.
 Occupancy permit = certificate of occupancy | @process-closeout | Permission from the authority to use the building. Without it the hospital cannot move in, even if everything looks finished.
 First work in place = first delivered unit | @process-mockup | The first real piece of a new type of work, checked and agreed before the rest follows. It sets the standard for the job.
+Field report = site observation report | @role-qaqc | The designer's notes from a site visit. Answer each point with a date and a photo, or it will come back at closeout.
+Traceability | @process-inspections | Being able to show which certificate belongs to which piece, such as a pipe, a bolt lot or a load of concrete.
 
 # People and meetings @role-superintendent
 GC = general contractor | @trade-gc | The company that holds the contract with the owner, plans the work, hires the trades and answers for the whole site.
@@ -535,12 +579,14 @@ Journeyperson = journeyman | A fully qualified tradesperson. Apprentices work un
 Consultant = design team | @trade-consultant | The architects and engineers. They design, answer questions and review the work. They do not direct the trades.
 Engineer of record = EOR | @trade-consultant | The engineer who signed and sealed the design of a system. Only this person can approve a change to it.
 Owner's representative | @trade-owner | The person who speaks for the client. On this job that is Ruth Calloway. Nurses and doctors may ask for changes, but only she can order one.
-OAC meeting = owner, architect, contractor meeting | @process-meeting-oac | The regular meeting of the three main parties. It covers schedule, open questions, changes and decisions the owner has to make.
+OAC meeting = OAC | @process-meeting-oac | The regular meeting of owner, architect and contractor. It covers schedule, open questions, changes and decisions the owner has to make.
 Coordination meeting | @process-meeting-coordination | The weekly meeting where forepersons agree on who works where and in which order.
 Pre-installation meeting = pre-con | @process-meeting-preinstall | A meeting before a new type of work starts, about sequence, quality, weather limits and hold points.
 Commissioning agent = CxA | @trade-commissioning | An independent expert who plans and witnesses the tests of the building systems for the owner.
 Signal person | @trade-crane-rigging | The trained person who gives the crane operator directions by hand or radio. One at a time, and anyone may give the stop signal.
 Rigger | @trade-crane-rigging | The trained person who attaches a load to the hook and checks the slings.
+Shop steward = union steward | The worker chosen by the union to speak for its members on site. Meet this person before you need them.
+Point person | The one name to call about a subject. If a task has three, it has none.
 
 # Machines and tools @trade-crane-rigging
 Tower crane | @machine-tower-crane | The fixed crane that serves the whole tower. Everybody wants it, so its schedule is a trade in itself.
@@ -559,6 +605,9 @@ Skid steer | @machine-skid-steer | A small, quick loader that turns on the spot.
 Powder-actuated tool | @role-hse | A tool that fires a pin into steel or concrete with a small charge. It needs a trained user, eye and ear protection, and nobody behind the wall.
 Laser level | @trade-survey | A tool that throws a level line or plane around a room. Check it against a benchmark, because a dropped laser still looks right.
 Total station | @trade-survey | A survey instrument that measures angles and distances. The robotic kind lets one person set out hundreds of hanger points from the model.
+Boom pump | @machine-concrete-pump | A truck with a folding arm that pumps concrete to where it is placed. It needs room for its outriggers and firm ground under every pad.
+Pallet jack | @trade-labour | A small hand truck that lifts pallets. Good on a flat slab, useless on gravel, and heavy enough to go through a floor cover.
+Drywall lift | @trade-drywall | A crank stand that holds a sheet of board against the ceiling so that one person can fix it.
 
 # Models and coordination @role-vdc
 BIM = building information modelling | @process-clash-resolution | A 3D model with data in it: sizes, types, systems. The model is only useful if the field builds what it shows.

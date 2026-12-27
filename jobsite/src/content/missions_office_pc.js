@@ -1,0 +1,350 @@
+// Project Coordinator, eight missions. The player is the second coordinator, working beside Jun Park.
+// The thread through all of them: paper is only useful when it matches the floor and reaches the person who builds from it.
+import { talk, opt, OFFICE } from './missions_office_kit.js';
+
+const role = 'project-coordinator', L3 = 9, L4 = 13.5, L5 = 18, B1 = -4.5;
+
+const missions = [
+  // ------------------------------------------------------------------------------------------------------------------- 1
+  { id: 'pc-1-first-day', role, order: 1, title: 'First day in the trailer', time: '07:00', giver: 'pc-jun', mins: 10,
+    brief: 'Eighteen open questions, twenty-three submittals and one tired colleague. Dana wants one thing from your first morning: tell her something she does not know.',
+    learn: ['process-email-triage', 'process-rfi', 'process-document-control'], kpi: { team: 1 },
+    steps: [
+      { ...OFFICE, text: 'Walk from the gate to the site office' },
+      { type: 'talk', npc: 'pc-jun', dialogue: 'mo-pc1-jun', text: 'Meet Jun Park, your fellow coordinator' },
+      { type: 'app', app: 'inbox', task: 'triage-inbox', text: 'Sort the morning inbox: twelve messages, ten minutes' },
+      { type: 'choice', text: 'A driver holds out a delivery slip: 24 door frames for Level 3. His engine is running at Gate A and the next truck is behind him. You are alone in the trailer.', options: [
+        opt('Walk out with him, count the frames, look at the corners, then sign', 'Six minutes. Two frames have crushed corners, so you write that on the slip and he initials it. Now it is the supplier\'s problem and not yours.', { quality: 2, cost: 1 }, true),
+        opt('Sign it "received, not inspected" so the gate clears, and check after lunch', 'The gate clears. After lunch two frames are bent, and the supplier says they were fine on the truck. Those three words rarely win that argument.', { schedule: 1, cost: -2 }),
+        opt('Send him up to Level 3 to find whoever ordered them', 'He leaves the truck running and wanders through a hard hat area in running shoes. Omar brings him back. The gate is blocked for forty minutes.', { schedule: -2, safety: -1 }),
+      ] },
+      { type: 'goto', text: 'Climb to Level 4, north corridor', at: [14, L4, 11.55], r: 4, hint: 'In by the main entrance, then up stair B. The corridor runs along the north side.' },
+      { type: 'use', interact: 'l4-board', text: 'Read the coordination board' },
+      { type: 'talk', npc: 'super-ray', dialogue: 'mo-pc1-ray', text: 'Ask Ray what he would look at' },
+      { type: 'inspect', text: 'Find two things up here that are not right', ids: ['l4-duct-low', 'l4-tray-drain', 'l4-vav-access', 'l4-head-duct', 'l4-copper-strut'], need: 2 },
+      { type: 'choice', who: 'pm-dana', text: 'Dana phones. "I go into a mediation in four minutes. One thing I don\'t know. Go."', options: [
+        opt('"The new duct on Level 4 hangs low, right where RFI-0412 is open. The answer may be out of date before it arrives."', '"That I did not know. Tell Viktor before anyone sizes anything. Good first morning."', { team: 2, schedule: 1 }, true),
+        opt('"I have a list of twelve items. I can read it to you."', '"Send me the list. Now pick one." You hear a door close. She has a feeling that something is wrong up there, and no idea what.', { team: -1 }),
+        opt('"The floor is busy and the crews seem motivated. Nothing serious."', '"Then you walked past something. Go back up after lunch and look at the ceiling." She is not angry. She is right.', { team: -1, quality: -1 }),
+      ] },
+      { type: 'quiz', text: 'One question before lunch', ids: ['q-inbox-1'] },
+    ],
+    debrief: 'A coordinator moves information to the person who can act on it. That is why you check the truck before you sign, answer the message that stops a crew first, and give Dana one fact with a consequence instead of a list. Anyone can report that a floor is busy. The useful sentence is: this is wrong, it matters because of that, and this person needs to know.' },
+
+  // ------------------------------------------------------------------------------------------------------------------- 2
+  { id: 'pc-2-rfi-0412', role, order: 2, title: 'Nine days open', time: '08:15', giver: 'me-coord-viktor', mins: 10,
+    brief: 'RFI-0412 asks how a duct, a drain and a cable tray fit in the same ceiling. Nobody has answered. Go and look at the real thing, then find out who is waiting for whom.',
+    learn: ['process-rfi', 'process-clash-resolution', 'process-meeting-coordination'], kpi: { schedule: 1 },
+    steps: [
+      { type: 'note', title: 'RFI-0412, page one', text: 'Level 4 north corridor, grid 4. Sent 23 September, due 2 October. The system has sent two reminders. Six sheet metal workers, two rented lifts and a finished pipe rack are waiting for one drawing.' },
+      { type: 'goto', text: 'Go to the clash at grid 4, Level 4', at: [30, L4, 11.55], r: 4, hint: 'North corridor. The main duct stops in mid-air. That is the place.' },
+      { type: 'use', interact: 'l4-tablet', text: 'Hold the model up against the ceiling' },
+      { type: 'inspect', text: 'Find what does not match the model', ids: ['l4-duct-low', 'l4-tray-drain'], need: 2 },
+      { type: 'talk', npc: 'vdc-sam', dialogue: 'mo-pc2-sam', text: 'Ask Sam which number is right' },
+      { type: 'talk', npc: 'me-coord-viktor', dialogue: 'mo-pc2-viktor', text: 'Ask Viktor what the engineer still needs' },
+      { type: 'app', app: 'rfi', task: 'chase', text: 'Chase RFI-0412 properly' },
+      { type: 'choice', who: 'eng-priya', text: 'Priya phones ten minutes later. "Fine, 1,200 by 350 works. I will write it up when I am back at my desk." Ben\'s shop needs a size before it can cut anything.', options: [
+        opt('Email her own words back to her now, and ask for one reply before the shop cuts', 'She answers "Yes, confirmed" from her phone in the elevator. Eleven words, and the shop has something to stand on. The formal answer follows.', { schedule: 2, quality: 1 }, true),
+        opt('Release the shop. The engineer said it, and you wrote down the time', 'They cut. Two days later the written answer says 1,250 by 350, because she checked the airflow. Three fittings go in the bin.', { schedule: 1, cost: -2 }),
+        opt('Wait for the formal answer. A phone call is not a document', 'Correct, and it costs two days. She had already decided. All she needed was an easier way to say so in writing.', { quality: 1, schedule: -2 }),
+      ] },
+      { type: 'choice', who: 'l4-tin-a', text: 'Dom from sheet metal has a lift and four free hours. "I hang the next length at the height on the drawing, finger tight. If it moves, it moves."', options: [
+        opt('Send him to the south corridor, where the branches are clear to hang', '"Fair enough. Tell my boss it was your idea." Four hours of duct that stays up, and nobody works under an open question.', { schedule: 2, team: 1 }, true),
+        opt('Let him hang it loose. Better than standing around', 'Finger tight becomes full tight, because loose duct over people is not allowed. On Thursday the size changes and it all comes down.', { schedule: -1, cost: -2 }),
+        opt('Tell him to wait near the lift, the answer could come any minute', 'It does not come any minute. Four hours of a skilled crew, spent watching a ceiling. He remembers that longer than you do.', { team: -2, schedule: -1 }),
+      ] },
+      { type: 'quiz', text: 'What did the thread teach you?', ids: ['q-office-rfi-ball', 'q-bim-1'] },
+    ],
+    debrief: 'The engineer had asked for one measurement on 30 September, and the site answered with automatic reminders. A strong coordinator reads the whole thread, gets a tape on the pipe the same hour, and sends back a sketch that can be approved with one word. Until the answer is in writing, nobody hangs in front of it, and everybody it stops gets other work. Chasing is not sending more emails. It is removing the reason the other person cannot answer.' },
+
+  // ------------------------------------------------------------------------------------------------------------------- 3
+  { id: 'pc-3-paper-against-steel', role, order: 3, title: 'Paper against steel', time: '09:30', giver: 'pc-jun', mins: 9,
+    brief: 'Shop drawings for three fire doors are on your desk. Jun has checked the cover sheet. Before Kestrel Vale stamps it, check it against the walls that are already standing.',
+    learn: ['process-submittals', 'trade-doors', 'trade-steel-studs'], kpi: { quality: 1 },
+    steps: [
+      { type: 'talk', npc: 'pc-jun', dialogue: 'mo-pc3-jun', text: 'Get the door submittal from Jun' },
+      { type: 'goto', text: 'Go up to Level 3, north corridor', at: [9.5, L3, 11.55], r: 4, hint: 'Stair B or stair A, two floors up from the entrance.' },
+      { type: 'use', interact: 'l3-read-layout', text: 'Read the layout marks on the floor' },
+      { type: 'talk', npc: 'fc-mateo', dialogue: 'mo-pc3-mateo', text: 'Borrow Mateo and his tape' },
+      { type: 'inspect', text: 'Compare the framed doors with the layout', ids: ['l3-door-offset'], need: 1 },
+      { type: 'talk', npc: 'dry-tasha', dialogue: 'mo-pc3-tasha', text: 'Ask Tasha how thick her walls really are' },
+      { type: 'app', app: 'submittals', task: 'review-shop', text: 'Review the door shop drawing' },
+      { type: 'choice', text: 'The door supplier calls. "Our shop slot is Thursday. Miss it and you wait two weeks. Just stamp it and send it on, we will catch the small stuff in the next round."', options: [
+        opt('Return it today with every mark, stay on the phone while they fix it, and ask them to hold the slot until tomorrow noon', 'They grumble, then hold it. The corrected sheets are with the architect tomorrow morning. One round instead of three.', { quality: 2, schedule: 1 }, true),
+        opt('Stamp it and send it to the architect, with your marks as notes for him', 'Tomas sends it back in ten days: "Why am I checking your dimensions?" The slot is gone, and so is some of his patience.', { quality: -1, schedule: -1 }),
+        opt('Release it to the shop now. Every week counts, and frames can be adjusted', 'Welded steel frames cannot be adjusted. Three of them arrive 32 mm too narrow for the wall, with the wrong label on them.', { schedule: 1, cost: -2, quality: -2 }),
+      ] },
+      { type: 'quiz', text: 'What did your stamp just promise?', ids: ['q-office-stamp'] },
+    ],
+    debrief: 'The drawing was tidy, complete and wrong. It was made before RFI-0414 changed the wall, and only the floor could tell you that. A good submittal review puts three things side by side: the shop drawing, the contract documents and the real wall. The supplier\'s deadline is real too, so do not just say no. Return clear marks the same day and stay on the phone. Fast and careful is possible when you do the checking before the clock gets loud.' },
+
+  // ------------------------------------------------------------------------------------------------------------------- 4
+  { id: 'pc-4-wrong-revision', role, order: 4, title: 'The print in his back pocket', time: '10:30', giver: 'super-ray', mins: 10,
+    brief: 'Level 4 was reissued as revision 4. Forty people got an email. One of them is snapping lines right now from a print that has been in his pocket since September.',
+    learn: ['process-document-control', 'process-change-order', 'trade-survey'], kpi: { quality: 1 },
+    steps: [
+      { type: 'note', title: 'Yesterday, 17:52', text: 'To: everyone. Subject: "Level 4 rev 4 see attached." No list of changes, no names, 48 megabytes. Two people have opened it. Neither of them is on Level 4.' },
+      { type: 'goto', text: 'Find the layout crew on Level 4', at: [40, L4, 11.55], r: 4.5, hint: 'East end of the north corridor. Listen for the chalk line.' },
+      { type: 'talk', npc: 'l4-layout', dialogue: 'mo-pc4-bo', text: 'Ask Bo which drawing he works from' },
+      { type: 'app', app: 'drawings', task: 'compare-rev', text: 'Overlay revision 4 on revision 3' },
+      { type: 'choice', who: 'l4-layout', text: 'Bo has snapped nine rooms. Two of them changed. "I can fix both before anyone comes up. Nobody has to know, right?"', options: [
+        opt('Fix the two now, write the revision and date beside every room, and put it in the daily log', 'Twenty minutes. The framers now see "Rev 4, 6 Oct" on the floor and trust the line. Bo looks relieved: it is on paper that he fixed it.', { quality: 2, team: 1 }, true),
+        opt('Fix them quietly. It is twenty minutes, and he is a good hand', 'The lines are right and nobody knows there was a problem. So nobody looks for the other old print. It is in Tasha\'s gang box.', { team: 1, quality: -2 }),
+        opt('Wipe all nine and start again from the new sheet, to be safe', 'Safe, and a day gone. Seven rooms were right. Checking them would have taken half an hour.', { quality: 1, schedule: -2 }),
+      ] },
+      { type: 'talk', npc: 'super-ray', dialogue: 'mo-pc4-ray', text: 'Tell Ray there may be more old prints' },
+      { type: 'goto', text: 'Go down to B1, heat exchanger HX-1', at: [33.6, B1, 8.6], r: 4.5, hint: 'Plant room off the north corridor in the basement.' },
+      { type: 'inspect', text: 'See what an old document looks like in concrete', ids: ['b1-small-pad'], need: 1 },
+      { type: 'choice', text: 'The architect\'s cover note says revision 4 has "no cost impact". It adds a sink with its plumbing, an anteroom change and a different wall type.', options: [
+        opt('Reply today: we are pricing it, you have it within ten working days, and the clouded areas wait', 'Polite, dated, clear. Tomas writes back that the note was a standard sentence. It usually is.', { cost: 2, team: 1 }, true),
+        opt('Build it. It is small, and we can talk about money at month end', 'At month end the owner points at the note. "No cost impact. You had it for four weeks." The sink is already in the wall.', { schedule: 1, cost: -2 }),
+        opt('Keep revision 4 off the floor until somebody signs for the cost', 'Now the crews build revision 3 for two more weeks, knowing it is wrong. You protected the money and lost the walls.', { cost: 1, quality: -2 }),
+      ] },
+      { type: 'quiz', text: 'Sent is not received', ids: ['q-office-revision'] },
+    ],
+    debrief: 'Nobody here was careless. Bo is accurate, and he was accurately building the wrong drawing. A strong coordinator treats a reissue as a small project: overlay it, list the changes, tell each trade which one is theirs, collect the old prints and check the floor. Then answer the money question in writing before the work changes. The pad under HX-1 came from an old submittal too. It will be jackhammered, doweled and poured again.' },
+
+  // ------------------------------------------------------------------------------------------------------------------- 5
+  { id: 'pc-5-door-hardware', role, order: 5, title: 'Thirty-one card readers', time: '11:15', giver: 'qc-lena', mins: 9,
+    brief: 'The doors on Level 1 stick, bounce and do not latch, and four companies each blame another one. The next three floors of hardware have not been ordered yet. Fix it before they are.',
+    learn: ['trade-doors', 'process-submittals', 'process-procurement'], kpi: { quality: 1 },
+    steps: [
+      { type: 'goto', text: 'Meet Lena on Level 1, west corridor', at: [7.35, 0, 13.4], r: 4, hint: 'Follow the south corridor to the west end, then turn north.' },
+      { type: 'talk', npc: 'qc-lena', dialogue: 'mo-pc5-lena', text: 'Hear what Lena found at the doors' },
+      { type: 'inspect', text: 'Look at the two doors on her list', ids: ['l1-door-latch', 'l1-door-scratch'], need: 2 },
+      { type: 'use', interact: 'l1-ix-door', text: 'Read a fire door label' },
+      { type: 'talk', npc: 'mill-saoirse', dialogue: 'mo-pc5-saoirse', text: 'Ask Saoirse what she was given to install' },
+      { type: 'app', app: 'submittals', task: 'register', text: 'Work out which submittal goes first' },
+      { type: 'choice', text: 'The hardware schedule for Levels 1 to 3 has to leave your desk by 23 November. The hospital\'s locksmith is free in two weeks. The supplier wants it now.', options: [
+        opt('Book the locksmith, electrician, controls and supplier into one room in two weeks, and submit a week later', 'Two hours, one table, 31 doors. Six of them had a reader and no wire to it. It goes in on 27 October with four weeks to spare.', { quality: 2, schedule: 1 }, true),
+        opt('Submit today with "keying to follow" so the review can start', 'It sounds efficient. The architect returns it: he cannot approve a lockset when nobody knows how it is unlocked. Three weeks gone, then the meeting anyway.', { schedule: -2 }),
+        opt('Let the supplier decide the keying. They do hospitals all the time', 'They do. Then the night nurse finds that the medication room opens with the same key as the broom closet.', { quality: -2, safety: -1 }),
+      ] },
+      { type: 'choice', who: 'qc-lena', text: 'The clean utility door still does not latch. Three trades are standing there. Everybody has a reason why it is not theirs.', options: [
+        opt('Ask Saoirse\'s installer to adjust and test it now, and sort out who pays from the photos', 'Fifteen minutes. It closes from a hand width, twice. Lena tags it. The argument about $90 can happen on paper.', { quality: 2, team: 1 }, true),
+        opt('Write all three trades up and let them settle it among themselves', 'Three replies, all copied to Dana, all explaining why not. The door still leans on its frame on Friday.', { team: -1, quality: -1 }),
+        opt('Put it on the punch list for the end. It is one door out of hundreds', 'It is one door today. The same closer setting is on forty others, and you will find that out one by one.', { schedule: 1, quality: -2 }),
+      ] },
+      { type: 'quiz', text: 'Count the weeks backwards', ids: ['q-office-hardware'] },
+    ],
+    debrief: 'A door is the smallest object on site that needs seven trades: frame, wall, leaf, lock, power, controls and paint, plus the people who carry the keys. In July a change added card readers to 31 doors, and nobody told the hardware schedule. The strong move is dull and early: count the weeks backwards, find out how much time you really have, and spend some of it on one meeting with everybody the door touches. And when a fire door does not latch, fix the door first and the blame second.' },
+
+  // ------------------------------------------------------------------------------------------------------------------- 6
+  { id: 'pc-6-minutes', role, order: 6, title: 'Minutes that matter', time: '12:20', giver: 'asuper-noor', mins: 11,
+    brief: 'Last week\'s trade meeting closed six action items. Noor has a feeling that some of them are only closed on paper. Check two, then take the minutes this time.',
+    learn: ['doc-meeting-minutes', 'process-meeting-coordination'], kpi: { team: 1 },
+    steps: [
+      { type: 'goto', text: 'Meet Noor on Level 2, west corridor', at: [7.35, 4.5, 20], r: 4, hint: 'One floor up. She is at the pull plan board.' },
+      { type: 'talk', npc: 'asuper-noor', dialogue: 'mo-pc6-noor', text: 'Pick up last week\'s minutes from Noor' },
+      { type: 'goto', text: 'Check action 3: Level 4, stair B door', at: [46.65, L4, 12.2], r: 4, hint: 'Action 3 reads: "All trades: keep stair B clear, ASAP." Status: done.' },
+      { type: 'inspect', text: 'Is the stair B door really clear?', ids: ['l4-stair-blocked'], need: 1 },
+      { type: 'goto', text: 'Check action 5: Level 5, south corridor', at: [15, L5, 24.6], r: 4, hint: 'Action 5 reads: "Hole covers to be looked at." Status: done.' },
+      { type: 'inspect', text: 'Are the holes on Level 5 covered?', ids: ['l5-hole-cover'], need: 1 },
+      { type: 'talk', npc: 'lab-queenie', dialogue: 'mo-pc6-queenie', text: 'Ask Queenie who got those two jobs' },
+      { type: 'app', app: 'meetings', task: 'coordination', text: 'Run the trade meeting and record it' },
+      { type: 'choice', who: 'hvac-ben', text: 'Ben calls while you type. "Take out the line where I say Wednesday. I was thinking out loud. You know how I talk."', options: [
+        opt('Keep the line, add his correction with a new date, and send it to everybody who was there', '"Hm. Then write Thursday." Pete had already moved his crew for Wednesday. Because the correction went out, he moves them back.', { team: 1, schedule: 1 }, true),
+        opt('Take it out. He runs the biggest crew on site and you need him', 'Ben is happy. Pete turns up on Wednesday with four people, stands in a full corridor and asks you what the minutes are for.', { team: -1, schedule: -2 }),
+        opt('Leave it in and say nothing. He said it, five people heard it', 'You are right, and he reads it tomorrow. From now on Ben says "I will get back to you" in every meeting.', { team: -2 }),
+      ] },
+      { type: 'choice', text: 'It is 17:10. The decisions are clear, but the text is rough and Sunny would like to approve his part before it goes out.', options: [
+        opt('Send the list of names, dates and decisions tonight. Full text tomorrow, corrections within two days', 'Crews act on it at seven tomorrow. Two people correct one word each. That is what the two days are for.', { schedule: 2, team: 1 }, true),
+        opt('Take the time to polish it, and send a really good version on Friday', 'It is beautiful. By Friday three of the actions are overdue, and nobody knew that they had them.', { schedule: -2 }),
+        opt('Let each foreperson approve his own lines first, then send it', 'Five forepeople, five versions, and Sunny\'s promise is now an intention. Next Tuesday you discuss the minutes instead of the work.', { team: 1, schedule: -2 }),
+      ] },
+      { type: 'quiz', text: 'Spot an action that will be done', ids: ['q-meet-3', 'q-office-minutes'] },
+    ],
+    debrief: 'Two items were marked done, a stair was blocked and a hole was open. Nobody lied. "All trades, as soon as possible" was never anybody\'s job. Good minutes have one name, one result you can see and one date, and somebody goes to look before the word "done" is written. They go out the same day while people still remember. And they are fair: what was said stays, corrections are added, and everybody gets the same copy. That is why people believe them a year later.' },
+
+  // ------------------------------------------------------------------------------------------------------------------- 7
+  { id: 'pc-7-closeout-binder', role, order: 7, title: 'The binder starts today', time: '13:30', giver: 'cx-anya', mins: 11,
+    brief: 'The hospital opens in seventeen months. Anya says the close-out binder is already late. Go to the basement with her and find out what she means.',
+    learn: ['process-closeout', 'process-meeting-turnover', 'trade-plumbing'], kpi: { quality: 1 },
+    steps: [
+      { type: 'goto', text: 'Go to the commissioning room in B1', at: [14.6, B1, 11.6], r: 4.5, hint: 'Stair A goes all the way down. The room is just east of it.' },
+      { type: 'talk', npc: 'cx-anya', dialogue: 'mo-pc7-anya', text: 'Ask Anya why the binder is late' },
+      { type: 'use', interact: 'b1-readiness', text: 'Study the readiness board' },
+      { type: 'inspect', text: 'Check one good record and two bad ones', ids: ['b1-cx-signoff', 'b1-valve-tag', 'b1-backflow-tag'], need: 3 },
+      { type: 'choice', text: 'Northfork\'s office emails a test report for the second backflow preventer, dated last Tuesday, no readings on it. You stood in front of that unit ten minutes ago. It had no tag.', options: [
+        opt('Return it. Ask for the tester\'s name, certificate and readings, and meet Rosa at the unit', 'Rosa is as surprised as you are: her office filled in a template. The tester comes on Thursday, tests it and hangs a tag. Now it is true.', { quality: 2, team: 1 }, true),
+        opt('File it. The city only asks for a report, and it has a date and a logo', 'The city inspector asks for the readings. There are none. The water turn-on moves by a week, and from now on he reads every page you send.', { quality: -2, schedule: -1 }),
+        opt('Call the owner. Somebody is sending us invented test reports', 'It was a clerk with a template. The owner now thinks Northfork cheats, and Rosa hears about it from the owner.', { team: -2, quality: 1 }),
+      ] },
+      { type: 'goto', text: 'Go up to Level 2, operating room 3', at: [14, 4.5, 11.55], r: 4.5, hint: 'North corridor. The brazing bench is through the doorway.' },
+      { type: 'use', interact: 'l2-read-purge', text: 'Read the purge log on the brazing bench' },
+      { type: 'talk', npc: 'medgas-eli', dialogue: 'mo-pc7-eli', text: 'Ask Eli why he writes everything down' },
+      { type: 'app', app: 'submittals', task: 'closeout', text: 'Jump to December 2027 and close it out' },
+      { type: 'choice', text: 'Thirty-one subcontractors owe you manuals, warranties and test reports. How do you get them?', options: [
+        opt('List them now, collect each one the month it is made, and check it with that month\'s progress claim', 'It takes an hour a month. The person who did the test is still on site, still paid by us, and picks up the phone.', { quality: 2, cost: 1 }, true),
+        opt('Send one complete list in October 2027 with a firm date for all of it', 'Clean and fair. Four of the companies have a new project manager by then, one has a new owner, and nobody remembers the valves.', { schedule: -1, quality: -1 }),
+        opt('Hold back all final payments until the binder is complete', 'It works, slowly, and by then you need them more than they need you. The money is a safety net, not a plan.', { cost: 1, team: -2 }),
+      ] },
+      { type: 'quiz', text: 'When is the easy week?', ids: ['q-office-binder', 'q-meet-5'] },
+    ],
+    debrief: 'Close-out is not a phase at the end. It is a habit that starts with the first test. A report without a tester, a certificate or a reading is only a piece of paper, and you knew better because you had seen the unit. Go back to the person before you accuse the company: most bad records come from haste, not fraud. Then make it easy: collect each document in the week it is made, and look at the real thing before you file the proof.' },
+
+  // ------------------------------------------------------------------------------------------------------------------- 8
+  { id: 'pc-8-hidden-change', role, order: 8, title: 'The change inside the answer', time: '14:45', giver: 'asuper-noor', mins: 10,
+    brief: 'RFI-0414 is answered and Jun is about to close it. Three sentences, very polite. Somewhere in there are three new walls, three new doors and nobody who pays.',
+    learn: ['process-rfi', 'process-change-order', 'trade-firestopping'], kpi: { cost: 1 },
+    steps: [
+      { type: 'note', title: 'RFI-0414, answered yesterday', text: '"G-003 governs. Build the walls of rooms 3201, 3209 and 3216 as type P3, 1 hour, full height to the slab. Doors and frames to carry a 45 minute label. Fire dampers where ducts pass through. This answer does not authorise a change in price or time."' },
+      { type: 'goto', text: 'Go to the electrical room wall on Level 3', at: [33.2, L3, 18.1], r: 3.5, hint: 'In the middle of the floor, at the east end of the elevator lobby.' },
+      { type: 'inspect', text: 'Compare the two halves of this rated wall', ids: ['l3-good-firewall', 'l3-penetration'], need: 2 },
+      { type: 'talk', npc: 'dry-tasha', dialogue: 'mo-pc8-tasha', text: 'Tell Tasha three of her walls changed' },
+      { type: 'talk', npc: 'insp-carl', dialogue: 'mo-pc8-carl', text: 'Ask the building inspector what he will check' },
+      { type: 'app', app: 'rfi', task: 'distribute', text: 'Get the answer to everybody it touches' },
+      { type: 'choice', who: 'dry-tasha', text: 'Tasha has six people booked for Thursday. "Three rooms on hold, fine. But tell me straight: are you ordering the new walls or not? I need a number and a name."', options: [
+        opt('Hold the three rooms, board the rest. Get her price by tomorrow noon and tell the owner in writing today that this one costs money', 'Five of six people keep working where nothing changed. The owner hears it on Tuesday from you, not in November from an invoice.', { cost: 2, schedule: 1, team: 1 }, true),
+        opt('Go ahead with all three on your word. The schedule is worth more than the paperwork', 'She builds them, and well. Then the owner reads you the last sentence of the RFI. Kestrel Vale has bought three walls.', { schedule: 2, cost: -3 }),
+        opt('Stop Level 3 until the change order is signed. No paper, no work', 'You are on firm ground, and every room that never changed stands still for three weeks. Noor stops answering your calls.', { cost: 1, schedule: -3, team: -1 }),
+      ] },
+      { type: 'choice', who: 'pc-jun', text: 'Jun looks at the log. "So I should not have closed it. How do I spot the next one?"', options: [
+        opt('"Ask three things of every answer: who builds differently now, what gets ordered, and who said they would pay?"', 'He writes it on a sticky note and puts it on his monitor. In November he catches one before you do.', { team: 2, quality: 1 }, true),
+        opt('"Do not close anything yourself. Send me every answer and I will look."', 'Now there are two people on one log and eighteen answers in your inbox. On the day you are sick, nobody reads them.', { team: -1, quality: 1 }),
+        opt('"Do not worry about it. The trades will shout when an answer costs them money."', 'They will, once it is built. A shout after the work is a claim. Before the work it is a question.', { cost: -2 }),
+      ] },
+      { type: 'quiz', text: 'Free answer or change?', ids: ['q-office-rfi-change', 'q-meet-4'] },
+    ],
+    debrief: 'The answer was correct. It also added board, labels, dampers and days, and it told you that nobody had agreed to pay. An RFI can explain the contract, but it cannot quietly rewrite it. The strong move has two halves, and both happen the same day: get the new information to every crew it touches, and tell the owner in writing that the work has changed. Then hold only what is affected. Three rooms can wait. A whole floor should not.' },
+];
+
+// ---------------------------------------------------------------------------------------------------------------------- conversations
+const talks = [
+  talk('mo-pc1-jun', {
+    a: ['You are the new coordinator? Good. Eighteen questions in the RFI log, twenty-three submittals in the register, and one of me. Where do you want to start?',
+      ['Which one hurts us first if it just sits there?', 'b', { best: true, fx: { team: 1 } }], ['The oldest one. First in, first out, that is fair.', 'c'], ['I would like to read the spec from the beginning first.', 'd']],
+    b: ['Nobody asks that in the first hour. RFI-0412, the Level 4 ceiling. Nine days open, and the sheet metal crew is standing around it. You will hear that number a lot.', ['And what does Dana expect from me today?', 'e']],
+    c: ['The oldest one asks what colour a corridor is. It can wait until spring. We sort by what stops a crew, not by date. Try 0412, the Level 4 ceiling.', ['Got it. What does Dana expect from me today?', 'e']],
+    d: ['Fourteen hundred pages. I tried. I was on page ninety when the concrete arrived. Learn a section on the day somebody needs it, then it sticks.', ['Fair. What does Dana expect from me today?', 'e']],
+    e: ['She sends every new person up to Level 4 and asks for one thing she does not know. People come back with a list of twenty. She wants one. And do the inbox first, it grows.'],
+  }),
+  talk('mo-pc1-ray', {
+    a: ['White hat, clean boots. You are from the trailer. What did they send you up here to count?',
+      ['Dana wants one thing she does not know. What would you look at?', 'b', { best: true, fx: { team: 1 } }], ['I am checking the RFI log against the floor.', 'c', { best: true }], ['Nothing really. Just getting a feel for the place.', 'd']],
+    b: ['Ha. She did that to me too, and I had been building for twenty years. Do not look at the people. Look at where a crew stopped, and ask yourself why there.', ['Where did they stop?', 'e']],
+    c: ['That is the right way round. The log says what somebody asked. The ceiling says what somebody did in the meantime.', ['And what did they do in the meantime?', 'e']],
+    d: ['Feeling is good, tape is better. Find a place where work just ends in the middle of a corridor. Something always happened there.', ['Where would that be?', 'e']],
+    e: ['The main ends at grid 4. Drain, duct and tray all want the same hole in the air. While they wait for the engineer, people get creative. Look up, and read the numbers taped to things.'],
+  }),
+  talk('mo-pc2-sam', {
+    a: ['Everything fits in the model. I can prove it. Then somebody hung the real duct 90 low, and the drawing puts the drain 80 away from where my model has it.',
+      ['So which one is right, the drawing or the model?', 'b'], ['Has anybody put a tape on the pipe itself?', 'c', { best: true, fx: { quality: 1 } }], ['Can we just move everything down a little in the model?', 'd']],
+    b: ['That is the trap. Neither. They are two opinions about a pipe that is already hanging up there. The pipe has a real height, and it does not care about us.', ['Then let us measure the pipe.', 'c', { best: true }]],
+    c: ['Mateo did, this morning. Bottom of the drain is 3,480 above the floor at grid 4. I put it in the model. As far as I know, nobody has sent it to Priya.', ['Who thought that was their job?', 'e']],
+    d: ['There is a ceiling at 2,750 and lights above it. "A little" is exactly how we got here.', ['Then what is the real height of the drain?', 'c', { best: true }]],
+    e: ['I thought Viktor. Viktor thought Jun. Jun thought the system sends reminders. Welcome to coordination.'],
+  }),
+  talk('mo-pc2-viktor', {
+    a: ['Nine days. In nine days I could have built this corridor out of cardboard, to scale. What do you want to know?',
+      ['What did Priya ask us, and when?', 'b', { best: true, fx: { schedule: 1 } }], ['Can we escalate this to her boss?', 'c'], ['Which of the three has to move?', 'd', { best: true }]],
+    b: ['Ask us? She is the one who has to... wait. Did she ask us something? I only see the reminders. I stopped opening those in 2019.', ['Let me read the whole thread before anyone chases her again.', 'e', { best: true, fx: { team: 1 } }]],
+    c: ['You can. Then you wait two weeks for a meeting about why you are waiting. I would read her last message first.', ['I will read the whole thread.', 'e', { best: true }]],
+    d: ['Not the drain, water only runs downhill. The tray can bend. The duct can get wider and flatter if she lets it. Send her that as a proposal, and she only has to say yes.', ['Good. I will check what she still needs from us.', 'e', { best: true }]],
+    e: ['Do that. And give her a section with real heights, not a paragraph. Engineers answer sketches. Paragraphs they put in a folder.'],
+  }),
+  talk('mo-pc3-jun', {
+    a: ['Submittal 08 11 13, number 02. Three labelled doors for Level 3. The cover sheet is right and all the pages are there. Can we stamp it?',
+      ['What does our stamp say that we checked?', 'b', { best: true, fx: { quality: 1 } }], ['Did you compare it with the door schedule?', 'c', { best: true }], ['If it is complete, send it. The architect checks it anyway.', 'd']],
+    b: ['Dimensions, quantities, fit with other trades, conditions on site. Oh. So the cover sheet is not really... all of that.', ['Not quite. When was it drawn, and what changed since?', 'e']],
+    c: ['Page by page? No. I thought that was what Tomas does.', ['He checks the design. We check that it fits. When was it drawn?', 'e']],
+    d: ['Tomas said last time: "If I find your mistakes, I charge for it." I think he was joking. I am not sure he was joking.', ['Let us look properly then. When was it drawn?', 'e']],
+    e: ['The 28th of September. RFI-0414 came back yesterday, and it changes those walls. You should go and look at Level 3 before we open page two.'],
+  }),
+  talk('mo-pc3-mateo', {
+    a: ['Perfect timing, I have the tape out. The red marks are my layout: door openings, both sides, centre line. What do you need?',
+      ['Are the frames up here where your marks are?', 'b', { best: true }], ['How wide is a rough opening for a 950 door?', 'c', { best: true }], ['Just the dimension from the drawing, please. I am in a hurry.', 'd']],
+    b: ['Most of them. Look at the door of 3-102. Red says one thing, the track says another. A hundred out. The framer measured from the wrong side of the wall.', ['And if we order the frames from the drawing?', 'e']],
+    c: ['Leaf, frame, and room to shim, so a bit over a metre. And do not trust me either, measure the hole. Compare the marks and the track at 3-102 while you are here.', ['And if we order the frames from the drawing?', 'e']],
+    d: ['You can have that one in the trailer, it is warm there. What I have up here is the real one, and they are not the same. Look at the door of 3-102.', ['Fair point. What if we order from the drawing?', 'e']],
+    e: ['Then the frames are perfect and the holes are wrong. Moving two studs today is ten minutes. A welded frame that is too narrow is four weeks. Ask Tasha about the wall thickness too.'],
+  }),
+  talk('mo-pc3-tasha', {
+    a: ['If this is about my door at 3-102, I have seen it. It moves this afternoon. What else?',
+      ['How thick are the walls at the three support rooms going to be?', 'b', { best: true, fx: { quality: 1 } }], ['The frames for the support rooms are about to be ordered. Anything I should know?', 'b', { best: true }], ['No, that is all. Thanks for fixing it.', 'c', { fx: { team: 1 } }]],
+    b: ['Were going to be 124 and a bit. Noor told me yesterday they are one hour walls now, so more board on both sides: 156. A frame made for the old wall will not go over the new one.', ['The drawing on my desk says 127 throat.', 'd', { best: true }]],
+    c: ['Hold on. Before you go: Noor says three of my walls just got thicker. If anybody ordered frames for them, tell them to stop breathing.', ['How thick are they now?', 'b']],
+    d: ['Then somebody drew it last month. Send that back before I have three beautiful frames I can use as boot racks.'],
+  }),
+  talk('mo-pc4-bo', {
+    a: ['Watch the line, it is wet. Nine rooms since seven o\'clock, all within two millimetres. What can I do for you?',
+      ['Which revision is that print?', 'b', { best: true, fx: { quality: 1 } }], ['Did you get the email with the new Level 4 plan?', 'c'], ['Looks great. Carry on.', 'd']],
+    b: ['It says... coffee. Under the coffee it says revision 3. Why, how many are there?', ['Four, since last night. Can you hold off for twenty minutes?', 'e', { best: true }]],
+    c: ['I have a phone with a crack and a glove on each hand. If it is important, somebody walks up here. You walked up here, so I guess it is important.', ['It is. Which revision is your print?', 'b', { best: true }]],
+    d: ['Thanks. Always nice when... is that the new plan on your tablet? Mine does not have that anteroom.', ['Let me see yours. Which revision is it?', 'b', { best: true }]],
+    e: ['Sure. I will check my control marks again in the meantime. Tell me which rooms changed. I do not want to guess.'],
+  }),
+  talk('mo-pc4-ray', {
+    a: ['One old print is a mistake. I have never found only one. How did the new set go out?',
+      ['By email, to forty people, without a list of changes.', 'b', { best: true, fx: { team: 1 } }], ['It was issued to everyone yesterday, so everyone has it.', 'c'], ['I would like to collect the old ones. Where do I look?', 'd', { best: true }]],
+    b: ['At least you say it. In my day we stapled the new one over the old one, and the staple was the document control. Where do you want to look for the rest?', ['Where would you look?', 'd']],
+    c: ['Everyone has it like I have a gym membership. Somebody has to walk around, take the old one out of their hand and give them the new one.', ['All right. Where do I look?', 'd']],
+    d: ['Plan table, gang boxes, inside the lids, the lunch room, the toilet door, and Tasha\'s truck. And go and see HX-1 in the basement. That pad was poured from an old sheet. It is a good thing to remember.'],
+  }),
+  talk('mo-pc5-lena', {
+    a: ['Eleven doors on this floor that do not do what a door does. I have photos of all of them. I also have four companies, and each one has explained to me why it is somebody else.',
+      ['Forget who for a minute. What do they have in common?', 'b', { best: true, fx: { quality: 1 } }], ['Who installed them? Then we know who pays.', 'c'], ['Are the other floors going to be the same?', 'd', { best: true }]],
+    b: ['Good question. The closers were set before the seals went on, so they push against rubber and stop. And five of them wait for a card reader that is not on anybody\'s drawing.', ['Card readers? Since when?', 'e']],
+    c: ['Trueline hung them. The hardware came from Latchwork, the seals came later, and the painter took them off and put them back. Who do you want to start with?', ['Let us start with what they have in common.', 'b', { best: true }]],
+    d: ['If nobody changes the order, yes. Same schedule, same gaps, three more floors. The hardware for those is not submitted yet. That is why I called you and not a locksmith.', ['What do the bad ones have in common?', 'b', { best: true }]],
+    e: ['July. Change order 36, card access on 31 doors. It is approved, it is paid, and I cannot find it in the hardware schedule. Look at the two doors on my list, then ask Saoirse.'],
+  }),
+  talk('mo-pc5-saoirse', {
+    a: ['If you are here about the doors: I install what is in the box. The box says set 14. Set 14 does not know about any card readers.',
+      ['What would you need in the box so you only come once?', 'b', { best: true, fx: { team: 1, quality: 1 } }], ['Could your crew add the readers while they are at it?', 'c'], ['The change order says 31 doors have readers. Why do they not?', 'd']],
+    b: ['Finally, a normal question. The lock that suits the reader, a frame with the wire already in it, and to know who opens the door and with what. Then it takes me one visit instead of three.', ['Who knows how the hospital wants to open them?', 'e', { best: true }]],
+    c: ['With what wire? The frame is grouted. Somebody would have to drill a rated frame, and then it is not a rated frame any more. Then Lena comes, and I like Lena less when she is right.', ['What should have been in the box?', 'b', { best: true }]],
+    d: ['Because the change went to the low voltage people, and the hardware list is a different piece of paper. Two lists, one door. It happens on every job.', ['What would you need so it does not happen again?', 'b', { best: true }]],
+    e: ['Their locksmith, a man called Farrow. He has never been invited to anything. Put him, Sunny, Kim and Latchwork in one room, and bring doughnuts. Do that before you send the schedule, not after.'],
+  }),
+  talk('mo-pc6-noor', {
+    a: ['Last Tuesday\'s minutes. Six actions, six times "done". I walked past two of them this morning and I did not feel "done". Can you check three and five for me?',
+      ['Who wrote "done", and who went to look?', 'b', { best: true, fx: { quality: 1 } }], ['If the minutes say done, who changed it?', 'c'], ['I will send a reminder to all trades.', 'd']],
+    b: ['Jun wrote it, because nobody objected when he read it out. Nobody went to look. You see the problem.', ['I see two. Who were the actions given to?', 'e', { best: true }]],
+    c: ['Nobody changed it. Silence changed it. He reads the list, nobody says anything, it is done.', ['So nobody has been there. Who had the job?', 'e', { best: true }]],
+    d: ['Please do not. If I get one more email to all trades, I will print it and use it as a hole cover. Just go and look.', ['Who was supposed to do it?', 'e', { best: true }]],
+    e: ['"All trades." I know. I was tired. Go and look, and then you take the minutes at one o\'clock. Do it better than I did.'],
+  }),
+  talk('mo-pc6-queenie', {
+    a: ['Stair B door on 4, and a cover on this floor. Nobody told me about either. How would I know? I am not in that meeting.',
+      ['Who moves pallets and covers holes on this site?', 'b', { best: true, fx: { team: 1 } }], ['It says "all trades". That includes your crew.', 'c'], ['I will make sure you get the minutes next time.', 'd', { best: true }]],
+    b: ['Us. Six people and one pallet jack. If my name is on a list in the morning, it is gone by coffee. If "all trades" is on the list, it is still there at Christmas.', ['Then I will write your name, the place and a time.', 'e', { best: true, fx: { safety: 1 } }]],
+    c: ['All trades is nobody, love. I have been "all trades" for eighteen years. You know who that leaves with the broom?', ['Then who should be on the list?', 'b', { best: true }]],
+    d: ['All nine pages? No. Give me two lines: what, where, by when. I read those standing up.', ['Two lines, with your name and a time.', 'e', { best: true, fx: { safety: 1 } }]],
+    e: ['That I can work with. The hole gets a proper cover right now, screwed down and marked. I am not leaving that for a meeting. Rico goes up for the pallet.'],
+  }),
+  talk('mo-pc7-anya', {
+    a: ['Good, somebody with a notebook. How many systems does this hospital have, and how many of them can you prove work?',
+      ['How do you prove that a system works?', 'b', { best: true, fx: { quality: 1 } }], ['Is that not something for the end of the job?', 'c'], ['The tests are done by the trades. We get reports.', 'd']],
+    b: ['Somebody tests it, writes down a reading, signs with a name, and hangs a tag on the real thing. If one of those four is missing, I test it again and you pay for it twice.', ['Can you show me a good one and a bad one?', 'e', { best: true }]],
+    c: ['At the end you will have eleven weeks, thirty-one companies and four thousand documents. Half of the people who did the tests will be on another job. The end is a terrible place to start.', ['Then how do I start now?', 'b', { best: true }]],
+    d: ['You get paper. Paper is patient. Have you ever compared a report with the thing it is about?', ['Show me how.', 'b', { best: true }]],
+    e: ['The sheet beside the readiness board: that is how I like it. Then walk west. One cold water valve has no tag, and one of the two backflow preventers has never been tested. Find them.'],
+  }),
+  talk('mo-pc7-eli', {
+    a: ['You are reading my purge log. Nobody reads my purge log. Is something wrong?',
+      ['No. It is the best record I have seen today. Why so careful?', 'b', { best: true, fx: { team: 2 } }], ['Do you have a copy I could file?', 'c', { best: true }], ['Does anybody ever ask for this?', 'd']],
+    b: ['Because you cannot see into the pipe afterwards. If the nitrogen was not flowing, there is black dust in there, and a patient breathes it. This page is the only way to know.', ['Can I take a copy every week instead of at the end?', 'e', { best: true, fx: { quality: 1 } }]],
+    c: ['Copy it, do not take it. It hangs here because I write in it with one hand and hold the torch in the other.', ['Of course. Can I photograph it every Friday?', 'e', { best: true }]],
+    d: ['The verifier, once, at the end. If one line is missing, I open the ceiling. So I write it down at the bench and not from memory on Friday.', ['I would like to collect it every week. Would that work?', 'e', { best: true }]],
+    e: ['Every week? Then you have it before I spill something on it. Come on Fridays at two. And tell the others. It is lonely, being the only one who writes things down.'],
+  }),
+  talk('mo-pc8-tasha', {
+    a: ['Do not tell me. The three support rooms. I saw your face from the end of the corridor. How bad?',
+      ['They are one hour walls now, full height to the slab. What does that change for you?', 'b', { best: true, fx: { team: 1 } }], ['It is only a small clarification from the architect.', 'c'], ['The answer says there is no change in price or time.', 'd']],
+    b: ['More board, both sides, all the way up and sealed at the top. My track is down for the thin wall, so that comes up again. And whatever goes through those walls needs a proper seal.', ['How much work is that, roughly?', 'e', { best: true }]],
+    c: ['Small. It is always small when somebody else holds the board. Read me the sentence.', ['One hour, type P3, full height to the slab.', 'b', { best: true }]],
+    d: ['Does it? Then I will ask the architect to come up on Thursday and hang it for free. I have a spare apron.', ['I am not saying that you pay for it. What changes for you?', 'b', { best: true }]],
+    e: ['Two people, two or three days, plus the board. It is not the end of the world. It is the end of the world if I hear it on Thursday at seven with six people standing here. So thank you for walking up.'],
+  }),
+  talk('mo-pc8-carl', {
+    a: ['Nyberg, city inspections. If you want me to sign something, I will need to see it first.',
+      ['Three walls are being changed to one hour. What will you look for?', 'b', { best: true, fx: { quality: 1 } }], ['Can you tell me whether the architect\'s answer is right?', 'c'], ['Could we board one side before you come?', 'd']],
+    b: ['Studs to the slab, the right board, sealed around everything that goes through, and labels on door and frame. And the page that says it changed. I inspect against the approved drawings, not against a story.', ['So you need the RFI answer with the drawings?', 'e', { best: true }]],
+    c: ['No. He designs it, you build it, I check it. If I start designing, there are three of us and nobody checks.', ['Fair. What will you look for in those walls?', 'b', { best: true }]],
+    d: ['You can. Then you can take it off again while I watch. People do that more often than you would think.', ['We will leave it open. What do you check?', 'b', { best: true }]],
+    e: ['Clipped to the sheet, on site, on the day. If my drawing says no rating and your wall says one hour, I have a question. If the page is there, I have a signature.'],
+  }),
+];
+
+export default { missions, talks };

@@ -7,6 +7,10 @@ import { rng } from '../core/rng.js';
 const TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const WARM = .9;                    // seconds a loop runs before we start keeping it
 const Offline = () => globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
+const SLICE = 4;                    // ms of painting before the page gets a turn
+export const slices = { longest: 0 };
+const port = globalThis.MessageChannel ? new MessageChannel() : null, waiting = []; if (port) port.port1.onmessage = () => waiting.shift()?.(); // a zero timeout waits 4 ms or more, this does not
+const nextTask = () => new Promise((ok) => { if (port) { waiting.push(ok); port.port2.postMessage(0); } else setTimeout(ok, 0); });
 let noiseCache = new Map();
 export const dropCaches = () => { noiseCache = new Map(); };
 
@@ -27,10 +31,11 @@ function noiseLoop(ctx, kind, T) {
   b = ctx.createBuffer(1, n, sr); b.copyToChannel(d, 0); noiseCache.set(key, b); return b;
 }
 
-// One strip of samples that recipes paint events into. In a loop, events that run past the end wrap round to the start.
+// One strip of samples that recipes paint events into. Painting is only noted down here: Bench.paint() does it later in short slices, so that
+// making a long rumble never holds up a frame. In a loop, events that run past the end wrap round to the start.
 class Track {
   constructor(s) { this.s = s; this.sr = s.sr; this.r = s.r; this.d = new Float32Array(Math.ceil((s.T || s.end) * s.sr)); this.wrap = !!s.T; }
-  _run(at, dur, fn) { const { d, sr, wrap } = this, N = d.length; let i = Math.round(at * sr); const n = Math.ceil(dur * sr); if (wrap) { i = ((i % N) + N) % N; for (let k = 0; k < n; k++) { d[i] += fn(k); if (++i === N) i = 0; } } else { if (i < 0) i = 0; const m = Math.min(n, N - i); for (let k = 0; k < m; k++) d[i + k] += fn(k); } return this; }
+  _run(at, dur, fn) { const N = this.d.length, i = Math.round(at * this.sr); this.s.ops.push({ d: this.d, i: this.wrap ? ((i % N) + N) % N : Math.max(0, i), n: this.wrap ? Math.ceil(dur * this.sr) : Math.min(Math.ceil(dur * this.sr), N - Math.max(0, i)), fn, wrap: this.wrap }); return this; }
   // damped sine. d = time to fall 60 dB. bend: starts this many times higher and settles (a thump drops in pitch)
   sine(at, f, d, g, { a = 0, bend = 1, bendT = .03, ph = 0 } = {}) { if (f > this.sr * .47) return this; const w = TAU * f / this.sr, k60 = Math.exp(-6.908 / (d * this.sr)), an = a * this.sr, kb = Math.exp(-1 / (bendT * this.sr)); let e = g, p = ph, b = bend - 1; return this._run(at, d * 1.15 + a, (k) => { const v = Math.sin(p) * e * (k < an ? k / an : 1); if (k >= an) e *= k60; p += w * (1 + b); b *= kb; return v; }); }
   // a thump drops in pitch as it lands, and is squared off a little: the overtones let a small speaker suggest the bass it cannot play
@@ -55,7 +60,7 @@ class Track {
 }
 
 export class Bench {
-  constructor(ctx, { T = 0, dur, seed, variant = 0 }) { this.ctx = ctx; this.sr = ctx.sampleRate; this.T = T; this.end = T ? T + WARM : dur; this.dur = T || dur; this.v = variant; this.r = rng(seed); this.tracks = []; this.out = ctx.createGain(); this.out.connect(ctx.destination); }
+  constructor(ctx, { T = 0, dur, seed, variant = 0 }) { this.ctx = ctx; this.sr = ctx.sampleRate; this.T = T; this.end = T ? T + WARM : dur; this.dur = T || dur; this.v = variant; this.r = rng(seed); this.tracks = []; this.ops = []; this.out = ctx.createGain(); this.out.connect(ctx.destination); }
   rnd(a = 0, b = 1) { return a + (b - a) * this.r(); }
   fq(f) { return this.T ? Math.max(1, Math.round(f * this.T)) / this.T : f; }          // nearest frequency that fits the loop
   gain(v = 1, to = this.out) { const g = this.ctx.createGain(); g.gain.value = v; g.connect(to); return g; }
@@ -72,7 +77,12 @@ export class Bench {
   lfo(param, f, depth, type = 'sine') { this.osc(type, f, this.gain(depth, param)); return param; }
   // slow irregular movement: three unrelated sines around rate
   wander(param, rate, depth) { for (const [m, g] of [[1, .5], [2.31, .32], [4.17, .2]]) this.lfo(param, rate * m * this.rnd(.85, 1.15), depth * g * (this.r() < .5 ? -1 : 1)); return param; }
-  async render() {
+  // hurry: something is waiting to be heard. Otherwise leave most of each frame to the game
+  async paint(hurry) {
+    let t = performance.now(); for (const { d, i, n, fn, wrap } of this.ops) for (let k = 0, p = i; k < n;) { const e = Math.min(n, k + 6000); if (wrap) for (; k < e; k++) { d[p] += fn(k); if (++p === d.length) p = 0; } else for (; k < e; k++) d[i + k] += fn(k); const now = performance.now(); if (now - t > SLICE) { slices.longest = Math.max(slices.longest, now - t); await (hurry ? nextTask() : new Promise((ok) => setTimeout(ok, 7))); t = performance.now(); } } this.ops.length = 0;
+  }
+  async render(hurry) {
+    await this.paint(hurry);
     for (const [t, to] of this.tracks) { const b = this.ctx.createBuffer(1, t.d.length, this.sr); b.copyToChannel(t.d, 0); const s = this.ctx.createBufferSource(); s.buffer = b; s.loop = !!this.T; s.connect(to); s.start(0); }
     const p = this.ctx.startRendering(); const full = p?.then ? await p : await new Promise((ok) => { this.ctx.oncomplete = (e) => ok(e.renderedBuffer); });
     return finish(this.ctx, full, this.T);
@@ -94,10 +104,10 @@ function finish(ctx, full, T) {
 }
 
 // Render one recipe. Low-pitched beds are made at half rate to save memory; if a browser refuses that rate we fall back.
-export async function render(name, def, variant = 0, rate = 44100) {
+export async function render(name, def, variant = 0, rate = 44100, hurry = false) {
   const C = Offline(); if (!C) throw new Error('no offline audio'); const T = def.loop || 0, secs = T ? T + WARM : def.dur; let ctx = null;
   for (const sr of def.lo ? [rate / 2, rate] : [rate]) { try { ctx = new C(1, Math.round(secs * sr), sr); break; } catch { /* try the next rate */ } } if (!ctx) throw new Error('offline audio refused');
-  const s = new Bench(ctx, { T, dur: def.dur, seed: name + '#' + variant, variant }); def.build(s, variant); return s.render();
+  const s = new Bench(ctx, { T, dur: def.dur, seed: name + '#' + variant, variant }); def.build(s, variant); return s.render(hurry);
 }
 // Room response for the shared reverb: a dense early cluster, then a tail that loses its top end as it dies
 export function roomImpulse(ctx, seconds = 1.15) {

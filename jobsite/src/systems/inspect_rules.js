@@ -14,6 +14,7 @@ export const ACTIONS = [
   { id: 'hold', t: 'Hold point', s: 'The next step waits until this is checked', use: 'A hold keeps the next crew from covering or loading something that is not right. The rest of the floor keeps working.' },
   { id: 'stop-work', t: 'Stop work', s: 'Someone can get hurt now. Clear the area', use: 'Stop work is for danger that will not wait. Anyone on site may call it, and nobody is ever in trouble for calling it in good faith.' },
 ];
+export const TRADES_NAME = (t) => TRADES[t] || 'General contractor';
 export const actionOf = (id) => ACTIONS.find((a) => a.id === id) || ACTIONS[1];
 export const SEVERITY = [
   { n: 1, t: 'Minor', s: 'Looks or small finish. Nobody is hurt and nothing is delayed' },
@@ -91,5 +92,7 @@ export function mark(d, a, hinted = false) {
   else if (a.action === 'stop-work' && d.action !== 'stop-work' && d.action !== 'hold' && d.severity < 3) { fx.push(['team', good ? -4 : d.severity === 1 ? -3 : -2, 'Work stopped for something that did not need it']); slip = 'needless-stop'; }
   else if (good && !a.what?.ok) { fx.push(['team', -1, 'Good work written up as a problem']); slip = 'false-alarm'; }
   else if (!good && a.what?.fine) { fx.push([key, -1, 'Walked past a problem']); slip = 'missed'; }
+  // A wrong call about danger is never a good report, however well the rest is filled in
+  const cap = { 'missed-stop': a.action === 'hold' ? 65 : 50, 'needless-stop': 65, 'false-alarm': 40, missed: 25 }[slip]; if (cap != null) score = Math.min(score, cap);
   return { parts, score, correct, fx, slip, xp: Math.round((good ? 12 : 10 + d.severity * 10) * score / 100) };
 }

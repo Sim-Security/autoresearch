@@ -2,10 +2,11 @@
 // Each card answers the same questions in the same order, so a player learns where to look.
 // Rates are planning ranges, not promises. Lead times marked "here" come from the Riverbend schedule (apps/schedule/hospital.js).
 import { TRADES } from '../config.js';
+import { topicFor } from './glossary.js';
 
 const FACTS = ['Needs first', 'Who follows', 'Crew', 'Pace', 'Kit', 'Order early', 'Paperwork'];
 // what: summary · job: this hospital · facts: seven answers in FACTS order · good · check: look while walking past · fights · ask · care: hospital point
-// wrong: common deficiencies · see: [safe place to stand, levels] · near: related topic ids
+// wrong: common deficiencies · ref: standards, only where certain · see: [safe place to stand, levels] · near: related topic ids
 export const CARDS = {
   'survey': {
     what: 'They draw the building on the ground at full size. Every wall, sleeve, anchor and pipe is measured from their marks.',
@@ -238,4 +239,267 @@ export const CARDS = {
     care: 'Beds are wide, so check clear width and swing. Isolation rooms depend on tight seals, scanner rooms need shielded doors and behaviour units use hardware that prevents self-harm.',
     wrong: ['Fire door that does not latch', 'Extra holes drilled on site', 'Missing seals', 'Wrong swing'], see: [[13, 0, 11.55], ['l1']], near: ['trade-steel-studs', 'trade-low-voltage', 'trade-firestopping'],
   },
+  'plumbing': {
+    what: 'They bring clean water in and take waste out. Drains fall by gravity, so they need their route before anybody else.',
+    job: 'Rosa Marin runs plumbing for Northfork Mechanical. Her 200 mm sanitary drain is one of three things fighting for the Level 4 corridor in RFI-0412. On Level 3 her crew is in the walls.',
+    facts: ['Sleeves in the slab, layout, framed walls, a coordinated ceiling', 'In-wall inspection, board, insulation, fixtures after flooring', '4 to 12, in pairs', 'One washroom rough-in per pair every 1 to 2 days', 'Press tool, torch, pipe laser, test plugs, core drill', 'Carriers, mixing valves, clinical sinks: 8 to 16 weeks', 'Sleeve drawing, water or air test on drains, disinfection results, backflow test'],
+    good: 'Drains fall evenly in one direction, usually 1 to 2 per cent, with cleanouts a person can reach. Water lines are supported, capped, tested and tagged before the wall closes.',
+    check: ['Every open pipe end capped', 'Fall on the drain, checked with a level and not by eye', 'Test plugs or gauge in place with a date', 'Carriers bolted down and plumb', 'Pipe strapped clear of sharp stud edges'],
+    fights: ['A drain cannot jump over a duct. Duct and tray move first.', 'Studs get cut for a toilet carrier. Ask who reinforces them.', 'Shower recess, drain and floor slope belong to three trades.'],
+    ask: ['Which lines are tested, and which only look finished?', 'Which fixtures are still not released to the supplier?', 'Where do you have to core, and who scanned the slab?'],
+    care: 'Warm water that stands still grows Legionella. Avoid dead ends, flush new lines on a schedule and keep the log. Hand sinks also need splash distance from beds and clean supplies.',
+    wrong: ['Flat or back-falling drain', 'Dead leg left after a design change', 'Shut-off valve behind solid wall', 'Fixture carrier loose in the studs'], see: [[13, 9, 24.45], ['l3', 'l4', 'l5']], near: ['trade-steel-studs', 'process-clash-resolution', 'doc-sleeve-drawing', 'trade-site-utilities'],
+  },
+  'hvac': {
+    what: 'They make and hang the duct that moves air. Duct is the biggest thing above the ceiling, so it goes up early.',
+    job: "Ben Achterberg's sheet metal crew is on Level 4. The main supply duct has to share a 1.2 m ceiling space with a drain and a cable tray. The crew has hangers up and is waiting for the answer to RFI-0412.",
+    facts: ['Signed coordination drawings, layout, priority walls, lifts', 'Branch pipe, sprinkler, conduit, insulation, controls', '6 to 14, in pairs', '10 to 20 m of medium duct hung per pair a day, less with many fittings', 'Lifts, chain hoists, rod, sealant, snips, laser', 'Air handlers: about 39 weeks here. Dampers and air boxes: 8 to 14', 'Shop drawings, leakage test, damper inspection, air balance report'],
+    good: 'Joints are sealed, open ends are wrapped, rods hang plumb, and every damper sits in the wall it protects with an access door beside it.',
+    check: ['Plastic over every open duct end', 'Hanger spacing against the drawing', 'Nobody uses duct as a shelf or walkway', 'Fire damper sleeve centred in the rated wall', 'Flex duct short, round and not kinked'],
+    fights: ['Duct first, says sheet metal. Drain first, says gravity.', 'Lined or wrapped duct is thicker than the model shows.', 'Balancing needs doors, ceilings and controls finished at once.'],
+    ask: ['Which pieces are in the shop, and can they still change?', 'Which dampers have no access yet?', 'What leakage class applies here, and who witnesses the test?'],
+    care: 'Air protects patients. Operating rooms push clean air out, rooms for infectious patients pull air in, and the ventilation standard sets both. Dust in the duct ends up in the room.',
+    wrong: ['Duct left open to drywall dust', 'Damper with no access door', 'Hangers too far apart', 'Unsealed joints covered by wrap'], see: [[30, 13.5, 11.55], ['l4', 'l2', 'b1']], near: ['process-clash-resolution', 'trade-insulation', 'trade-controls', 'trade-commissioning'],
+  },
+  'pipefitting': {
+    what: 'They weld and join the pipes that carry heating water, chilled water and steam under pressure.',
+    job: "Northfork's fitters finished most of the Level B1 plant: chillers, boilers and pumps. Now they flush the mains there while another crew hangs risers and branches upstairs.",
+    facts: ['Equipment pads, sleeves, coordinated racks, hot work permits', 'Pressure test, insulation, flushing, controls, balancing', '4 to 10: welders, fitters, helpers', '4 to 8 field welds on 100 mm pipe per welder a day', 'Welding machine, grinder, chain falls, test pump, gauges', 'Chillers, boilers and pumps: 35 weeks here. Large valves: 10 to 20', 'Weld procedures, welder tickets, test and flushing reports'],
+    good: 'Welds are even all around, pipe weight sits on hangers and not on pumps, valves face people, and every line has a tag with a flow arrow.',
+    check: ['Fire watch and extinguisher at the weld', 'Test gauge in range, dated and signed', 'Room for insulation between pipes', 'Valve handles you can reach and turn', 'Guides and anchors as drawn on long hot runs'],
+    fights: ['Steam and heating lines grow when hot. They need room to move.', 'Insulators wait for tests, ceilings wait for insulators.', 'The rack is prefabricated. One field change breaks five trades.'],
+    ask: ['Which sections are tested and released?', 'What is still on temporary strainers?', 'What happens to this pump if the pipe is unbolted?'],
+    care: 'Chilled water keeps scanners and operating rooms running all year. Ask where the backup is and how you isolate one unit without shutting down the others.',
+    wrong: ['Pump used as a pipe support', 'Dirty flushing water left in the system', 'Hangers welded where drawings show clamps', 'Valve behind a duct'], see: [[13, -4.5, 24.45], ['b1', 'l4']], near: ['trade-insulation', 'machine-welding-machine', 'trade-controls', 'process-testing'],
+  },
+  'insulation': {
+    what: 'They wrap pipe and duct so that energy, noise and condensation stay where they belong.',
+    job: 'A small crew under Northfork Mechanical follows the pressure tests: finished on most of Level B1, busy on Level 2, waiting on Level 4 for tested pipe.',
+    facts: ['Pressure test signed, pipe clean and dry, firestop plan agreed', 'Labels, ceilings, above-ceiling inspection', '2 to 6', '20 to 35 m of small pipe per worker a day', 'Knives, staplers, tape, sealant, banding, lifts', 'Fibreglass: 1 to 3 weeks. Special jackets and duct fire wrap: longer', 'Thickness schedule, product fire ratings, test releases'],
+    good: 'Cold pipe has a jacket sealed without one gap, even at hangers. Saddles spread the weight, seams face the wall and valves can be opened without destroying anything.',
+    check: ['Test release before the pipe disappears', 'Vapour jacket unbroken on chilled water', 'Crushed insulation at hangers', 'Bare fittings, valves and strainers', 'Wet insulation, which must come out'],
+    fights: ['Pipes were hung too close together to wrap.', 'Ceilings want to close behind the test, not behind the insulator.', 'Other trades stand on jacketed pipe and tear it.'],
+    ask: ['Which lines are released to you today?', 'What thickness did the model allow?', 'Who fixes the jacket after someone else opens it?'],
+    care: 'A sweating cold pipe drips on ceiling tiles, and wet tiles grow mould above patients. Loose fibre also has no place in a finished clinical ceiling.',
+    wrong: ['Wrapped before the test', 'Open seam on cold pipe', 'Insulation run through a fire wall where the firestop system does not allow it', 'Missing pipe labels'], see: [[20, -4.5, 24.45], ['b1', 'l2']], near: ['trade-pipefitting', 'trade-hvac', 'trade-firestopping', 'trade-ceilings'],
+  },
+  'sprinkler': {
+    what: 'They install the pipes, valves and heads that put water on a fire within minutes, with nobody there to help.',
+    job: "Pete Kowalchuk's crew from Rainguard hangs mains on Level 4 and has heads dropping through ceilings on Level 1. The fire pump sits in the Level B1 plant.",
+    facts: ['Approved hydraulic design, coordinated ceiling, large duct up', 'Pressure test, insulation, ceilings, final head trim', '2 to 6, in pairs', '10 to 20 heads roughed in per pair a day', 'Threading or groove tool, lift, test pump, laser', 'Pipe after approval: 2 to 5 weeks. Fire pump: 16 weeks or more', 'Hydraulic calculations, material test certificate, flow test, pump acceptance'],
+    good: 'Heads sit centred in tiles with clear space around them, pipe hangs from structure, and each zone has a valve that is open, labelled and watched by the fire alarm.',
+    check: ['Covers still on new heads, but off when the area is handed over', 'Anything blocking the spray, such as duct or lights', 'Painted or bent heads', 'Hangers near the ends of branch lines', 'Drain and test valves you can reach'],
+    fights: ['Small pipe moves last, so sprinkler gets what space is left.', 'Ceiling layout changes and every head moves.', 'A wide duct may need heads below it too.'],
+    ask: ['Which zone is tested, and at what pressure?', 'Which heads wait for the ceiling grid?', 'What is your plan if we must drain a zone tonight?'],
+    care: 'Shutting off sprinklers near patients is an impairment: permission, a sign, a fire watch and a restore time. MRI rooms need non-magnetic parts, and freezing or sensitive rooms may use another type of system.',
+    wrong: ['Head hidden above a duct', 'Paint on heads', 'Missing hangers', 'Control valve left shut after work'], see: [[31, 13.5, 24.45], ['l4', 'l1', 'b1']], near: ['trade-ceilings', 'process-testing', 'process-clash-resolution', 'trade-firestopping'],
+  },
+  'electrical': {
+    what: 'They build the power system, from the utility connection to the outlet behind the bed, with backup for everything a life depends on.',
+    job: "Sunny Gill's Voltline crew is in every phase at once. The main switchgear is a 52-week item, its ship date slipped twice (PO-0117), and permanent power is planned for 15 March 2027.",
+    facts: ['Conduit layout before the pour, framed walls, dry electrical rooms', 'In-wall inspection, devices, testing, commissioning of everything', '10 to 35 across the building', '30 to 60 m of small conduit per electrician a day', 'Benders, fish tapes, pullers, meters, lockout kit', 'Switchgear: 52 weeks here. Generators: 69 weeks with approvals', 'One-line diagram, panel schedules, insulation and ground tests, relay settings'],
+    good: 'Conduit runs parallel and supported, boxes sit at the right depth for the board, wires are labelled at both ends, and there is clear working space in front of every panel.',
+    check: ['Panel covers on, no open live parts', 'Lock and tag on anything isolated', 'About a metre kept clear in front of panels', 'Boxes back to back in a rated wall', 'Temporary cords lifted out of water'],
+    fights: ['Conduit fills the space the duct was promised.', 'Someone stores board in the electrical room.', 'Water pipe over switchgear. The code limits what may pass there.'],
+    ask: ['What is energized today, and who holds the key?', 'Which outlets are on backup power?', 'What waits for permanent power, by name?'],
+    care: 'Essential circuits are separated from normal ones, and many hospitals mark their outlets red. The generator is tested under load with real transfer switches before any patient arrives.',
+    wrong: ['Missing box covers', 'Overfilled conduit or box', 'Unsupported cable on ceiling wires', 'Panel schedule that does not match the breakers'], see: [[36, -4.5, 24.45], ['b1', 'l3', 'l4']], near: ['process-long-lead', 'machine-generator', 'trade-low-voltage', 'trade-commissioning'],
+  },
+  'low-voltage': {
+    what: 'They install the nervous system: data, nurse call, security, cameras, paging and the wiring for screens.',
+    job: "Kim Tan's Signalworks crew pulls cable on Levels 3 and 4 and tests nurse call on Level 1. Almost every owner decision made late lands on this trade.",
+    facts: ['Cable tray, sleeves, clean powered data rooms, final device layout', 'Ceilings, devices, network start, software, staff training', '3 to 10, in pairs', '20 to 40 data cables pulled per pair a day when the route is clear', 'Cable reels, hook and loop ties, tester, label printer', 'Nurse call: 12 to 20 weeks. Network gear often comes from the owner', 'Device schedule, test result for every cable, rack drawings, call station tests'],
+    good: 'Cable lies in wide curves, never pulled tight around a corner, is tied with soft straps, stays away from power, and has a label at each end that matches the drawing.',
+    check: ['Bundles resting on ceiling tiles or sprinkler pipe', 'Cable squeezed by zip ties', 'Spare capacity left in sleeves', 'Data room clean, cooled and locked', 'Coils tied up at future devices, not lying in water'],
+    fights: ['Electrical builds the tray, low voltage fills it. Who paid for the last 10 m?', 'The data room gets used as storage.', 'The door supplier and the card reader supplier each expect the other to do the wire.'],
+    ask: ['Which data rooms are ready for equipment?', 'What is the owner still deciding?', 'Which system needs another trade to test?'],
+    care: 'A nurse call that fails is a patient left alone. Test every bed, pull cord and corridor light with a nurse beside you, from the bathroom floor as well.',
+    wrong: ['Cable above the ceiling with no support', 'No labels', 'Penetrations left open after late cable', 'Pull cord too short to reach from the floor'], see: [[41, 9, 24.45], ['l3', 'l4', 'l1']], near: ['trade-electrical', 'trade-doors', 'trade-firestopping', 'trade-controls'],
+  },
+  'controls': {
+    what: 'They connect sensors, valves, dampers and fans to one brain, so the building does what the engineer wrote.',
+    job: 'Marc Dube of Setpoint Controls is checking points in the Level B1 plant room. Commissioning cannot start on 5 April 2027 unless the controls are finished first, and they are always the last to get access.',
+    facts: ['Equipment set, power on, network, valves and dampers installed', 'Air and water balance, functional tests, turnover', '2 to 6, plus a programmer', '15 to 30 points checked per technician a day', 'Laptop, meter, reference thermometer, pressure gauge', 'Panels and controllers: 8 to 14 weeks. Valves go to the fitter early', 'Points list, written sequences, point check sheets, trend logs'],
+    good: 'Every sensor reads the truth, every damper moves the right way, alarms reach a person, and the trend graphs show a system that settles instead of hunting up and down.',
+    check: ['Sensors away from supply air, sun and equipment', 'Actuators with room to be replaced', 'Panels closed, clean and labelled', 'Tubing for pressure sensors not pinched', 'Overrides noted, not forgotten'],
+    fights: ['Balancing wants controls finished, controls want balancing finished.', 'Who wires the actuator, electrical or controls? Read both contracts.', 'Mechanical runs a fan by hand and nobody puts it back in automatic.'],
+    ask: ['Which points are checked end to end?', 'Which sequence is unclear in the design?', 'What is in override right now?'],
+    care: 'Room pressure protects patients. An isolation room must show and alarm its pressure where staff can see it. Test the alarm with the door open, then closed.',
+    wrong: ['Points mapped to the wrong device', 'Sensor above the ceiling instead of in the room', 'Sequence copied from another project', 'Alarms that go nowhere'], see: [[27, -4.5, 24.45], ['b1', 'l2']], near: ['trade-hvac', 'trade-commissioning', 'trade-low-voltage', 'trade-pipefitting'],
+  },
+  'medical-gas': {
+    what: 'They install oxygen, medical air, vacuum and other gases. The pipe is treated like a part of the patient.',
+    job: 'Eli Novak leads a small certified crew for Northfork. The source equipment is in on Level B1, and Level 2 operating rooms are getting drops for the booms.',
+    facts: ['Coordinated route, clean storage, certified installer and procedure', 'In-wall inspection, booms and headwalls, independent verification', '2 to 6, all qualified', '15 to 30 brazed joints per installer a day', 'Nitrogen bottle and purge kit, torch, oxygen meter, sealed clean pipe', 'Booms and headwalls: 47 weeks here. Outlets, zone valves, alarms: 8 to 14', 'Installer certificates, brazing log, pressure tests, verifier report'],
+    good: 'Pipe stays capped until the moment it is joined. Nitrogen flows through while it is brazed, so the inside stays bright. Labels and flow arrows repeat along the run.',
+    check: ['Caps on every tube, clean gloves in use', 'Nitrogen connected during brazing', 'Labels with gas name and direction', 'Pressure gauge and date on the line under test', 'Zone valve box in sight, not behind a door'],
+    fights: ['Nobody else may hang from or touch this pipe.', 'Ceilings must wait for tests that take a full day to stand.', 'Boom steel, power, data and gas meet in one small plate.'],
+    ask: ['Which zones are standing under test?', 'Who is the independent verifier, and when are they booked?', 'What proves that this outlet is oxygen and not something else?'],
+    care: 'A crossed connection can kill. An independent verifier checks every outlet for the right gas, pressure, flow and purity. Tying into the live hospital needs clinical staff at the bedside.',
+    wrong: ['Uncapped tube on the floor', 'Black scale inside from brazing without nitrogen', 'Missing labels', 'Work done by someone with no certificate'], see: [[13, 4.5, 24.45], ['l2', 'b1', 'l3']], near: ['trade-medical-equipment', 'trade-plumbing', 'trade-commissioning', 'process-testing'],
+    ref: { ca: 'CSA Z7396.1', us: 'NFPA 99, installer ASSE 6010, verifier ASSE 6030' },
+  },
+  'elevators': {
+    what: 'They install rails, doors, machines and cars in the shafts. No other trade depends so much on straight concrete.',
+    job: 'Gail Stratton of Summit Vertical takes over six shafts after the roof slab. Two service cars come first, because the outside hoist cannot leave until they can carry people and material.',
+    facts: ['Shaft surveyed, pit dry, divider beams in, safe barricades', 'Shaft walls, lobby finishes, hoist removal, inspections', '4 to 6, in pairs per shaft', 'Rails, doors and cars for two shafts: about 8 weeks here', 'Chain hoists, plumb lines or lasers, false car, rail gauges', 'Drawings, build and shipping: about 77 weeks here', 'Shop drawings, shaft survey, factory tests, inspection by the authority'],
+    good: 'Rails are aligned to a hair, door sills match the finished floor, the pit is clean and dry, and every open shaft has a solid barricade that somebody owns.',
+    check: ['Barricade closed and signed at each opening', 'Nobody working above or below in the same shaft', 'Water in the pit', 'Power, light and a ladder in the pit', 'Finished floor height marked at every door'],
+    fights: ['The shaft is out of plumb. Who chips the concrete?', 'Permanent power is late, so the cars cannot be adjusted.', 'Everybody wants to use the new elevator, and somebody scratches it.'],
+    ask: ['What did the shaft survey find?', 'What do you need before the inspector can come?', 'Which car can we use for construction, and on what terms?'],
+    care: 'Cars must fit a bed with staff and equipment, answer emergency calls first and run on generator power. Test that with a real bed before opening day.',
+    wrong: ['Barricade removed and not replaced', 'Sill lower than the finished floor', 'Other pipes run through the shaft', 'Protection missing inside a car in use'], see: [[27, 9, 18], ['l3', 'l5', 'l1']], near: ['trade-hoist', 'trade-concrete', 'trade-electrical', 'trade-commissioning'],
+  },
+  'medical-equipment': {
+    what: 'They deliver and connect scanners, booms, surgical lights and headwalls. The building has to be ready to a fixed date and to the millimetre.',
+    job: 'Yuki Mori of Meridian Imaging Install brings the MRI magnet on 18 January 2027. It needs a finished shield, chilled water and a wall on Level 1 east that is still open that day.',
+    facts: ['Vendor site drawings, level floor, power, cooling, clean room, route', 'Final ceilings, calibration, physicist tests, staff training', '2 to 6 vendor specialists plus riggers', 'One magnet move takes a day. Set-up takes weeks', 'Gantry, skates, jacks, torque tools, crane', 'MRI: 90 weeks from order here. Booms and headwalls: 47', 'Vendor site plan, readiness checklist, move plan, shielding test'],
+    good: 'The vendor walked the room, signed the readiness list and found every bolt, box and drain where the drawing says. The route was measured with doors, ramps and floor loads.',
+    check: ['Room closed, dry and dust-free before crates arrive', 'Floor level where the machine stands', 'Route height and width at the tightest point', 'Structure above booms inspected before the ceiling', 'Crates undamaged, tilt markers photographed'],
+    fights: ['The owner buys it, the contractor connects it. Who supplies the last cable?', 'A model change after framing moves everything.', 'Finishes want the room, the vendor wants it locked.'],
+    ask: ['Which drawing revision fits the serial number we bought?', 'What must be running on delivery day?', 'Who unloads, and what insurance covers the move?'],
+    care: 'An MRI magnet stays on day and night. Once it is at field, a steel tool or gas bottle can fly into it. Only screened people enter, even on a construction day.',
+    wrong: ['Old vendor drawing used', 'Boom plate not level or in the wrong place', 'Shield cut by a late pipe', 'No access for the quench vent'], see: [[46.65, 0, 24], ['l1', 'l2']], near: ['trade-medical-gas', 'process-long-lead', 'trade-owner', 'trade-crane-rigging'],
+  },
+  'crane-rigging': {
+    what: 'They move everything too heavy or too far for hands. The operator lifts, the rigger decides what is safe to lift.',
+    job: 'Walt Jennings runs the one tower crane from the cab and Tess Boudreau leads the riggers for Highline Crane. The crane takes 8 tonnes close in and 2.1 at the tip, and five trades want it.',
+    facts: ['Certified base, inspection, lift plan, daily hook schedule', 'Every trade with a pallet, a form or a bundle of bars', 'Operator, 1 or 2 riggers, signal person at each end', '6 to 12 lifts an hour, fewer for glass or blind lifts', 'Slings, shackles, spreader bar, tag lines, radios', 'Extra slings and boxes: days. Mobile crane: 1 to 3 weeks', 'Load chart, daily log, sling tags, critical lift plan, operator certificate'],
+    good: 'One voice on the radio, a known weight, a trial lift of half a metre, a clear path below and blocks ready at the landing.',
+    check: ['Sling tag readable, no cuts or kinks', 'Anyone standing under the load path', 'Loose pieces on top of a bundle', 'Tag line on long or wind-catching loads', 'Wind reading on the board today'],
+    fights: ['Pour day takes the crane, and steel, glass and forms lose theirs.', 'Trucks arrive without a booked hook and wait on the road.', 'A trade guesses the weight. The crane cuts out half way.'],
+    ask: ['Which lift today makes you nervous?', 'What stops us: wind, weight or visibility?', 'What can go on the hoist or the night shift instead?'],
+    care: 'The helipad path runs north. When the hospital calls a helicopter in, lifting stops as agreed. No load passes over occupied hospital space.',
+    wrong: ['Two people signalling', 'Pallet lifted by its shrink wrap', 'Unmarked or home-made lifting gear', 'Load left hanging'], see: [[60, -0.15, 24.5], ['site', 'l6']], near: ['machine-tower-crane', 'machine-mobile-crane', 'trade-hoist', 'trade-formwork'],
+    ref: { ca: 'CSA Z248 for tower cranes, plus provincial rules', us: 'OSHA 1926 Subpart CC' },
+  },
+  'scaffold': {
+    what: 'They build the platforms other people trust with their lives, change them every week and take them away again.',
+    job: "Manu Silva's Upright Access crew has scaffold on the north face, a mast climber on the east side and mobile towers inside where a lift cannot fit.",
+    facts: ['Firm ground, design for tall or loaded scaffold, tie locations', 'Envelope, brick, high walls, ceiling repairs', '3 to 6 certified scaffolders', '60 to 120 m² of face a day for a crew of three', 'Frames, planks, braces, ties, harness, tags', 'Standard frames: days. Engineered design: 1 to 3 weeks', 'Engineered drawing, handover certificate, inspection tag, change request'],
+    good: 'The base sits on plates and sound boards, every bay is braced and tied, planks touch edge to edge, guardrails close all sides, and a green tag has today\'s date.',
+    check: ['Tag signed for this shift', 'Base plates not on bricks or loose soil', 'Missing rail, plank or toe board', 'A real ladder or stair, not climbing the frame', 'Tarps added without asking, because they catch wind'],
+    fights: ['Glazing removes one tie to fit one unit.', 'The scaffold blocks the door, the road or the hoist.', 'Who pays to keep it standing three more weeks?'],
+    ask: ['What load is this built for?', 'Who may change it, and how do they ask?', 'When does each side come down?'],
+    care: 'On the hospital side, falling objects threaten patients and visitors. Use netting, a covered walkway and quiet hours, and never block a hospital exit or air intake.',
+    wrong: ['Planks not secured', 'Gap wide enough to fall through at the wall', 'Tag months old', 'Overloaded with block'], see: [[14.6, -0.15, -6.2], ['site']], near: ['trade-masonry', 'trade-curtain-wall', 'machine-swing-stage', 'machine-scissor-lift'],
+    ref: { ca: 'Provincial safety regulations', us: 'OSHA 1926 Subpart L' },
+  },
+  'hoist': {
+    what: 'They run the outside lift that carries people and pallets up the building all day. If it stops, every floor above it slows down.',
+    job: 'Upright Access runs the hoist on the south face, with a landing at every level. It comes down only after the first two elevators work, and that open bay is one of the last holes in the building.',
+    facts: ['Engineered base and ties, landings, gates, power, inspection', 'All interior trades, then the glass that closes the bay', '1 operator per car, 1 or 2 on the ground', '6 to 10 round trips an hour', 'Hoist car, landing gates, pallet jack, radio, booking board', 'Rental booked 2 to 4 months ahead. Mast extensions planned with the slab cycle', 'Permit, load test, safety brake test, daily log, booking sheet'],
+    good: 'Peak hours move people and the quiet hours move board. Each delivery has a name, a floor and a time, and a crew at the landing to pull it off the car.',
+    check: ['Every landing gate closed and latched', 'Capacity sign in the car, for weight and for persons', 'Nobody holding the gate open for a friend', 'Pallets left on the landing', 'Wind or ice notes from this morning'],
+    fights: ['At 07:00 there are 214 people and one hoist.', 'Drywall books four hours and uses two.', 'Garbage going down competes with material going up.'],
+    ask: ['What was the longest wait today, and why?', 'Which deliveries could come at 06:00 or 16:00?', 'What is the next mast extension or test?'],
+    care: 'A worker injured on Level 6 comes down in this car or in a crane rescue basket. Keep the ground landing clear and agree with first aid who holds the car.',
+    wrong: ['Gate blocked open', 'Unbooked delivery', 'Long loads leaned loosely inside', 'Broken gate switch bypassed'], see: [[17, 13.5, 32.6], ['site', 'l4', 'l5']], near: ['machine-material-hoist', 'trade-elevators', 'trade-crane-rigging', 'trade-labour'],
+  },
+  'labour': {
+    what: 'They keep the site moving: cleaning, protection, deliveries, heat, water, snow, and a hundred things no contract mentions.',
+    job: 'Queenie Doyle leads the Kestrel Vale labour crew. She knows which stair is blocked and which delivery is lost before anybody calls the office.',
+    facts: ['A clear list by 06:45, tools, access, a named contact', 'Every trade that needs a clean, dry and open area', '15 to 25 here, split into small teams', 'Give each task a budget in hours and compare it on Friday', 'Brooms, vacuums, pumps, carts, skid steer, plywood, tarps', 'Bins, heaters, fuel and floor protection: 2 days to 2 weeks', 'Daily time sheet by task, extra work tickets, training records'],
+    good: 'Exits are wide, floors are swept with dust control, bins leave before they overflow, and every hour is written against a task or a trade, so the cost can be explained.',
+    check: ['Stairs and exits clear on every floor', 'Bins on the route, not in it', 'Floor openings covered, marked and fixed', 'Water pumped away before it reaches finishes', 'Gloves, masks and lifting help in use'],
+    fights: ['Trades leave their garbage and call it site cleaning.', 'Three supers give one crew three priorities.', 'Protection paid by nobody is protection done by nobody.'],
+    ask: ['What did you clean twice this week?', 'Which area will hurt somebody tomorrow?', 'What takes your hours that belongs to a trade?'],
+    care: 'Beside the working hospital, cleaning is infection control. Use HEPA vacuums, wet mopping, sticky mats and covered carts, and log the pressure readings at the barrier.',
+    wrong: ['Dry sweeping fine dust', 'Unmarked plywood over a hole', 'Extra work done with no signed ticket', 'Extension cords in puddles'], see: [[17, 0, 24.45], ['l1', 'l4', 'site']], near: ['trade-gc', 'machine-skid-steer', 'cost-backcharge', 'process-icra'],
+  },
+  'gc': {
+    what: 'The general contractor builds little with its own hands. It sells order: one plan, one site, one promise to the owner.',
+    job: 'Kestrel Vale holds the contract with the health authority, a guaranteed maximum price of $186.0M, and 31 subcontracts below it. Dana runs money and people, Ray runs the site, and you connect them.',
+    facts: ['Contract, permits, insurance, drawings, money', 'All 31 trades wait for your answers', 'About a dozen named staff here, plus labour', 'Questions answered and hazards removed each week, not metres installed', 'Schedule, model, logs, phone, tape and boots', 'Long items are bought first: switchgear, elevators, imaging, glass', 'Daily log, RFIs, submittals, change orders, look-ahead, minutes'],
+    good: 'Every trade knows where it works next week and what is in the way. Bad news travels the same day. The floor and the paper tell the same story.',
+    check: ['Is the plan on the wall this week\'s plan?', 'Any crew waiting, and for whom?', 'Any trade working from an old drawing?', 'Any hazard that people now walk around?', 'Material that arrived early and sits in the way'],
+    fights: ['Two trades, one corridor, one week.', 'Site says keep going, office says there is no signed change.', 'Fast, cheap or perfect: the owner wants all three.'],
+    ask: ['What do you need from me by Friday?', 'What will stop you in the next three weeks?', 'What would you do if this were your job?'],
+    care: 'Patients live next door. Noise, dust, shutdowns and truck routes are agreed with the hospital before they are planned with the trades.',
+    wrong: ['Verbal directions nobody wrote down', 'A look-ahead copied from last week', 'RFIs that ask nothing clearly', 'Promises made for a trade without asking it'], see: [[82, 0.45, 52], ['site']], near: ['role-superintendent', 'role-project-manager', 'process-rfi', 'process-meeting-coordination', 'process-logistics', 'trade-owner'],
+  },
+  'commissioning': {
+    what: 'They prove that systems work together the way the design promised, before the first patient depends on them.',
+    job: 'Anya Petrov of Clearpath Commissioning is already in the Level B1 plant with checklists. Functional tests start on 5 April 2027 and end with a full test on emergency power.',
+    facts: ['Installed, flushed, powered and controlled systems, signed checklists', 'Owner training, turnover, licensing, first patient', '2 to 5 agents, plus a technician from each trade', 'A small unit in hours, an air handler in a day or two, retests on top', 'Scripts, meters, data loggers, flow hood, a lot of patience', 'Plan and test scripts written a year ahead. Balancing firm booked early', 'Commissioning plan, checklists, test scripts, issues log, final report'],
+    good: 'The test follows a written script, the trade that built it is there, the result is a number, and every failure has an owner, a date and a retest.',
+    check: ['Checklists signed at the equipment, not at a desk', 'Systems in automatic, not by hand', 'Issues older than two weeks', 'Clean filters in for the test', 'Seasonal tests that must wait for hot or cold weather'],
+    fights: ['A late building eats the test time. Protect those weeks.', 'Mechanical, controls and balancing each wait for the other two.', 'Finishes want to close what still needs access.'],
+    ask: ['What will fail first, in your experience?', 'Which three trades must be here on test day?', 'What do you need closed, clean or powered by Friday?'],
+    care: 'The big day is the black building test: cut normal power and watch. Generators, transfer switches, fans, room pressures, nurse call and elevators must recover in the right order.',
+    wrong: ['Testing with doors or ceilings still missing', 'Issue closed without a retest', 'Tests by people who never saw the sequence', 'Training on the last day'], see: [[41, -4.5, 24.45], ['b1', 'l2']], near: ['trade-controls', 'trade-hvac', 'process-meeting-turnover', 'process-closeout'],
+  },
+  'consultant': {
+    what: 'The architect and engineers decide what is built. They answer questions, review shop drawings and check that the work follows the design.',
+    job: 'Tomas Halden leads for Halden + Osei Architects. Wes Bright covers structure, Priya Roy covers mechanical and electrical. RFI-0412 has been open nine days, and a corridor waits for it.',
+    facts: ['Clear questions with a photo, a sketch and a proposed answer', 'Shop release, field work, inspections, payment', '1 to 3 per discipline, on site weekly or on request', 'Often 5 to 10 working days for an RFI, 10 to 15 for a submittal', 'Drawings, specifications, model, field review reports', 'Book field reviews 2 to 5 days ahead. Mock-ups need weeks', 'RFIs, submittals, site instructions, field review reports, certificates'],
+    good: 'Your question can be answered with yes or no. It shows the location, what the drawings say, what you found, what you suggest, and what day work stops.',
+    check: ['Field report items closed with a photo', 'Sketches issued but not in the drawing set', 'Drawings that disagree with each other', 'Work covered before a review they asked to see', 'Answers that change cost without anyone saying so'],
+    fights: ['The architect wants the ceiling higher, the engineer wants the duct deeper.', 'An RFI answer adds cost. A change order must follow.', '"As per drawings" is not an answer when the drawings conflict.'],
+    ask: ['What do you need to see before this is covered?', 'Is this a clarification or a change?', 'Can we agree now and confirm in writing today?'],
+    care: 'Hospital rooms follow planning standards for clearances, sinks, air and sound. A field change that looks harmless may break one, so ask before moving a wall or a sink.',
+    wrong: ['Building from a phone call', 'Several questions hidden in one RFI', 'Submittals sent without your own review', 'Reports filed and never answered'], see: [[13, 0, 11.55], ['l1', 'site']], near: ['process-rfi', 'process-submittals', 'process-document-control', 'process-mockup', 'process-clash-resolution', 'trade-gc'],
+  },
+  'owner': {
+    what: 'The hospital pays for the building, but its nurses, cleaners and patients live in it. Listen to both, and remember that only one can approve a change.',
+    job: 'Ruth Calloway speaks for Riverbend Health Authority on money and scope. Helen Marsh speaks for infection prevention and can stop work at the link bridge. Change CO-041 waits for a decision from the owner.',
+    facts: ['Options with cost, days and a deadline to decide', 'Changes, equipment orders, user walks, move-in', 'A project director, facilities staff, clinical users, infection prevention', 'Decisions often need a committee. Ask when it meets', 'Room mock-ups, user meetings, monthly report, site walks', 'Owner equipment and furniture: often 6 to 18 months', 'Change orders, shutdown requests, infection control permit, monthly report'],
+    good: 'No surprises. The owner hears about a problem from you, with a cause, two or three choices, a recommendation and the date after which waiting costs money.',
+    check: ['Barriers, mats and pressure alarms at the hospital link', 'Noise or vibration near patient areas', 'Visitors with an escort and full protective gear', 'Signs that are clear for patients, not for builders', 'Owner items delivered with nowhere to go'],
+    fights: ['A doctor asks for a change during a walk. Only Ruth can approve it.', 'Contingency is theirs or yours. Read which one before spending.', 'Move-in wants rooms that commissioning still needs.'],
+    ask: ['Who has to agree, and when do they meet?', 'What would hurt the hospital most next month?', 'Who will maintain this, and have they seen it?'],
+    care: 'A shutdown, a loud day or a dusty job can delay surgery. Agree on dates, limits, a phone number and a way to stop, and never go through a hospital door without permission.',
+    wrong: ['Users giving trades direct instructions', 'Shutdown planned without a backup', 'Bad news held until the monthly report', 'Change built before approval'], see: [[27, 4.5, 11.55], ['l2', 'l1']], near: ['process-icra', 'process-meeting-oac', 'process-change-order', 'trade-consultant'],
+  },
 };
+
+// Drawings here are metric, but many crews on both sides of the border still count in feet, so a single metric figure also gets its imperial twin.
+const IMP = { 'm³': [1.308, 'yd³'], 'm²': [10.764, 'sq ft'], m: [3.281, 'ft'], kg: [2.205, 'lb'], tonnes: [1.102, 'US tons'] }, METRIC = /(?<!by |[\d.,])([\d.,]*\d)(?: to ([\d.,]*\d))? (m³|m²|m|kg|tonnes)(?![a-z²³])/g;
+const two = (v) => { const p = 10 ** (Math.floor(Math.log10(v)) - 1); return (Math.round(v / p) * p).toLocaleString('en-US', { maximumFractionDigits: 2 }); };
+export function both(text) {
+  if (text.includes('(') || [...text.matchAll(METRIC)].length !== 1) return text;
+  return text.replace(METRIC, (all, a, b, u) => { const [k, name] = IMP[u], n = (x) => two(x.replaceAll(',', '') * k); return `${all} (${b ? n(a) + ' to ' : ''}${n(b || a)} ${name})`; });
+}
+
+// Reading order is the order a coordinator needs: this job, plan, good, check, fights, questions, hospital.
+const topic = (key, c) => ({
+  id: 'trade-' + key, kind: 'trade', trade: key, title: TRADES[key], summary: c.what,
+  body: [
+    { h: 'On this job', p: c.job },
+    { h: 'Plan around them', table: { cols: ['Plan', 'Typical'], rows: FACTS.map((f, i) => [f, f === 'Pace' ? both(c.facts[i]) : c.facts[i]]) } },
+    { h: 'What good looks like', p: c.good },
+    { h: 'Check as you walk past', list: c.check },
+    { h: 'Where they clash with others', list: c.fights },
+    { h: 'Ask the foreperson', list: c.ask },
+    { h: 'Why a hospital is different', p: c.care },
+    ...(c.ref ? [{ h: 'Standards to ask for', p: `Canada: ${c.ref.ca}. United States: ${c.ref.us}. The project spec says which edition applies.` }] : []),
+  ],
+  watchFor: c.wrong, relatesTo: c.near, seeAt: c.see[0], levels: c.see[1],
+});
+export const TOPICS = Object.keys(TRADES).filter((k) => CARDS[k]).map((k) => topic(k, CARDS[k]));
+
+// One decision per card, for the trades the question bank does not reach. First option is the right one here; its place on screen comes from the id.
+const CALLS = {
+  'survey': [2, 'The framer\'s line and the lift drawing disagree by 40 mm at a door. Each was measured "from the wall". What do you do first?', ['Measure both again from the same grid line', 'Use the framer\'s line, since it is on the floor', 'Split the difference and mark a new line', 'Ask which of the two trades marked it first'], 'Two answers usually mean two starting points. A wall can be out of place, a grid line cannot. Measure from grid, then fix the wrong mark and rub it out.'],
+  'site-utilities': [2, 'It is 15:30. The crew wants to backfill the new sewer before rain, and the camera inspection is booked for tomorrow. What now?', ['Leave it open, protect the trench and drain it tonight', 'Backfill now and let the camera show the inside later', 'Backfill half of it so that at least the pipe is held', 'Send the camera home and accept a photo from the crew'], 'Slope, joints and bedding must be accepted while they can still be repaired. A guarded trench and a pump cost one night. Digging it up again costs a week.'],
+  'formwork': [3, 'The deck is closed and inspected at 14:00. A plumber asks to add one 150 mm sleeve near a column "in five minutes". Your answer?', ['Hold it for the structural engineer and the sleeve drawing', 'Allow it, because one sleeve is easier now than coring later', 'Refuse it, because the inspection has already been signed', 'Allow it if the plumber promises to report it to the office'], 'Near a column a hole can weaken the slab, so the engineer decides. If approved, the sleeve goes on the drawing, the bars around it are fixed and that spot is inspected again.'],
+  'masonry': [2, 'A block wall 4 m high was finished this afternoon. Strong wind is forecast tonight. What do you check before you leave?', ['Bracing as designed, and a barrier on both sides', 'Plastic over the top, so that rain stays out', 'The mortar colour, to see that it is drying', 'That the scaffold leans on it for extra support'], 'A fresh wall has almost no strength against wind. Bracing keeps it up, and the barrier makes sure that nobody is beside it if it goes.'],
+  'pipefitting': [2, 'Insulators already wrapped 30 m of heating pipe. Nobody can find the pressure test sheet. What happens next?', ['Open the joints, test the line and record it', 'Accept it, because the insulators saw no leak', 'Fill the line slowly and watch for wet spots', 'Ask the fitter to sign a sheet from memory'], 'A test nobody can prove did not happen. Open the joints now, while you can reach them. After the ceiling closes, the same leak ruins finished rooms.'],
+  'insulation': [2, 'A chilled water pipe drips at one hanger on Level 2. The pipe itself holds pressure. What is wrong, and what fixes it?', ['The jacket is open there: replace the wet part and seal it', 'The pipe is too cold: ask controls to raise the temperature', 'The room is humid: put a bucket down until summer ends', 'The hanger is loose: tighten it and wipe the pipe dry'], 'Humid air reached cold metal through a gap in the jacket. Wet insulation stays wet, so cut it out, put in a proper saddle and close the jacket without a gap.'],
+  'elevators': [3, 'A foreperson wants to take down a shaft barricade "for ten minutes" to pass pipe through. What do you say?', ['Only with a plan: tied-off workers, a guard and refit at once', 'Yes, if somebody stands there and warns people who come by', 'Yes, but only at lunch, when most people are off the floor', 'No, a barricade can never be opened until the doors are in'], 'It can be done safely with a named person in control, fall protection and the shaft clear below. A warning voice does not stop a fall.'],
+  'crane-rigging': [1, 'Trucks are waiting. A rigger picks up a sling with no tag and says it was fine yesterday. What do you do?', ['Take it out of use and get a tagged one', 'Use it once for a load that looks light', 'Look for cuts, and use it if you see none', 'Use two of them so that each takes half'], 'Without a tag nobody knows its capacity or its age. The next good sling is minutes away. A dropped load is not something you can undo.'],
+  'scaffold': [2, 'You see that glaziers removed one tie to fit a unit. Two masons are working on the level above. Your first move?', ['Bring everyone down and close it until the scaffolder checks', 'Ask the glaziers to put the tie back when they have time', 'Tell the masons to carry on with less block on the planks', 'Write it down for the weekly inspection on Friday morning'], 'Ties stop a scaffold from falling away from the wall. Only the scaffold crew may change them, and nobody goes up again until the tag is signed.'],
+  'hoist': [2, 'At 07:05 forty people wait for the hoist and an unbooked truck of drywall arrives. The driver wants to unload now. What is fair?', ['People first, then the next free slot, or he returns', 'Board first, because the truck blocks the south road', 'One trip each in turn, until both of them are finished', 'Whoever asks the operator first, since he runs the car'], 'Forty waiting workers cost more than one waiting truck. Move the truck off the road, offer the next free slot and ask the supplier why it was not booked.'],
+  'labour': [2, 'For the second week a trade leaves its scrap on Level 3. Queenie\'s crew could clean it this morning. How do you handle it?', ['Written notice with a deadline, then clean it on a ticket', 'Clean it now and mention it at the next trade meeting', 'Leave it there, so that everybody sees who is responsible', 'Clean it and take the cost off the next payment quietly'], 'Notice and a fair chance come first, then photos and signed hours. Without that, the backcharge fails and your crew has become their free cleaner.'],
+  'gc': [2, 'Sheet metal and sprinkler both plan the north corridor for Monday. You find out on Thursday. What works best?', ['Walk it with both today, agree on halves and write it down', 'Email both the schedule and let them work it out on Monday', 'Give it to the trade with the bigger crew and tell the other', 'Ask both to work overtime on the weekend, before the clash'], 'Ten minutes on the floor with a drawing solves what twenty emails cannot. Then write it down, because on Monday memory will differ.'],
+  'consultant': [2, 'On the phone the architect says "just move the sink 300 mm to the left". The plumber is ready. What do you do?', ['Confirm in writing today and ask if cost or time changes', 'Move it now, because the architect is allowed to decide', 'Wait for the next issue of drawings before doing anything', 'Let the plumber agree with the architect on site directly'], 'A short email keeps work moving and protects everyone. If the move touches pipe, backing or clearance beside a bed, it is a change and needs a price.'],
+  'owner': [2, 'During a site walk a surgeon asks the electrician to move two outlets. The electrician looks at you. What do you say?', ['"Good point, I will send it to Ruth with a cost and a date"', '"Sure, it is only two outlets and the wall is still open"', '"No, the design is finished and nobody can change it now"', '"Ask your department to write a letter to the architect"'], 'Users know their work, so take the idea seriously. Only the owner\'s representative can approve scope, and she needs price and days to decide.'],
+};
+const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h ^ (h >>> 15)) >>> 0; };
+export function callQuiz(topic, cat, [level, q, [right, ...options], why]) { const id = 'call-' + topic, answer = hash(id) % (options.length + 1); options.splice(answer, 0, right); return { id, topic, cat, level, q, options, answer, why }; }
+export const QUIZZES = Object.keys(CALLS).map((k) => callQuiz('trade-' + k, 'Working with trades', CALLS[k]));
+
+// Some linked pages are written elsewhere and may go by another name, so links are settled once everything has loaded.
+export function settleLinks(sim, topics) { sim.bus.on('boot:ready', () => { const has = sim.knowledge.topics; for (const t of topics) t.relatesTo = [...new Set(t.relatesTo.map((id) => topicFor(has, id)))].filter((id) => id !== t.id && has.has(id)); }); }
+
+export default { id: 'content-trades', init(sim) { const k = sim.knowledge; for (const t of TOPICS) k.addTopic(t); for (const q of QUIZZES) k.addQuiz(q); settleLinks(sim, TOPICS); } };
