@@ -67,6 +67,7 @@ body.ts-zoom .app-body,body.ts-zoom .modal-body{zoom:var(--ts)}
 .toast-i{display:grid;place-items:center;width:38px;flex:none;background:var(--ink);color:#fff}.toast-t{padding:8px 13px 9px;align-self:center}.toast strong{display:block;font:700 19px/1.1 var(--head)}
 .toast-good .toast-i{background:var(--green)}.toast-bad .toast-i{background:var(--red)}.toast-warn .toast-i{background:var(--hl);color:var(--ink)}
 .toast.out{opacity:0;transform:translateY(-8px);transition:.3s}@keyframes toast-in{from{transform:translateY(-14px);opacity:0}}
+@media (min-width:1000px) and (min-height:600px){.layer-toast{padding-right:16px}}
 @media (orientation:landscape){.layer-toast{align-items:flex-end}.toast{max-width:min(400px,50vw)}.app-open .layer-toast,.no-hud .layer-toast,.inspecting .layer-toast{align-items:center}}
 .app-open .layer-toast,.no-hud .layer-toast,.inspecting .layer-toast{padding-top:calc(var(--st) + 62px)}
 .layer-fade{background:#0c0e10;color:#fff;display:grid;place-items:center;text-align:center;padding:24px;font:700 32px/1.05 var(--head);opacity:0;transition:opacity .25s}.layer-fade.on{opacity:1;pointer-events:auto}

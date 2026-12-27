@@ -25,6 +25,7 @@ function create(sim) {
   const zones = new Map(), cool = new Map(), pend = new Map(), dwell = { edge: 0, live: 0, under: 0, zone: new Map() }, chest = V(), a = V(), b = V(), from = V(), edgeSide = V(), ball = new RAPIER.Ball(6.5), slim = new RAPIER.Cuboid(.12, .4, .5), noTurn = { x: 0, y: 0, z: 0, w: 1 }, turnQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0), away = V();
   const MOVERS = ((0xffff << 16) | G.MACHINE | G.DYNAMIC) >>> 0; let grace = 4, scan = 0, slow = 0, ladderT = -9, busy = false, edgeH = 0, inspecting = false, today = 0, ppeT = 0, dropT = -99;
   const band = h('div', { class: 'inc-band' }); ui.layers.notes.append(band); const now = () => sim.elapsed, memo = () => state.get('incidents') || { list: [], ir: 14, nm: 61 };
+  const hush = () => (sim.score?.hush ? sim.score.hush() : ui.layers.toast.replaceChildren());
   const ready = (k, seconds) => { if ((cool.get(k) ?? -1e9) + seconds > now()) return false; cool.set(k, now()); return true; };
   const spot = (p) => { const l = locate(p.x, p.y, p.z); return l.grid ? l.text : l.area === 'site' ? 'the edge of the site' : 'the ' + l.area; };
   const us = () => state.get('settings.region') === 'us';
@@ -50,7 +51,7 @@ function create(sim) {
   // Near miss: a short card, nothing is lost but the lesson is
   function nearMiss(kind, ctx = {}) {
     kind = caseOf(kind); const C = CASES[kind]; if (busy || ui.blocking || !ready('near:' + kind, 240)) return false; if (today !== sim.time.day) { today = sim.time.day; cool.delete('count'); } const count = cool.get('count') || 0; if (count >= 5) return false; cool.set('count', count + 1);
-    busy = true; pend.delete(kind); const c = { where: spot(sim.player.pos), h: 4, us: us(), thing: 'Something', ...ctx }, n = record(kind, C.title, 'near-miss', c); bus.emit('near-miss', { kind, title: C.title, n }); sim.score?.kpi?.('safety', -3, 'Near miss: ' + low(C.title)); sim.audio.play('alert'); sim.player.vel.set(0, 0, 0); ui.layers.toast.replaceChildren(); let right = null;
+    busy = true; pend.delete(kind); const c = { where: spot(sim.player.pos), h: 4, us: us(), thing: 'Something', ...ctx }, n = record(kind, C.title, 'near-miss', c); bus.emit('near-miss', { kind, title: C.title, n }); sim.score?.kpi?.('safety', -3, 'Near miss: ' + low(C.title)); sim.audio.play('alert'); sim.player.vel.set(0, 0, 0); hush(); let right = null;
     const m = ui.modal({ class: 'inc inc-near', wide: true, dismiss: false, body: [ui.titleBlock({ title: C.title, sub: 'Near miss card', noLabel: 'No.', no: 'NM-' + String(n).padStart(3, '0'), cells: [{ k: 'Where', v: cap(c.where) }, { k: 'Severity', v: 'Nobody hurt' }] }), h('div', { class: 'inc-art', html: C.art(c) }), h('p', { class: 'inc-p' }, C.what(c)), C.could && h('p', { class: 'inc-p' }, C.could), rungs(C), question(C, (ok) => { right = ok; m.actions.replaceChildren(h('button', { class: 'btn btn-primary', type: 'button', onClick: () => m.close() }, 'Back to work')); })].filter(Boolean), actions: [], onClose: () => { busy = false; grace = GRACE + 2; if (right) { sim.score?.kpi?.('safety', 1, 'Named the right control'); sim.score?.xp?.(10, 'Near miss reported'); } bus.emit('incident:closed', { kind, right, near: true }); } }); return true;
   }
 
@@ -58,7 +59,7 @@ function create(sim) {
   function incident(kind, ctx = {}) {
     kind = caseOf(kind); const C = CASES[kind]; if (busy) return false; busy = true; pend.clear(); const c = { where: spot(ctx.at || from), h: 3, us: us(), thing: 'A machine', ...ctx }, was = daysSince(), n = record(kind, C.title, 'lost-time', c); sim.player.frozen = true; sim.player.vel.set(0, 0, 0); if (sim.player.held) sim.player.drop();
     sim.audio.play('thud', { volume: 1 }); bus.emit('incident', { kind, title: C.title, severity: 'lost-time', n, height: ctx.h }); sim.score?.kpi?.('safety', -8, C.title); sim.score?.kpi?.('schedule', -2, 'Work stopped after an incident'); sim.score?.kpi?.('team', -1, 'The crew saw it happen');
-    ui.layers.toast.replaceChildren(); ui.fade(() => new Promise((r) => setTimeout(r, 1300)), 'Everything stops.').then(() => report(C, c, kind, n, was)); return true;
+    hush(); ui.fade(() => new Promise((r) => setTimeout(r, 1300)), 'Everything stops.').then(() => report(C, c, kind, n, was)); return true;
   }
   function report(C, c, kind, n, was) {
     let page = 0, right = null; const body = h('div'), m = ui.modal({ class: 'inc', wide: true, dismiss: false, body, actions: [], onClose: () => back(C, kind, right) });

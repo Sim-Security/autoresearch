@@ -25,7 +25,7 @@ export function whereAmI(p) {
   if (inRect([-1, -1, 55, 37], p.x, p.z)) for (const k in LEVELS) if (p.y > LEVELS[k].y - .6 && p.y < LEVELS[k].y + 3.9) return { id: k, name: LEVELS[k].name, sub: GRID.zNames[near(GRID.z, p.z)] + '-' + GRID.xNames[near(GRID.x, p.x)] };
   const a = AREAS.find(([r]) => inRect(r, p.x, p.z)); return { id: 'site', name: a ? a[1] : p.y > 27 ? 'Up top' : 'Site', sub: '' };
 }
-const levelOf = (y) => Object.values(LEVELS).reduce((a, l) => (Math.abs(l.y - y) < Math.abs(a.y - y) ? l : a));
+const levelOf = (x, y, z) => (inRect([-1, -1, 55, 37], x, z) || y > 3 || y < -2 ? Object.values(LEVELS).reduce((a, l) => (Math.abs(l.y - y) < Math.abs(a.y - y) ? l : a)).name : 'ground level');
 const clock = (m) => { m = ((Math.floor(m) % 1440) + 1440) % 1440; return String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
 
 function compassStrip() { // an architect's scale, unrolled: 5 degree ticks, letters every 45
@@ -151,16 +151,16 @@ export default {
     function mark(o, m, p, eye) { // compass flag and marker in the world. Returns bearing in degrees relative to the view
       const at = point(o); if (!at) { m.style.display = 'none'; show(p.el, false); return null; }
       const p0 = sim.player.pos, dx = at.x - p0.x, dz = at.z - p0.z, far = Math.hypot(dx, dz), rel = ((Math.atan2(dx, -dz) + sim.player.yaw) * RAD % 360 + 540) % 360 - 180, half = W / 2 - 9;
-      m.style.display = ''; m.style.transform = `translateX(${Math.max(-half, Math.min(half, rel * PX)).toFixed(1)}px)`; const dy = at.y - p0.y; m.far = far; m.dy = dy; m.y = at.y;
+      m.style.display = ''; m.style.transform = `translateX(${Math.max(-half, Math.min(half, rel * PX)).toFixed(1)}px)`; const dy = at.y - p0.y; m.far = far; m.dy = dy; if (Math.abs(dy) > 3) m.lv = levelOf(at.x, at.y, at.z);
       v.y += (o.lift ?? (far > 25 ? 2.6 : 1.9)); v.project(sim.camera); const on = v.z < 1 && Math.abs(v.x) < .94 && v.y > -.9 && v.y < .72 && far > (o.r ?? 2); show(p.el, on);
-      if (on) { p.el.style.transform = `translate3d(${((v.x * .5 + .5) * sim.engine.width).toFixed(1)}px,${((.5 - v.y * .5) * sim.engine.height).toFixed(1)}px,0)`; const t = Math.abs(dy) > 3 ? (dy > 0 ? 'Up to ' : 'Down to ') + levelOf(at.y).name : dist(far); if (t !== p.last) { p.last = t; p.d.textContent = t; } } return rel;
+      if (on) { p.el.style.transform = `translate3d(${((v.x * .5 + .5) * sim.engine.width).toFixed(1)}px,${((.5 - v.y * .5) * sim.engine.height).toFixed(1)}px,0)`; const t = Math.abs(dy) > 3 ? (dy > 0 ? 'Up to ' : 'Down to ') + m.lv : dist(far); if (t !== p.last) { p.last = t; p.d.textContent = t; } } return rel;
     }
     this.tick = (dt) => {
       if (sim.input.mode !== 'walk' || ui.openApp) return; const pl = sim.player; st.t -= dt;
       const hd = ((-pl.yaw * RAD) % 360 + 360) % 360; if (st.t <= 0 || !svg) { st.t = .2; if (W !== comp.clientWidth || !svg) { W = comp.clientWidth; PX = W < 170 ? 1.6 : 2.4; strip.innerHTML = compassStrip(); svg = strip.firstChild; lastPx = 1e9; } const w = whereAmI(pl.pos); set(name, w.name); set(grid, w.sub); set(time, clock(sim.time.minutes)); if (sim.objective !== st.goal) refresh(); place(); B.crouch.classList.toggle('lit', pl.crouch); }
       const px = W / 2 - (hd + 180) * PX; if (Math.abs(px - lastPx) > .2) { lastPx = px; svg.style.transform = `translate3d(${px.toFixed(1)}px,0,0)`; }
       const a = mark(st.goal, mGoal, pin), b = mark(st.way, mWay, pinW), rel = st.goal ? a : b, mk = st.goal ? mGoal : mWay;
-      if (rel != null) { arrow.style.transform = `rotate(${rel.toFixed(0)}deg)`; const up = Math.abs(mk.dy) > 3, txt = dist(mk.far) + (up ? '|' + (mk.dy > 0 ? 'up, ' : 'down, ') + levelOf(mk.y).name : ''); if (gDist._t !== txt) { gDist._t = txt; const [d, l] = txt.split('|'); gDist.replaceChildren(d, l ? h('small', null, l) : ''); } }
+      if (rel != null) { arrow.style.transform = `rotate(${rel.toFixed(0)}deg)`; const up = Math.abs(mk.dy) > 3, txt = dist(mk.far) + (up ? '|' + (mk.dy > 0 ? 'up, ' : 'down, ') + mk.lv : ''); if (gDist._t !== txt) { gDist._t = txt; const [d, l] = txt.split('|'); gDist.replaceChildren(d, l ? h('small', null, l) : ''); } }
       if (holdT > 0 && st.cur?.hold) { holdT += dt; hold.style.setProperty('--h', Math.min(1, holdT / st.cur.hold)); if (holdT >= st.cur.hold) { holdT = 0; hold.style.setProperty('--h', 0); go('use')(); } }
       if (st.torch) { // head torch: borrows one of the engine's point lights and keeps it just short of whatever you look at
         lampT -= dt; if (lampT <= 0) { lampT = .1; const hit = sim.physics.ray(sim.camera.position, pl.forward, 6, ray); lampAt = hit ? Math.max(.25, Math.min(3, hit.dist * .55)) : 3; } const c = sim.camera.position; lamp.x += (c.x + pl.forward.x * lampAt - lamp.x) * Math.min(1, dt * 14); lamp.y += (c.y + pl.forward.y * lampAt + .1 - lamp.y) * Math.min(1, dt * 14); lamp.z += (c.z + pl.forward.z * lampAt - lamp.z) * Math.min(1, dt * 14);

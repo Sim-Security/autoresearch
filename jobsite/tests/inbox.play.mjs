@@ -1,0 +1,18 @@
+// Inbox: read a message, answer it, then play both exercises (triage and the delay notice) by tapping what is on screen.
+//   node tools/play.mjs tests/inbox.play.mjs --size 390x844 --query "skip=1&fresh=1&q=low&only=home,inbox,meetings"
+export default async ({ sim, page, shot, log }) => {
+  const ok = (n, c, v) => { log((c ? 'PASS ' : 'FAIL ') + n, v === undefined ? '' : JSON.stringify(v)); if (!c) throw new Error(n); }, wait = (ms) => page.waitForTimeout(ms), A = '.app-inbox ';
+  await sim(() => { window.__done = []; window.__sim.bus.on('app:task', (e) => window.__done.push(e)); });
+  const fits = async (w) => ok('fits: ' + w, !(await sim(() => [...document.querySelectorAll('.app-inbox button, .app-inbox p, .app-inbox h2, .app-inbox h3')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1); }).length)));
+  await sim(() => window.__sim.ui.apps.open('inbox')); await wait(300); await shot('ib-list'); const n = await page.locator(A + '.ib-rows button').count(); ok('messages are waiting', n >= 3, n); await fits('list');
+  await page.locator(A + '.ib-rows button').first().tap(); await wait(300); await shot('ib-message'); await fits('message'); const reply = page.locator(A + '.ib-page button').filter({ hasNotText: /^$/ }); await reply.last().tap(); await wait(400); await shot('ib-answered'); ok('an answer gets a verdict', await sim(() => /answer|partly/i.test(document.querySelector('.app-inbox .ib-page').innerText)));
+  const start = async (task) => { await sim((t) => { window.__done.length = 0; window.__sim.ui.apps.close(); window.__sim.ui.apps.open('inbox', { task: t }); }, task); await wait(300); }, tap = async (sel) => { const l = page.locator(A + sel).first(); await l.scrollIntoViewIfNeeded(); await l.tap(); await wait(120); };
+  const data = await sim(async () => { const D = await import('/src/apps/inbox_data.js'), top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1])[0][0], hi = (o) => o.findIndex((x) => x[1] === 1); return { tri: D.TRIAGE.slice().sort((a, b) => b.w - a.w).map((m) => ({ id: m.id, best: m.best, who: m.who && top(m.who), slot: m.slot?.indexOf(1) })), cut: D.NOTICE.draft.map((d) => !d.keep), qs: [...D.NOTICE.slots.map((q) => q.opts), D.NOTICE.subject, D.NOTICE.to, D.NOTICE.time, D.NOTICE.before].map(hi) }; });
+  // ten minutes before the huddle: the best call on every message
+  await start('triage-inbox'); await shot('ib-triage'); for (const m of data.tri) { if (await sim(() => window.__done.length)) break; await tap(`[data-tri="${m.id}"]`); if (m === data.tri[0]) await shot('ib-triage-open'); await tap(`[data-act="${m.best}"]`); if (m.best === 'delegate') await tap(`[data-who="${m.who}"]`); if (m.best === 'later') await tap(`[data-slot="${m.slot}"]`); }
+  if (!(await sim(() => window.__done.length))) await tap('.ib-foot .btn'); await wait(300); await shot('ib-triage-done'); await fits('triage result'); let d = await sim(() => window.__done[0]); ok('triage finished', d?.task === 'triage-inbox' && d.score === 100, d);
+  // the delay notice: strike the insults, then eight decisions
+  await start('write-notice'); for (const [i, c] of data.cut.entries()) if (c) await tap(`[data-line="${i}"]`); await shot('ib-notice-edit'); await tap('.ib-foot .btn-primary'); await tap('.ib-foot .btn-primary'); for (const k of data.qs) { await tap(`[data-opt="${k}"]`); await tap('.ib-foot .btn-primary'); }
+  await wait(300); await shot('ib-notice-done'); await fits('letter'); d = await sim(() => window.__done[0]); ok('notice finished', d?.task === 'write-notice' && d.score === 100, d);
+  await tap('.ib-foot .btn-primary'); ok('back on the exercise list', await page.locator(A + '[data-task="write-notice"]').count() === 1);
+};

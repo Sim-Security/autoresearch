@@ -86,7 +86,7 @@ export const HSE = [
   {
     id: 'hse-2-toolbox', order: 2, title: 'Five minutes, nine people', time: '06:50', giver: 'hse-ife', minutes: 9,
     brief: 'Ife hands you the morning talk for the Level 5 crew. Go up early, see what they will really walk past, then get nine people talking.',
-    learn: ['safety-toolbox-talk', 'safety-hierarchy-of-controls'], kpi: { safety: 2, team: 2 },
+    learn: ['safety-toolbox-talk', 'safety-hierarchy'], kpi: { safety: 2, team: 2 },
     steps: [
       { type: 'talk', npc: 'hse-ife', dialogue: 'ms-h2-ife', text: 'Pick up the morning sheet from Ife' },
       { type: 'goto', text: 'Take the stair up to Level 5', at: [36, Y.l5, 24.45], r: 5, hint: 'South corridor, Level 5. Stair B by grid line 6 is closest to the main entrance.' },
@@ -147,7 +147,7 @@ export const HSE = [
   {
     id: 'hse-3-rails', order: 3, title: 'Rails come off', time: '10:10', giver: 'hse-ife', minutes: 11,
     brief: 'Pour 14 is two days away and everybody is moving material. Walk Level 6 and Level 5 and find where somebody opened an edge and left it.',
-    learn: ['safety-fall-protection', 'safety-hierarchy-of-controls', 'safety-stop-work'], kpi: { safety: 4 },
+    learn: ['safety-fall-protection', 'safety-hierarchy', 'safety-stop-work'], kpi: { safety: 4 },
     steps: [
       { type: 'talk', npc: 'hse-ife', dialogue: 'ms-h3-ife', text: 'Find Ife on the Level 6 slab' },
       { type: 'inspect', text: 'Find three ways to fall on Level 6', ids: ['l6-shaft-guard', 'l6-tieoff', 'fac-midrail-l6', 'l6-ply-wind', 'l6-dowels', 'str-starter-caps-l6', 'l6-toeboard'], need: 3 },
@@ -360,7 +360,7 @@ export const HSE = [
   {
     id: 'hse-7-wrench', order: 7, title: 'One step from Priyanka', time: '13:00', giver: 'hse-ife', minutes: 11,
     brief: 'Yesterday at 14:10 a wrench came off Level 5 and landed one step from a labourer at the hoist. Nobody was hurt. Find out why, and what falls next.',
-    learn: ['safety-incident-investigation', 'safety-dropped-objects'], kpi: { safety: 4, team: 1 },
+    learn: ['safety-incident', 'safety-dropped-objects'], kpi: { safety: 4, team: 1 },
     steps: [
       { type: 'talk', npc: 'ms-priyanka', dialogue: 'ms-h7-priyanka', text: 'Go to the hoist landing and see Priyanka' },
       { type: 'app', app: 'safety', task: 'investigate', text: 'Investigate near miss NM-061' },
@@ -403,7 +403,7 @@ export const HSE = [
         deal: ['So I say what you want to hear, and then I am okay? He is not stupid. You both know it.', ['No deal, then. Just show me where you were kneeling.', 'show', fx({ team: 1 })]],
         show: ['Here. I knelt, my knee hit it, and it slid. There was a board along the edge on Friday. It would have stopped right there.',
           ['Where did the board go?', 'board', best({ safety: 1 })],
-          ['And why no lanyard on the wrench?', 'lan', best({ safety: 1 })]],
+          ['And why no lanyard on the wrench?', 'lan', fx({ safety: 1 })]],
         board: ['The glaziers needed the anchors, I think. They stack them by the column. Nobody puts them back, because nobody knows whose they are.', ['And a lanyard for the wrench?', 'lan']],
         lan: ['They are in the gang box. On Level 3. He almost laughs. I know how that sounds.'],
       },

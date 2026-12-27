@@ -24,9 +24,9 @@ export function weight(ev, c) {
 export function choose(list, c, rand) {
   const all = list.map((ev) => [ev, weight(ev, c)]).filter((x) => x[1] > 0); if (!all.length) return null; let r = rand() * all.reduce((a, x) => a + x[1], 0); for (const [ev, w] of all) if ((r -= w) <= 0) return ev; return all[all.length - 1][0];
 }
-export function gap(mode, rand, first) { const [a, b] = first && mode === 'on' ? FIRST : GAP[mode] || GAP.on; return a + (b - a) * rand(); }
+export function gap(mode, rand, first) { const [a, b] = first && mode === 'on' ? FIRST : GAP[mode] || GAP.on; return a === Infinity ? a : a + (b - a) * rand(); }
 // 0..100. ok marks an answer that is as defensible as the best one
-export function worth(o, options) { if (!options.some((x) => x.best)) return null; if (o.best) return 100; if (o.ok) return 90; const s = Object.values(o.fx || {}).reduce((a, b) => a + b, 0); return s > 0 ? 65 : s < 0 ? 20 : 45; }
+export function worth(o, options) { if (!options.some((x) => x.best || x.go)) return null; if (o.best) return 100; if (o.ok) return 90; const s = Object.values(o.fx || {}).reduce((a, b) => a + b, 0); return s > 0 ? 65 : s < 0 ? 20 : 45; }
 // Every scene of an event, the first one and the ones you only reach by going to look
 export function* scenes(ev) { const todo = [ev]; while (todo.length) { const s = todo.shift(); yield s; for (const o of s.options || []) { if (o.go?.scene) todo.push(o.go.scene); if (o.scene) todo.push(o.scene); } } }
 export const listOf = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);

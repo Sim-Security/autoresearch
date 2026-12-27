@@ -1,7 +1,7 @@
 // Score: five KPIs, experience and ranks per role, badges, and the record of the day. API: sim.score.
 //   kpi(key, delta, reason) -> what was applied      xp(n, reason, {role})      learn(topicId) -> true if new      badge(id) -> true if new
 //   KPIS, RANKS, badges (definitions with .done, .have, .goal), log (reasons, newest first), rank(role), ranks(role), overall(), stats
-//   tasks: best(app, task), today, day report: dayReport(), closeDay(next), showDay(report, actions)
+//   tasks: best(app, task), hush() (clear messages before opening a dialog), today, day report: dayReport(), closeDay(next), showDay(report, actions)
 // Emits kpi:change {key, delta, reason, value} · xp:change {delta, reason, role, total, roleXp} · rank:up {role, rank, index} · badge:earned {id, name} · learn {topic}
 //
 // Who awards what: the apps field, meetings, inbox, rfi, submittals and quality move the KPIs themselves. For every other app the first finished
@@ -83,7 +83,7 @@ export const BADGES = [
 ];
 
 const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v)), CAP = 80;
-const newDay = (sim) => ({ day: sim.time.day, kpi: { ...sim.state.get('kpi') }, xp: sim.state.get('xp.total', 0), metres: 0, found: 0, right: 0, tasks: [], machines: [], missions: [], people: 0, learned: 0, incidents: [], nearMisses: [], warnings: 0, toolbox: false, notes: [] });
+const newDay = (sim) => ({ day: sim.time.day, kpi: { ...sim.state.get('kpi') }, xp: sim.state.get('xp.total', 0), metres: 0, found: 0, right: 0, tasks: [], machines: [], missions: [], people: 0, learned: 0, incidents: [], nearMisses: [], warnings: 0, toolbox: false, beats: [], notes: [] });
 
 export default {
   id: 'score',
@@ -92,7 +92,7 @@ export default {
     const S = (k, d) => state.get('score.' + k, d); if (!state.get('score.tasks')) state.set('score', { log: [], tasks: {}, stats: {}, days: [], today: null });
     let dirty = true, wait = 0, flush = 0, metres = 0, lastOut = -1e9, lastXpOut = -1e9, own = 0; const names = new Map(BADGES.map((b) => [b.id, b])), repeats = new Map();
     const today = () => { let t = S('today'); if (!t || t.day !== sim.time.day) { t = newDay(sim); state.set('score.today', t); } return t; };
-    const patchDay = (p) => state.set('score.today', { ...today(), ...p }), push = (k, v) => patchDay({ [k]: [...today()[k], v] });
+    const patchDay = (p) => state.set('score.today', { ...today(), ...p }), push = (k, v) => patchDay({ [k]: [...(today()[k] || []), v] });
     const bump = (k, d = 1) => { state.set('score.stats.' + k, (S('stats.' + k, 0) || 0) + d); dirty = true; }, mark = (set, id) => { if (S(`stats.${set}`)?.[id]) return false; state.set('score.stats.' + set, { ...(S('stats.' + set) || {}), [id]: 1 }); dirty = true; return true; };
     const role = () => state.get('role') || 'project-coordinator';
     const byUs = (fn) => { own++; try { return fn(); } finally { own--; } };
@@ -108,10 +108,12 @@ export default {
     function rank(r = role()) { const xp = state.get('xp.byRole.' + r, 0) || 0, list = RANKS[r] || RANKS['project-coordinator']; let i = 0; while (i < STEPS.length - 1 && xp >= STEPS[i + 1]) i++; const to = STEPS[i + 1] ?? null; return { role: r, index: i, name: list[i], next: list[i + 1] || null, xp, from: STEPS[i], to, progress: to == null ? 1 : (xp - STEPS[i]) / (to - STEPS[i]) }; }
     function xp(n, reason = '', o = {}) {
       if (!own) lastXpOut = performance.now(); n = Math.round(n); if (!(n > 0)) return 0; const r = o.role || role(), was = rank(r); state.set('xp.total', (state.get('xp.total', 0) || 0) + n); state.set('xp.byRole.' + r, was.xp + n); const now = rank(r); dirty = true;
-      bus.emit('xp:change', { delta: n, reason, role: r, total: state.get('xp.total'), roleXp: now.xp }); if (now.index > was.index) { bus.emit('rank:up', { role: r, rank: now.name, index: now.index }); sim.audio.play('success'); sim.ui.toast('You are now ' + now.name + '.', { title: 'Promoted', kind: 'good', icon: 'hardhat', ms: 6500 }); } return n;
+      bus.emit('xp:change', { delta: n, reason, role: r, total: state.get('xp.total'), roleXp: now.xp }); if (now.index > was.index) { bus.emit('rank:up', { role: r, rank: now.name, index: now.index }); sim.audio.play('success'); news('You are now ' + now.name + '.', { title: 'Promoted', kind: 'good', icon: 'hardhat', ms: 6500 }); } return n;
     }
     function learn(id) { if (!id) return false; if (Array.isArray(id)) return id.map(learn).some(Boolean); if (state.get('learned')?.[id]) return false; state.set('learned', { ...(state.get('learned') || {}), [id]: 1 }); patchDay({ learned: today().learned + 1 }); byUs(() => xp(4, 'Learned something new')); bus.emit('learn', { topic: id }); return true; }
-    function badge(id) { const b = names.get(id); if (!b) { console.warn('unknown badge', id); return false; } if (state.get('badges')?.[id]) return false; state.set('badges', { ...(state.get('badges') || {}), [id]: Math.round(absMinutes(sim.time)) || 1 }); byUs(() => xp(25, 'Badge: ' + b.name)); push('notes', 'Earned the badge ' + b.name); sim.audio.play('success'); sim.ui.toast(b.why, { title: 'Badge: ' + b.name, kind: 'good', icon: b.icon, ms: 7000 }); bus.emit('badge:earned', { id, name: b.name }); return true; }
+    // Promotions and badges wait until no dialog is in the way. hush() clears the messages when a dialog opens and brings back good news that nobody had time to read
+    const queue = []; let fresh = null; const news = (text, o) => queue.push({ text, o }), hush = () => { if (fresh && sim.elapsed - fresh.at < 3) queue.unshift(fresh.item); fresh = null; sim.ui.layers.toast.replaceChildren(); };
+    function badge(id) { const b = names.get(id); if (!b) { console.warn('unknown badge', id); return false; } if (state.get('badges')?.[id]) return false; state.set('badges', { ...(state.get('badges') || {}), [id]: Math.round(absMinutes(sim.time)) || 1 }); byUs(() => xp(25, 'Badge: ' + b.name)); push('notes', 'Earned the badge ' + b.name); sim.audio.play('success'); news(b.why, { title: 'Badge: ' + b.name, kind: 'good', icon: b.icon, ms: 7000 }); bus.emit('badge:earned', { id, name: b.name }); return true; }
 
     // ---- what badges can ask about ------------------------------------------------------
     const ctx = {
@@ -148,12 +150,12 @@ export default {
     bus.on('player:step', () => { metres += .78; });
     bus.on('safety:warning', () => patchDay({ warnings: today().warnings + 1 })); bus.on('safety:heeded', () => bump('heeded'));
     bus.on('incident', (p) => push('incidents', { title: p.title, severity: p.severity })); bus.on('near-miss', (p) => push('nearMisses', { title: p.title }));
-    bus.on('mission:done', (p) => { if (p.daily) { if (p.id === 'day-toolbox') { bump('toolbox'); patchDay({ toolbox: true }); } return; } push('missions', { id: p.id, title: p.title, score: p.score, stars: p.stars }); dirty = true; });
+    bus.on('mission:done', (p) => { if (p.daily) { if (p.id === 'day-toolbox') { bump('toolbox'); patchDay({ toolbox: true }); } if (p.id !== 'day-toolbox') push('beats', { 'day-walk': 'morning walk', 'day-coord': 'coordination', 'day-wrap': 'wrap-up' }[p.id] || p.title); return; } push('missions', { id: p.id, title: p.title, score: p.score, stars: p.stars }); dirty = true; });
 
     // ---- the day -------------------------------------------------------------------------
     function dayReport() {
       const t = today(), k = state.get('kpi'), log = (S('log') || []).filter((e) => Math.floor(e.t / 1440) + 1 === t.day), row = (x) => { const mine = log.filter((e) => e.key === x.id).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)); return { ...x, from: t.kpi[x.id] ?? k[x.id], to: k[x.id], delta: Math.round((k[x.id] - (t.kpi[x.id] ?? k[x.id])) * 10) / 10, why: mine[0]?.reason || '', reasons: mine.slice(0, 4) }; };
-      const rows = KPIS.map(row), sum = rows.reduce((s, r) => s + r.delta, 0), done = t.missions.length * 3 + t.tasks.length * 2 + t.machines.length * 2 + t.right + (t.toolbox ? 1 : 0);
+      const rows = KPIS.map(row), sum = rows.reduce((s, r) => s + r.delta, 0), done = t.missions.length * 3 + t.tasks.length * 2 + t.machines.length * 2 + t.right + (t.toolbox ? 1 : 0) + (t.beats?.length || 0);
       const grade = t.incidents.length ? 'Hard day' : sum >= 8 || done >= 12 ? 'Strong day' : sum >= 0 && done >= 3 ? 'Solid day' : sum < -4 ? 'Uphill day' : 'Quiet day'; return { ...t, metres: Math.round((t.metres || 0) + metres), date: siteDate((t.day - 1) * 1440), xpGained: state.get('xp.total', 0) - t.xp, kpis: rows, sum, grade, weather: sim.weather?.label || sim.weather?.current?.label || '', rank: rank() };
     }
     // Files today's report and opens a new day on the calendar. missions.js decides when.
@@ -166,24 +168,25 @@ export default {
     const kpiTable = (rows, o = {}) => h('div', { class: 'sc-kpis' }, rows.map((r) => h('div', { class: 'sc-kpi' + (r.delta > 0 ? ' up' : r.delta < 0 ? ' dn' : '') }, h('span', { class: 'n' }, icon(r.icon, 20), r.name), h('span', { class: 'b', role: 'img', 'aria-label': `${r.name} ${Math.round(r.to)} of 100` }, h('i', { style: { width: Math.min(r.from, r.to) + '%' } }), h('u', { style: { left: Math.min(r.from, r.to) + '%', width: Math.abs(r.to - r.from) + '%' } })), h('b', null, Math.round(r.to)), h('em', null, r.delta ? signed(r.delta) : ''), !o.short && r.delta !== 0 && r.why && h('small', null, r.why))));
     const stars = (n, size = 26) => h('span', { class: 'sc-stars', role: 'img', 'aria-label': `${n} of 3 stars` }, [0, 1, 2].map((i) => { const s = icon('star', size); if (i < n) s.classList.add('on'); return s; }));
     function dayBody(r, lines = []) {
-      const did = [r.missions.length && `${r.missions.map((m) => m.title).join(', ')}: done.`, r.found && `${r.found} finding${r.found > 1 ? 's' : ''} reported, ${r.right} right.`, r.tasks.length && `Office: ${[...new Set(r.tasks.map((t) => `${t.title} (${t.score})`))].slice(0, 5).join(', ')}.`, r.machines.length && `In the seat: ${[...new Set(r.machines.map((t) => `${t.title} (${t.score})`))].slice(0, 4).join(', ')}.`, r.people && `Met ${r.people} ${r.people > 1 ? 'people' : 'person'} for the first time.`, r.learned && `${r.learned} new topic${r.learned > 1 ? 's' : ''} in your notes.`].filter(Boolean);
+      const did = [r.beats?.length && `Attended: ${r.beats.join(', ')}.`, r.missions.length && `${r.missions.map((m) => m.title).join(', ')}: done.`, r.found && `${r.found} finding${r.found > 1 ? 's' : ''} reported, ${r.right} right.`, r.tasks.length && `Office: ${[...new Set(r.tasks.map((t) => `${t.title} (${t.score})`))].slice(0, 5).join(', ')}.`, r.machines.length && `In the seat: ${[...new Set(r.machines.map((t) => `${t.title} (${t.score})`))].slice(0, 4).join(', ')}.`, r.people && `Met ${r.people} ${r.people > 1 ? 'people' : 'person'} for the first time.`, r.learned && `${r.learned} new topic${r.learned > 1 ? 's' : ''} in your notes.`, r.metres > 200 && `${(r.metres / 1000).toFixed(1)} km on foot.`].filter(Boolean);
       const safe = [...r.incidents.map((i) => i.title + '.'), ...r.nearMisses.map((i) => 'Near miss: ' + i.title + '.')]; if (!safe.length) safe.push(r.warnings ? `No incidents. You were warned ${r.warnings} time${r.warnings > 1 ? 's' : ''} and nobody got hurt.` : 'No incidents, no near misses.');
-      return [sim.ui.titleBlock({ title: 'Daily report', sub: 'Riverbend General Hospital, Patient Care Tower', noLabel: 'Day', no: r.day, cells: [{ k: 'Date', v: r.date }, { k: 'Written by', v: state.get('name') || r.rank.name }, { k: 'Walked', v: `${(r.metres / 1000).toFixed(1)} km` }, { k: 'Toolbox talk', v: r.toolbox ? 'Attended' : 'Not attended' }] }),
+      return [sim.ui.titleBlock({ title: 'Daily report', sub: 'Riverbend General Hospital, Patient Care Tower', noLabel: 'Day', no: r.day, cells: [{ k: 'Date', v: r.date }, { k: 'Written by', v: state.get('name') || r.rank.name }, { k: 'Toolbox talk', v: r.toolbox ? 'Attended' : 'Not attended' }] }),
         h('div', { class: 'sc-sec' }, h('h3', null, 'Work done'), did.length ? h('ul', null, did.map((x) => h('li', null, x))) : h('p', null, 'You looked around and got your bearings. That counts on a site this size.')),
         h('div', { class: 'sc-sec' + (r.incidents.length ? ' bad' : '') }, h('h3', null, 'Safety'), h('ul', null, safe.map((x) => h('li', null, x)))),
         h('div', { class: 'sc-sec' }, h('h3', null, 'Where the job stands'), kpiTable(r.kpis), low(r.kpis)), ...lines.map((l) => h('div', { class: 'sc-sec' }, h('h3', null, l.title), h('p', null, l.text)))];
     }
     const low = (rows) => { const w = [...rows].sort((a, b) => a.to - b.to)[0], t = [...rows].sort((a, b) => b.to - a.to)[0]; return h('p', { class: 'sc-word' }, w.to < 62 ? `${w.name} ${Math.round(w.to)}. ${w.low}` : t.to >= 80 ? `${t.name} ${Math.round(t.to)}. ${t.high}` : 'Nothing is on fire. Keep walking the floors and keep your word.'); };
-    const showDay = (r = dayReport(), o = {}) => sim.ui.sheet({ class: 'sc-day', wide: true, dismiss: o.dismiss, body: [h('div', { class: 'sc-grade' }, sim.ui.stamp(r.grade, r.incidents.length || r.sum < -4 ? 'red' : r.sum >= 0 ? 'green' : 'blue', { sub: `${r.xpGained} XP today` })), ...dayBody(r, o.lines)], actions: o.actions });
+    const showDay = (r = dayReport(), o = {}) => { hush(); const [top, ...rest] = dayBody(r, o.lines); return sim.ui.sheet({ class: 'sc-day', wide: true, dismiss: o.dismiss, body: [top, h('div', { class: 'sc-grade' }, sim.ui.stamp(r.grade, r.incidents.length || r.sum < -4 ? 'red' : r.sum >= 0 ? 'green' : 'blue', { sub: `${r.xpGained} XP today` })), ...rest], actions: o.actions }); };
 
     sim.score = {
       KPIS, RANKS, STEPS, BADGES, kpi, xp, learn, badge, rank, ranks: (r = role()) => (RANKS[r] || []).map((name, i) => ({ name, xp: STEPS[i], reached: rank(r).index >= i })), value: (k) => state.get('kpi.' + k, 70),
       get kpis() { return KPIS.map((k) => ({ ...k, value: state.get('kpi.' + k.id, 70) })); }, get log() { return S('log') || []; }, get stats() { return { ...(S('stats') || {}), metres: (S('stats.metres', 0) || 0) + metres }; }, get today() { return today(); }, get days() { return S('days') || []; },
       overall: () => Math.round(KPIS.reduce((s, k) => s + state.get('kpi.' + k.id, 70), 0) / KPIS.length), best: (app, task) => S('tasks')?.[app + '/' + task] ?? null, bestMachine: (m, task) => S('tasks')?.[`machine:${m}/${task}`] ?? null,
       get badges() { return BADGES.map((b) => ({ id: b.id, group: b.group, icon: b.icon, name: b.name, how: b.how, why: b.why, goal: b.goal, have: Math.min(b.goal, have(b)), done: state.get('badges')?.[b.id] || 0, uses: b.uses })); }, note: (text) => push('notes', text),
-      dayReport, closeDay, showDay, ui: { kpiTable, stars, dayBody, signed }, count: bump,
+      dayReport, closeDay, showDay, ui: { kpiTable, stars, dayBody, signed }, count: bump, hush,
     };
     this.update = (dt) => {
+      if (queue.length && !sim.ui.blocking && (!fresh || sim.elapsed - fresh.at > 2)) { const item = queue.shift(); fresh = { item, at: sim.elapsed }; sim.ui.toast(item.text, item.o); }
       if ((flush += dt) > 20 && metres > 0) { flush = 0; bump('metres', metres); patchDay({ metres: (today().metres || 0) + metres }); metres = 0; }
       if (!dirty || (wait -= dt) > 0) return; dirty = false; wait = 1; const got = state.get('badges') || {}; for (const b of BADGES) if (!got[b.id] && have(b) >= b.goal) { badge(b.id); dirty = true; break; } // one at a time, so each can be read
     };
@@ -201,6 +204,6 @@ const CSS = `
 .sc-kpi small{grid-column:2/-1;font-size:14px;line-height:1.3;color:var(--ink-2);padding-top:2px}
 .sc-stars{display:inline-flex;gap:3px}.sc-stars .ico{color:var(--ink-3)}.sc-stars .ico.on{color:var(--ink)}.sc-stars .ico.on svg{fill:var(--hl)}
 .sc-sec{border-top:1.5px solid var(--ink);padding:10px 0 12px}.sc-sec h3{font:700 21px/1.1 var(--head);margin:0 0 5px}.sc-sec p{margin:0 0 6px}.sc-sec ul{margin:0;padding-left:20px}.sc-sec li{margin:2px 0}.sc-sec.bad h3{color:var(--red)}.sc-word{color:var(--ink-2);margin-top:8px!important}
-.sc-day .modal-body{padding-top:16px;position:relative}.sc-day .ui-tb{margin-bottom:12px}.sc-grade{display:flex;justify-content:flex-end;margin:0 6px 8px 0}
+.sc-day .modal-body{padding-top:16px;position:relative}.sc-day .ui-tb{margin-bottom:12px}.sc-grade{float:right;margin:6px 4px 6px 14px}
 @media (min-width:760px){.sc-day .modal-body{padding-left:28px;padding-right:28px}}
 @media (max-width:420px){.sc-kpi{grid-template-columns:98px 1fr 30px 36px;gap:0 8px}}`;

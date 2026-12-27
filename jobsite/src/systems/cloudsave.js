@@ -137,7 +137,9 @@ export default {
       let snap; try { snap = await firstConfirmed(conn.ref, later, dead); } catch (e) { return setStatus('lost', e?.code); }
       const cloud = await openBody(snap), known = meta.uid && meta.uid !== conn.uid ? {} : meta, fresh = !!sim.params?.get?.('fresh');
       const now = playing || !atStart ? clone(state.data) : atStart, local = weigh(now) || now.savedAt ? now : null;
-      const r = fresh ? { act: 'push' } : reconcile(local, cloud, known); ready = true; setStatus('on'); if (cloud) api.lastSync = cloud.savedAt;
+      if (!cloud && snap.exists && (snap.data()?.data || snap.data()?.pack)) return setStatus('paused'); // something is there that this version cannot read: leave it alone
+      if (fresh) return setStatus('paused'); // a throwaway run (?fresh=1) never touches the account copy
+      const r = reconcile(local, cloud, known); ready = true; setStatus('on'); if (cloud) api.lastSync = cloud.savedAt;
       if (r.act === 'same') sent = print(cloud.data);
       else if (r.act === 'push') dirty = !!state.data.role || !!cloud;
       else if (!playing) { if (local && r.act === 'merge') api.backup('cloud'); replace(r.save); remember(cloud.rev, r.act === 'take' ? state.data.savedAt : 0); dirty = r.act === 'merge'; if (!dirty) sent = print(state.data); }

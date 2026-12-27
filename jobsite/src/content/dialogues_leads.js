@@ -1096,8 +1096,13 @@ export default {
     this.update(0, sim);
   },
   // Floors are built when the player gets there, so people keep arriving. Each one gets their own conversation; a zone's local one becomes a question inside it.
+  // A mission may already have lent somebody its own conversation: then this waits until the mission has given it back.
   update(dt, sim) {
-    const list = sim.npc.list; if (this.seen === list.length) return; this.seen = list.length;
-    for (const n of list) if (PEOPLE[n.id] && !n.lead) { n.lead = true; if (n.dialogue && n.dialogue !== n.id) n.siteTalk = n.dialogue; n.dialogue = n.id; [n.job, n.company] = TITLES[n.id] || [n.job, n.company]; }
+    const list = sim.npc.list, last = list[list.length - 1]; if (this.seen === list.length && this.last === last) return; let waiting = false;
+    for (const n of list) {
+      if (n.lead || !PEOPLE[n.id]) continue; const given = n.dialogue; if (given && given !== n.id && (/^m[a-z]-/.test(given) || sim.missions?.active?.step?.dialogue === given)) { waiting = true; continue; }
+      n.lead = true; if (given && given !== n.id) n.siteTalk = given; n.dialogue = n.id; [n.job, n.company] = TITLES[n.id] || [n.job, n.company];
+    }
+    this.last = last; this.seen = waiting ? -1 : list.length;
   },
 };

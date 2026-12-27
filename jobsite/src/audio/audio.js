@@ -54,11 +54,11 @@ function createDesk(sim) {
     const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -11; lim.knee.value = 7; lim.ratio.value = 14; lim.attack.value = .003; lim.release.value = .2; lim.connect(clip);
     const master = gain(0, lim), ui = gain(1, master), duckF = ctx.createBiquadFilter(); duckF.type = 'lowpass'; duckF.frequency.value = 20000; duckF.Q.value = .4; const duck = gain(1, master); duckF.connect(duck); const world = gain(1, duckF), send = gain(1), wet = gain(.9, duckF);
     if (sim.engine?.qualityName !== 'low') { const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 160; const cv = ctx.createConvolver(); cv.buffer = roomImpulse(ctx); send.connect(hp); hp.connect(cv); cv.connect(wet); }
-    D = { master, ui, world, air: world, duck, duckF, send, wet, lim, clip };
+    D = { master, ui, world, duck, duckF, send, wet, lim, clip };
     for (let i = 0; i < STRIPS; i++) {
       const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = .3; f.frequency.value = 20000; const g = gain(0), s = gain(0, send); f.connect(g); g.connect(s); let p, pan;
       if (ctx.createStereoPanner) { p = ctx.createStereoPanner(); pan = (v, t) => (t ? p.pan.setTargetAtTime(v, ctx.currentTime, t) : p.pan.setValueAtTime(v, ctx.currentTime)); } else { p = ctx.createPanner(); p.panningModel = 'equalpower'; pan = (v) => p.setPosition(v, 0, -Math.sqrt(1 - v * v)); }
-      g.connect(p); strips.push({ f, g, p, s, pan, src: null, voice: null, to: null, freeAt: 0 });
+      g.connect(p); strips.push({ f, g, p, s, pan, src: null, voice: null, to: null, freeAt: 0, was: { g: 0, c: 0, p: 0, w: 0 } });
     }
     return ctx;
   }
@@ -68,11 +68,12 @@ function createDesk(sim) {
     free() { for (const s of strips) if (!s.src && s.freeAt <= t()) return s; return null; }, used() { let n = 0; for (const s of strips) if (s.src) n++; return n; },
     start(s, voice, buffer, { loop, offset = 0, delay = 0, rate = 1, fade = 0, level, cut, pan, wet }) {
       const at = t() + delay, bus = voice.def.bus === 'ui' ? D.ui : D.world, src = ctx.createBufferSource(); if (s.to !== bus) { if (s.to) s.p.disconnect(); s.p.connect(bus); s.to = bus; }
-      src.buffer = buffer; src.loop = !!loop; src.playbackRate.value = rate; src.connect(s.f); s.src = src; s.voice = voice; s.f.frequency.cancelScheduledValues(0); s.f.frequency.setValueAtTime(cut, t()); s.s.gain.cancelScheduledValues(0); s.s.gain.setValueAtTime(wet, t()); s.pan(pan, 0);
+      s.was.g = level; s.was.c = cut; s.was.p = pan; s.was.w = wet; src.buffer = buffer; src.loop = !!loop; src.playbackRate.value = rate; src.connect(s.f); s.src = src; s.voice = voice; s.f.frequency.cancelScheduledValues(0); s.f.frequency.setValueAtTime(cut, t()); s.s.gain.cancelScheduledValues(0); s.s.gain.setValueAtTime(wet, t()); s.pan(pan, 0);
       s.g.gain.cancelScheduledValues(0); if (fade) { s.g.gain.setValueAtTime(0, at); s.g.gain.setTargetAtTime(level, at, fade / 3); } else s.g.gain.setValueAtTime(level, t());
       src.onended = () => { if (s.src === src) { src.disconnect(); s.src = null; if (s.voice) s.voice.strip = null; s.voice = null; } }; src.start(at, loop ? offset : 0); return s;
     },
-    move(s, level, cut, pan, wet, k = .06) { s.g.gain.setTargetAtTime(level, t(), k); s.f.frequency.setTargetAtTime(cut, t(), k); s.pan(pan, k * .7); s.s.gain.setTargetAtTime(wet, t(), k); },
+    // only what really changed: a standing player costs nothing, and long-running loops do not pile up automation
+    move(s, level, cut, pan, wet, k = .06) { const n = t(), q = s.was; if (Math.abs(level - q.g) > q.g * .015 + 1e-4) s.g.gain.setTargetAtTime(q.g = level, n, k); if (Math.abs(cut - q.c) > q.c * .02) s.f.frequency.setTargetAtTime(q.c = cut, n, k); if (Math.abs(pan - q.p) > .008) s.pan(q.p = pan, k * .7); if (Math.abs(wet - q.w) > q.w * .04 + .002) s.s.gain.setTargetAtTime(q.w = wet, n, k); },
     // fade out and hand the strip back
     stop(s, fade = .03) { const src = s.src; if (!src) return; const n = t(); s.g.gain.cancelScheduledValues(0); s.g.gain.setTargetAtTime(0, n, fade / 4); src.onended = null; try { src.stop(n + fade * 1.3); } catch { /* it never started */ } setTimeout(() => { try { src.disconnect(); } catch { /* already gone */ } }, fade * 1300 + 120); s.freeAt = n + fade * 1.3 + .01; s.src = null; if (s.voice) s.voice.strip = null; s.voice = null; },
   };
@@ -117,11 +118,11 @@ export default {
       const want = def.pri + est; if (desk.used() < CAP) { const s = desk.free(); if (s) return s; } let low = null, v0 = want; for (const s of desk.strips) if (s.src && s.voice && !s.voice.looped) { const v = s.voice.def.pri + s.voice.now; if (v < v0) { v0 = v; low = s; } } if (low) { voices.delete(low.voice); desk.stop(low, .02); } return low ? desk.free() : null;
     }
     function fire(name, def, o, buffer) {
-      if (!running()) return null; const v = { name, def, x: 0, y: 0, z: 0, placed: false, og: 1, oc: 20000, pan: o.pan || 0, cut: o.cut, vol: o.vol, now: 0, strip: null, looped: false, born: desk.now() + (o.delay || 0), fn: typeof o.pos === 'function' ? o.pos : null };
-      if (o.pos && read(o.pos, 0)) { v.x = P.x; v.y = P.y; v.z = P.z; v.placed = true; if (o.og != null) { v.og = o.og; v.oc = o.oc; v.fixed = true; } else occlude(v); } const h = hear(v); v.now = h.g * v.vol * def.vol; if (v.now < FLOOR * .6 && !v.fn) return null; const s = strip(def, v.now); if (!s) return null;
-      const loose = def.bus === 'ui' || def.pri >= 5 ? 0 : 1; v.strip = desk.start(s, v, buffer, { delay: o.delay || 0, rate: (o.rate || 1) * (1 + loose * rnd(-.035, .035)), level: v.now * (1 + loose * rnd(-.16, .12)), cut: h.cut, pan: h.pan, wet: h.wet }); voices.add(v); recent[turn++ % 48] = name; return v;
+      if (!running()) return null; const loose = def.bus === 'ui' || def.pri >= 5 ? 0 : 1, v = { name, def, x: 0, y: 0, z: 0, placed: false, og: 1, oc: 20000, pan: o.pan || 0, cut: o.cut, vol: o.vol * (1 + loose * rnd(-.16, .12)), now: 0, strip: null, looped: false, born: desk.now() + (o.delay || 0), fn: typeof o.pos === 'function' ? o.pos : null };
+      if (o.pos && read(o.pos, 0)) { v.x = P.x; v.y = P.y; v.z = P.z; v.placed = true; occlude(v); } const h = hear(v); v.now = h.g * v.vol * def.vol; if (v.now < FLOOR * .6 && !v.fn) return null; const s = strip(def, v.now); if (!s) return null;
+      v.strip = desk.start(s, v, buffer, { delay: o.delay || 0, rate: (o.rate || 1) * (1 + loose * rnd(-.035, .035)), level: v.now, cut: h.cut, pan: h.pan, wet: h.wet }); voices.add(v); recent[turn++ % 48] = name; return v;
     }
-    const norm = (o) => ({ pos: o.pos ?? o.at ?? o.position ?? null, vol: clamp(+(o.volume ?? o.vol ?? o.gain ?? 1) || 0, 0, 3), rate: clamp(+(o.rate ?? 1) || 1, .25, 4), load: o.load, delay: o.delay || 0, pan: o.pan, cut: o.cut, wait: o.wait, og: o.og, oc: o.oc, hold: o.hold });
+    const norm = (o) => ({ pos: o.pos ?? o.at ?? o.position ?? null, vol: clamp(+(o.volume ?? o.vol ?? o.gain ?? 1) || 0, 0, 3), rate: clamp(+(o.rate ?? 1) || 1, .25, 4), load: o.load, delay: o.delay || 0, pan: o.pan, cut: o.cut, wait: o.wait, hold: o.hold });
     // the person standing at P, so that a voice suits its owner
     const speaker = () => { let got = null, best = 1; for (const n of sim.npc?.list || []) { const q = n.person?.pos || n.pos; if (!q) continue; const d = Math.abs(q.x - P.x) + Math.abs(q.z - P.z); if (d < best && Math.abs(q.y - P.y) < 2.4) { best = d; got = n; } } return got?.person?.look; };
     function play(raw, opt) {
@@ -144,7 +145,7 @@ export default {
       if (!name) return { set() { return this; }, stop() {}, get playing() { return false; } }; if (SOUNDS[name] && !SOUNDS[name].loop && SOUNDS[name + '-loop']) name = L.name = name + '-loop';
       const put = (p) => { if (p == null) return; L.fn = typeof p === 'function' ? p : null; if (read(p, 0)) { L.x = P.x; L.y = P.y; L.z = P.z; L.placed = true; } }; put(o.pos);
       if (MIXES[name]) { L.mix = MIXES[name]; for (const m of L.mix) L.parts.push({ name: m.name, def: SOUNDS[m.name], m }); } else L.parts.push({ name, def: SOUNDS[name], m: null }); L.pulse = !L.mix && !SOUNDS[name].loop;
-      for (const p of L.parts) Object.assign(p, { L, x: L.x, y: L.y, z: L.z, placed: L.placed, og: 1, oc: 20000, pan: o.pan || 0, cut: o.cut, vol: 1, now: 0, est: 0, strip: null, looped: true, seenAt: -9, jit: 1 + rnd(-.012, .012) }); L.pan = o.pan; L.og = o.og; loops.add(L);
+      for (const p of L.parts) Object.assign(p, { L, x: L.x, y: L.y, z: L.z, placed: L.placed, og: 1, oc: 20000, pan: o.pan || 0, cut: o.cut, vol: 1, now: 0, est: 0, strip: null, looped: true, seenAt: -9, jit: 1 + rnd(-.012, .012) }); loops.add(L);
       const h = { set(s = {}) { put(s.pos ?? s.at ?? s.position); const vv = s.volume ?? s.vol ?? s.gain; if (vv != null) L.vol = clamp(+vv || 0, 0, 3); if (s.rate != null) L.rate = clamp(+s.rate || 1, .25, 4); if (s.load != null) L.load = s.load; if (s.cut != null) for (const p of L.parts) p.cut = s.cut; return h; }, stop(fade = .25) { L.dead = true; L.fade = fade; }, get playing() { return !L.dead && L.parts.some((p) => p.strip); }, L }; return h;
     }
     // play() on something that loops keeps it running for a moment; playing it again in the same place only extends it
@@ -164,8 +165,8 @@ export default {
         }
       }
       rank.sort(byRank); let n = 0; for (const p of rank) {
-        const c = (count.get(p.name) || 0) + 1, ok = n < LOOPS && c <= SAME; if (!ok) { if (p.strip) desk.stop(p.strip, .3); continue; } n++; count.set(p.name, c); if (p.strip) { p.strip.src.playbackRate.setTargetAtTime(p.rate, desk.now(), .09); bank.get(p.name, 0); continue; }
-        const b = bank.get(p.name, 0); if (!b) { bank.want(p.name, p.placed ? 2 : 1); continue; } const s = strip(p.def, 1); if (!s) continue; const h = hear(p); p.now = h.g * p.vol * p.def.vol; p.strip = desk.start(s, p, b, { loop: true, offset: Math.random() * b.duration, rate: p.rate, fade: p.L.held ? .12 : .5, level: p.now, cut: h.cut, pan: h.pan, wet: h.wet });
+        const c = (count.get(p.name) || 0) + 1, ok = n < LOOPS && c <= SAME; if (!ok) { if (p.strip) desk.stop(p.strip, .3); continue; } n++; count.set(p.name, c); if (p.strip) { if (Math.abs(p.rate - p.sent) > .004) p.strip.src.playbackRate.setTargetAtTime(p.sent = p.rate, desk.now(), .09); bank.get(p.name, 0); continue; }
+        const b = bank.get(p.name, 0); if (!b) { bank.want(p.name, p.placed ? 2 : 1); continue; } const s = strip(p.def, 1); if (!s) continue; const h = hear(p); p.now = h.g * p.vol * p.def.vol; p.sent = p.rate; p.strip = desk.start(s, p, b, { loop: true, offset: Math.random() * b.duration, rate: p.rate, fade: p.L.held ? .12 : .5, level: p.now, cut: h.cut, pan: h.pan, wet: h.wet });
       }
     }
     // twenty times a second: follow the ear and anything that moves
@@ -189,6 +190,7 @@ export default {
     // ---- other people's noise --------------------------------------------------------------------------------------------------
     const crew = EMITTERS.map(([name, area, gap, vol, o = {}]) => ({ name, area, r: AREAS[area], gap, vol, o, next: o.first ?? rnd(.4, gap[1]) }));
     const fixed = FIXED.map(([name, p, v, o]) => ({ h: loop(name, { pos: p, volume: v }), v, o })); let machinesNear = 0;
+    const loaded = (list) => !!list && list.some((m) => sim.modules?.has(m));
     // has another module got its own engine running? then the stand-ins keep quiet
     const engines = () => { let n = 0; for (const L of loops) if (!L.held && L.mix && L.placed && L.vol > 0) n++; return n; };
     // a real worker of the right trade in that area, but not one you are standing beside
@@ -198,14 +200,14 @@ export default {
       return got;
     }
     function busySite() {
-      const minutes = sim.time?.minutes ?? 540; workNow = workLevel(minutes); const light = sim.sky ? sim.sky.day ?? 1 : minutes > 420 && minutes < 1100 ? 1 : 0; if (minuteWas != null) for (const h of HORNS) if (minuteWas < h && minutes >= h && minutes - minuteWas < 20) play('air-horn', { pos: [SITE.hoist[0] - 4, 5, SITE.hoist[3] + 6], volume: .7, wait: 3 }); minuteWas = minutes;
-      for (const f of fixed) { const on = (!f.o.work || workNow > .2) && (!f.o.inside || space === 20) && !(f.o.not || []).some((m) => sim.modules?.has(m)); f.h.set({ volume: on ? f.v : 0 }); }
+      const minutes = (sim.time?.minutes ?? 540) % 1440; workNow = workLevel(minutes); const light = sim.sky ? sim.sky.day ?? 1 : minutes > 420 && minutes < 1100 ? 1 : 0; if (minuteWas != null) for (const h of HORNS) if (minuteWas < h && minutes >= h && minutes - minuteWas < 20) play('air-horn', { pos: [SITE.hoist[0] - 4, 5, SITE.hoist[3] + 6], volume: .7, wait: 3 }); minuteWas = minutes;
+      for (const f of fixed) { const on = (!f.o.work || workNow > .2) && (!f.o.inside || space === 20) && !loaded(f.o.not); f.h.set({ volume: on ? f.v : 0 }); }
       let live = 0; for (const v of voices) if (v.crowd && v.strip) live++; machinesNear = engines();
       for (const e of crew) {
-        if (clock < e.next) continue; const { o } = e, rate = o.day === 'any' ? 1 : o.day === 'light' ? light : workNow; if (rate < .05) { e.next = clock + rnd(3, 9); continue; } e.next = clock + rnd(e.gap[0], e.gap[1]) / Math.max(.2, rate); if (live >= 6 || (o.inside && space !== 20) || (o.not && machinesNear && o.not.some((m) => sim.modules?.has(m)))) continue;
+        if (clock < e.next) continue; const { o } = e, rate = o.day === 'any' ? 1 : o.day === 'light' ? light : workNow; if (rate < .05) { e.next = clock + rnd(3, 9); continue; } e.next = clock + rnd(e.gap[0], e.gap[1]) / Math.max(.2, rate); if (live >= 6 || (o.inside && space !== 20) || loaded(o.not) || (machinesNear && loaded(o.unless))) continue;
         if (e.area === 'self') { if (!sim.machines?.active && !sim.ui?.blocking) play(e.name, { volume: e.vol, pan: -.25, wait: 4 }); continue; }
         const def = SOUNDS[e.name]; let pos; if (o.path) { const back = o.flip && Math.random() < .5, a = o.path[back ? 1 : 0], b = o.path[back ? 0 : 1], T = o.path[2], dz = back ? 3.6 : 0; pos = (t) => { const k = Math.min(1, t / T); return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k) + dz]; }; let near = 1e9; for (let k = 0; k <= 1; k += .125) near = Math.min(near, Math.hypot(lerp(a[0], b[0], k) - ear.x, lerp(a[1], b[1], k) - ear.y, lerp(a[2], b[2], k) - ear.z)); if (near > def.max * .75) continue; }
-        else { const who = someone(e), r = e.r; if (who) pos = [who.pos.x, who.pos.y + 1.2, who.pos.z]; else { let x, z, tries = 0; do { x = rnd(r[0], r[3]); z = rnd(r[2], r[4]); } while (++tries < 5 && Math.hypot(x - ear.x, z - ear.z) < 11); if (tries === 5) continue; pos = [x, r[1], z]; } const d = Math.hypot(pos[0] - ear.x, pos[1] - ear.y, pos[2] - ear.z); if (d > def.max || e.vol * def.vol * def.ref / Math.max(def.ref, d) < FLOOR * 1.4) continue; A.x = pos[0]; }
+        else { const who = someone(e), r = e.r; if (who) pos = [who.pos.x, who.pos.y + 1.2, who.pos.z]; else { let x, z, tries = 0; do { x = rnd(r[0], r[3]); z = rnd(r[2], r[4]); } while (++tries < 5 && Math.hypot(x - ear.x, z - ear.z) < 11); if (tries === 5) continue; pos = [x, r[1], z]; } const d = Math.hypot(pos[0] - ear.x, pos[1] - ear.y, pos[2] - ear.z); if (d > def.max || e.vol * def.vol * def.ref / Math.max(def.ref, d) < FLOOR * 1.4) continue; }
         const v = o.hold ? hold(resolve(e.name), norm({ pos, volume: e.vol * CROWD, hold: o.hold * rnd(.7, 1.3) })) : play(e.name, { pos, volume: e.vol * CROWD * rnd(.7, 1.05), wait: 6 }); if (v && !v.held) { v.crowd = true; live++; }
       }
       for (const x of extras) if (clock > x.next) { x.next = clock + rnd(x.gap[0], x.gap[1]); if (x.o.wetOnly && !(sim.weather?.wet > .25)) continue; const a = rnd(0, 6.283), d = rnd(x.away[0], x.away[1]); play(x.s, { pos: [ear.x + Math.cos(a) * d, ear.y + rnd(-1, 1.5), ear.z + Math.sin(a) * d], volume: x.v, wait: 5 }); }
@@ -244,7 +246,7 @@ export default {
     const on = (ev, fn) => bus.on(ev, (p) => { try { fn(p || {}); } catch (e) { sim.fault?.('audio ' + ev, e); } });
     on('player:step', step); on('player:jump', () => play('jump')); on('player:land', (e) => { play('land', { volume: clamp(.35 + (e.height || .5) * .3, .4, 1.4) }); if (e.height > 1.6) play('hat-clunk', { volume: .5, delay: .06 }); }); on('player:ladder', () => play('step-ladder')); on('player:grab', (it) => { play('grab'); bank.want(landing(it), 1); }); on('player:fall', () => play('thud', { volume: .9 })); on('player:teleport', () => { snap = true; });
     // a field report has its own stamp and verdict, so the bus only speaks up if the sheet did not
-    on('inspect:found', (e) => { const t = desk.now(); setTimeout(() => { if (lastSting < t - .05 && lastStamp < t - .05) play(e.correct === false ? 'ui-bad' : 'ui-good'); }, 340); }); on('app:open', () => play('tablet-open')); on('app:close', () => play('tablet-close')); on('app:task', () => { /* the app plays its own result */ });
+    on('inspect:found', (e) => { const t = desk.now(); setTimeout(() => { if (lastSting < t - .05 && lastStamp < t - .05) play(e.correct === false ? 'ui-bad' : 'ui-good'); }, 340); }); on('app:open', () => play('tablet-open')); on('app:close', () => play('tablet-close'));
     on('mission:start', () => play('ui-done')); on('mission:step', () => play('ui-good', { delay: .05 })); on('mission:done', (e) => { if (e.daily) play((e.score ?? 100) >= 50 ? 'success' : 'ui-done'); else if (e.stars !== 0) play('mission-done'); }); on('rank:up', () => play('mission-done')); on('incident', () => play('alert'));
     on('kpi:change', (e) => { const d = +e.delta || 0; if (Math.abs(d) >= 1) play(d > 0 ? 'kpi-up' : 'kpi-down', { delay: .42 }); });
     on('zone:enter', (e) => { held = ''; ambience(); if (e.zone?.id && !e.zone.exterior) for (const c of crew) if (c.area === e.zone.id) bank.want(c.name, 0); }); on('weather:change', () => { t5 = 1; }); on('machine:enter', () => { play('cab-door'); held = ''; ambience(); }); on('machine:exit', () => { play('cab-door'); held = ''; ambience(); }); on('npc:talk', (e) => { const n = sim.npc.get(e.id); if (n) play('voice', { pos: n.person?.head || n.pos, volume: .8 }); }); on('map:waypoint', () => play('pen')); on('ui:blocking', duck);
@@ -264,7 +266,7 @@ export default {
     document.addEventListener('visibilitychange', wake); addEventListener('pagehide', () => { try { desk.ctx?.suspend()?.catch?.(() => {}); } catch { /* closing anyway */ } }); addEventListener('pageshow', wake);
 
     // Props that hum: note where the zones put them
-    if (sim.props?.place) { const place = sim.props.place, m = new sim.THREE.Vector3(); sim.props.place = function (kit, name, x, y, z, o = {}) { const r = place.call(this, kit, name, x, y, z, o), H = HUMS[name] || (name === 'light-tower' ? ['generator', .55] : null); if (H && !kit.noPhysics && !o.empty && !o.off && o.on !== false) { m.set(x, y + .8, z).applyMatrix4(kit.M); const p = [m.x, m.y, m.z]; if (!hums.some((h) => h.name === name && Math.hypot(h.p[0] - p[0], h.p[1] - p[1], h.p[2] - p[2]) < 1)) hums.push({ name, p, v: H[1], h: loop(H[0], { pos: p, volume: name === 'light-tower' ? 0 : H[1] }) }); } return r; }; }
+    if (sim.props?.place) { const place = sim.props.place, m = new sim.THREE.Vector3(); sim.props.place = function (kit, name, x, y, z, o = {}) { const r = place.call(this, kit, name, x, y, z, o), H = HUMS[name] || (name === 'light-tower' ? ['generator', .55] : null); if (H && !kit.noPhysics && !o.empty && !o.off && o.on !== false) { m.set(x, y + .8, z).applyMatrix4(kit.M); const p = [m.x, m.y, m.z]; if (!hums.some((h) => h.name === name && Math.hypot(h.p[0] - p[0], h.p[1] - p[1], h.p[2] - p[2]) < 1)) hums.push({ name, p, v: H[1], h: loop(H[0], { pos: p, volume: name === 'light-tower' && !sim.sky?.lightsOn ? 0 : H[1] }) }); } return r; }; }
     on('sky:lights', (e) => { for (const h of hums) if (h.name === 'light-tower') h.h.set({ volume: e.on ? h.v : 0 }); });
 
     // Have the everyday sounds ready before the first tap
@@ -274,13 +276,13 @@ export default {
     this.update = (dt) => {
       clock += dt; if (!running()) return; const e = sim.camera.matrixWorld.elements, n = Math.hypot(e[0], e[2]) || 1, f = Math.hypot(e[8], e[10]) || 1; ear.x = e[12]; ear.y = e[13]; ear.z = e[14]; ear.rx = e[0] / n; ear.rz = e[2] / n; ear.fx = -e[8] / f; ear.fz = -e[10] / f; ear.cab = !!sim.machines?.active; space = spaceOf(ear.x, ear.y, ear.z);
       t20 += dt; t5 += dt; if (snap) { snap = false; for (const L of loops) for (const p of L.parts) p.seenAt = -9; t5 = 1; track(.01); }
-      if (t5 >= .2) { const s = Math.min(t5, .5); t5 = 0; if (!held) setBed(findBed()); weather(); duck(); busySite(); nearCrew(); runLoops(s); }
+      if (t5 >= .2) { t5 = 0; if (!held) setBed(findBed()); weather(); duck(); busySite(); nearCrew(); runLoops(); }
       if (t20 >= .05) { track(.06); theirSteps(t20); t20 = 0; }
     };
 
     sim.audio.impl = {
       play, loop, ambience, unlock, names: NAMES, recent, has: (n) => !!resolve(n), get unlocked() { return !!desk.ctx; }, get running() { return !!running(); },
-      stats: () => ({ state: desk.ctx?.state || 'none', running: !!running(), level, voices: desk.used(), oneShots: voices.size, loops: loops.size, playing: desk.strips.filter((s) => s.src).map((s) => s.voice?.name), levels: desk.strips.filter((s) => s.src && s.voice).map((s) => s.voice.name + ' ' + s.voice.now.toFixed(3)), bed: bedName, space: space, work: workNow, hums: hums.length, buffers: bank.size, mb: +bank.mb.toFixed(1), pending: bank.pending, ...bank.stats }),
+      stats: () => ({ state: desk.ctx?.state || 'none', running: !!running(), level, voices: desk.used(), oneShots: voices.size, loops: loops.size, playing: desk.strips.filter((s) => s.src).map((s) => s.voice?.name), levels: desk.strips.filter((s) => s.src && s.voice).map((s) => s.voice.name + ' ' + s.voice.now.toFixed(3)), bed: bedName, space, work: workNow, hums: hums.length, buffers: bank.size, mb: +bank.mb.toFixed(1), pending: bank.pending, ...bank.stats }),
       probe: (name) => { let b = null; for (const s of desk.strips) if (s.src && s.voice?.name === name && (!b || s.voice.now > b.level)) b = { level: +s.voice.now.toFixed(4), cut: Math.round(hear(s.voice).cut), pan: +hear(s.voice).pan.toFixed(2) }; return b; },
       // for tests and the settings screen: how loud is the output right now?
       meter() { const c = desk.ctx; if (!c) return { rms: 0, peak: 0 }; if (!this.an) { this.an = c.createAnalyser(); this.an.fftSize = 8192; desk.d.clip.connect(this.an); this.buf = new Float32Array(8192); } this.an.getFloatTimeDomainData(this.buf); let s = 0, p = 0; for (const v of this.buf) { s += v * v; p = Math.max(p, Math.abs(v)); } return { rms: Math.sqrt(s / 8192), peak: p }; },

@@ -48,7 +48,11 @@ export default async ({ page, sim, step, shot, log }) => {
           for (const d of [1.5, 1.2, 1.9, 2.2]) for (const t of [0, .5, -.5, 1, -1, 1.7, -1.7, 2.5, -2.5, 3.1]) { const x = p.x - Math.sin(a + t) * d, z = p.z - Math.cos(a + t) * d; s.goto(x, p.y + .1, z, Math.atan2(x - p.x, z - p.z) * 180 / Math.PI, -4); s.step(8); const y = s.player.pos.y; if (Math.abs(y - p.y) < .7 && s.interact.current?.id === 'npc:' + n.key) return 'ok'; } return 'no prompt, target ' + s.interact.current?.id + ' at ' + [p.x, p.y, p.z].map((v) => v.toFixed(1)); }, s.npc);
         if (r !== 'ok') { if (stuck === 13) problems.push(`${name}: ${s.npc} ${r}`); await step(20); continue; }
         await step(8); await sim(() => window.__sim.interact.use()); await step(6);
-        let first = true; for (let k = 0; k < 12; k++) { if (!await page.$('.npc-opts button')) break; if (SHOTS && first) { await step(20); await shot(name); first = false; } const pick = await page.$$eval('.npc-opts button', (b, d) => { const i = b.findIndex((x) => d.best.some((t) => x.textContent.includes(t))); b[i < 0 ? 0 : i].click(); return b.length; }, { best: Object.values(TALKS[s.dialogue].nodes).flatMap((n) => n.options.filter((o) => o.best).map((o) => o.t)) }); if (!pick) break; await step(5); }
+        let first = true; const good = Object.values(TALKS[s.dialogue].nodes).flatMap((n) => n.options.filter((o) => o.best).map((o) => o.t));
+        for (let k = 0; k < 40 && await page.$('.npc-sheet'); k++) {
+          if (first && SHOTS) { await step(20); await page.waitForTimeout(700); await shot(name); } first = false;
+          const n = await page.$$eval('.npc-opts button', (b, good) => { if (!b.length) return 0; const i = b.findIndex((x) => good.some((t) => x.textContent.includes(t))); b[i < 0 ? 0 : i].click(); return b.length; }, good); await step(4); if (!n) await page.waitForTimeout(80);
+        }
         await step(30);
       }
       else if (s.type === 'inspect') {

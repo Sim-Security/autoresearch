@@ -163,6 +163,7 @@ export function createGantt(host, on, { still = () => false } = {}) {
   // ---------------------------------------------------------------- touch
   const pts = new Map(); let track = [], start = null, pinch = null, prevent = false;
   const local = (e) => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  cv.addEventListener('touchend', (e) => e.cancelable && e.preventDefault(), { passive: false }); // no ghost click on whatever opens under the finger
   cv.addEventListener('pointerdown', (e) => {
     if (e.button > 0) return; cv.setPointerCapture?.(e.pointerId); const [x, y] = local(e); pts.set(e.pointerId, [x, y]); const moving = !!fling; fling = null; if (tween) { tween = null; }
     if (pts.size === 2) { drag = null; start = null; const [a, b] = [...pts.values()]; pinch = { d: Math.max(20, Math.abs(a[0] - b[0]), Math.hypot(a[0] - b[0], a[1] - b[1]) * .6), px: v.px, day: D((a[0] + b[0]) / 2), y: (a[1] + b[1]) / 2, top: v.top }; draw(); return; }

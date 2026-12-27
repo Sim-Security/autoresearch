@@ -15,13 +15,14 @@ import { EVENTS as FIRST_HALF } from './events_data.js';
 import { EVENTS as SECOND_HALF } from './events_data_b.js';
 import { fits, choose, gap, worth, index, listOf, PER_DAY } from './events_rules.js';
 import { createStages } from './events_world.js';
-import { absMinutes, siteDate } from './inspect_rules.js';
-import { dateOf } from './daily.js';
+import { absMinutes } from './inspect_rules.js';
+import { dateOf, longDate } from './daily.js';
 
 export const EVENTS = [...FIRST_HALF, ...SECOND_HALF];
 const VIA = { radio: { name: 'Radio', icon: 'radio', sound: 'radio', ring: 28 }, phone: { name: 'Phone', icon: 'phone', sound: 'phone', ring: 28 }, text: { name: 'Text message', icon: 'chat', sound: 'ui-tick', ring: 45 }, person: { name: 'Next to you', icon: 'person', sound: 'voice', ring: 28 } };
 const KPI = { safety: 'Safety', quality: 'Quality', schedule: 'Schedule', cost: 'Cost', team: 'Team' }, TRIP = 300; // real seconds of walking before somebody else deals with it
 const clock = (m) => { m = Math.floor(((m % 1440) + 1440) % 1440); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+const shortDate = (abs) => { const [, n, m] = longDate(Math.floor(abs / 1440) + 1).split(' '); return `${n} ${m.slice(0, 3)}`; };
 let sys = null;
 export default { id: 'events', init(sim) { sys = sim.events = create(sim); }, update(dt) { sys.update(dt); } };
 
@@ -54,7 +55,7 @@ function create(sim) {
 
   // ---- the card at the top ----------------------------------------------------------------------------------
   const slot = h('div', { class: 'ev-slot' }); ui.layers.notes.append(slot);
-  function card(node) { slot.replaceChildren(...(node ? [node] : [])); document.body.classList.toggle('ev-on', !!node); }
+  function card(node) { slot.replaceChildren(...(node ? [node] : [])); document.body.classList.toggle('ev-on', !!node); if (node) document.body.style.setProperty('--ev-h', slot.offsetHeight + 8 + 'px'); }
   const hat = (w, size = 42) => h('span', { class: 'ev-hat' }, ui.hat?.(w.hat, '', size));
   function ring(ev, o = {}) {
     const v = VIA[ev.via] || VIA.radio, w = who(ev.from); call = { ev, t: 0, left: v.ring, bell: 0, put: !!o.again }; if (!o.again) { keep({ n: (mem().n || 0) + 1, today: { day: sim.time.day, n: today() + 1 }, seen: { ...mem().seen, [ev.id]: sim.time.day } }); act(ev.do); }
@@ -81,7 +82,7 @@ function create(sim) {
       if (x.go) { const g = x.go, p = place(g.at) || { at: [43, -.15, 39.4], name: 'Main entrance' }; body.replaceChildren(top(), h('h2', null, scene.title || ev.title), ...parts, fxLine(x.fx) || '', h('p', { class: 'ev-go' }, icon('walk', 20), h('span', null, g.text))); acts = [button('Take me there', 'btn-plain', () => travel(ev, g, p, true), 'map'), button('Walk there', 'btn-primary', () => travel(ev, g, p), 'walk')]; }
       else if (x.scene) { after = () => open(ev, x.scene, o); m.close(); return; }
       else {
-        const sc = worth(x, scene.options), best = scene.options.find((q) => q.best); settle(ev, x, sc, scene, w); const topic = (ev.learn || []).map((id) => sim.knowledge.topics.get(id)).find(Boolean);
+        const sc = worth(x, scene.options), best = scene.options.find((q) => q.best) || scene.options.find((q) => q.go); settle(ev, x, sc, scene, w); const topic = (ev.learn || []).map((id) => sim.knowledge.topics.get(id)).find(Boolean);
         body.replaceChildren(top(), h('h2', null, scene.title || ev.title), ...parts, fxLine(x.fx) || '', best && !x.best && !x.ok ? h('p', { class: 'ev-better' }, h('b', null, 'Stronger answer: '), best.t) : '', x.ok ? h('p', { class: 'ev-better' }, h('b', null, 'Also defensible. '), 'There is more than one good answer here.') : '', scene.why || ev.why ? h('div', { class: 'ev-why' }, h('h3', null, 'What a strong professional does'), h('p', null, scene.why || ev.why)) : '');
         acts = [at && sim.map?.walkTo && button('Show me where', 'btn-plain', () => sim.map.walkTo({ name: at.name, at: at.at, id: at.id }), 'target'), topic && ui.apps.get('academy') && button('Read more', 'btn-plain', () => ui.apps.open('academy', { topic: topic.id }), 'book'), button('Back to work', 'btn-primary')].filter(Boolean);
       }
@@ -94,8 +95,9 @@ function create(sim) {
 
   // ---- going to look -----------------------------------------------------------------------------------------------
   function travel(ev, g, p, ride) {
-    trip = { ev, g, at: new THREE.Vector3(...p.at), name: p.name || g.text, t: 0, far: h('b') }; bus.emit('event:trip', { id: ev.id, at: p.at }); const target = { name: trip.name, at: p.at, id: p.id };
-    const mine = trip, stop = () => { if (trip === mine) endTrip(true); }; card(h('div', { class: 'ev-call ev-trip' }, h('div', { class: 'ev-who' }, h('span', { class: 'ev-pin' }, icon('target', 26)), h('div', null, h('small', null, icon('walk', 16), 'Go and look'), trip.far, h('span', null, g.text))), h('div', { class: 'ev-btns' }, sim.map?.takeTo && ui.press(h('button', { class: 'btn btn-go', type: 'button' }, 'Take me there'), () => sim.map.takeTo(target)), ui.press(h('button', { class: 'btn btn-plain', type: 'button' }, 'I cannot go'), stop))));
+    trip = { ev, g, at: new THREE.Vector3(...p.at), name: p.name || g.text, t: 0, far: h('span') }; bus.emit('event:trip', { id: ev.id, at: p.at }); const target = { name: trip.name, at: p.at, id: p.id };
+    const mine = trip, stop = () => { if (trip === mine) endTrip(true); }; if (g.stand) stages.bring(g.scene.from || ev.from, who(g.scene.from || ev.from), g.stand, g.yaw ?? 0);
+    card(h('div', { class: 'ev-call ev-trip' }, h('span', { class: 'ev-pin' }, icon('walk', 22)), h('div', null, h('b', null, g.text), trip.far), sim.map?.takeTo && ui.press(h('button', { class: 'btn btn-go', type: 'button' }, 'Take me'), () => sim.map.takeTo(target)), ui.press(h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'I cannot go' }, icon('x', 22)), stop)));
     if (ride && sim.map?.takeTo) sim.map.takeTo(target); else sim.map?.walkTo?.(target);
   }
   function endTrip(late) { const t = trip; if (!t) return; trip = null; card(null); if (sim.map?.waypoint) sim.map.clear?.(true); if (late) missed(t.ev, t.g.late || { say: 'You did not get there in time. They decided without you.', fx: { team: -1 } }, 'Too late'); else open(t.ev, t.g.scene, { there: true }); }
@@ -110,7 +112,7 @@ function create(sim) {
   function newDay() { day = sim.time.day; call = again = null; trip = null; card(null); stages.clear(); keep({ due: mem().due.map((d) => (d.days != null ? { ...d, days: d.days - 1 } : d)) }); wait = gap(mode(), rand, true); }
 
   // ---- the radio log ---------------------------------------------------------------------------------------------------
-  const rows = () => mem().log.map((e) => ({ when: `${siteDate(e.t).replace(/ \w+$/, '')} ${clock(e.t)}`, who: `${e.who}: ${e.title}`, text: e.later || e.missed ? e.text : `You: ${e.text}`, kind: e.missed ? 'bad' : e.score >= 90 ? 'good' : null }));
+  const rows = () => mem().log.map((e) => ({ when: `${shortDate(e.t)} ${clock(e.t)}`, who: `${e.who}: ${e.title}`, text: e.later || e.missed ? e.text : `You: ${e.text}`, kind: e.missed ? 'bad' : e.score >= 90 ? 'good' : null }));
   const modes = () => ui.segmented([{ value: 'on', label: 'All' }, { value: 'few', label: 'Fewer' }, { value: 'off', label: 'Off' }], mode(), (v) => { api.mode = v; });
   const HOW = 'The radio, the phone and people stopping you with something that will not wait. At most one in four minutes.';
   function mountLog(el) { const list = rows(); el.append(h('div', { class: 'ev-log' }, h('section', null, h('h2', null, 'Live calls'), h('p', null, HOW), modes()), h('section', null, h('h2', null, 'What came in'), list.length ? ui.log(list) : h('p', null, 'Nothing yet. The first call comes a few minutes after you start walking.')))); return {}; }
@@ -126,7 +128,7 @@ function create(sim) {
     fire(id, o = {}) { const ev = byId.get(id); if (!ev || talk) return false; if (call) { call = null; card(null); } if (trip) { trip = null; card(null); } again = null; ring(ev); if (o.open) answer(); return true; },
     deliverAll() { let n = 0; while (n < 40 && deliver()) n++; return n; },
     update(dt) {
-      if (sim.time.day !== day) newDay(); stages.update(dt); if ((slow += dt) > 3) { slow = 0; const w = sim.weather; if (w?.precip > .25 && !w.isSnow) { const now = Math.round(absMinutes(sim.time)); if (!(now - mem().rainAt < 20)) keep({ rainAt: now }); } }
+      if (sim.time.day !== day) newDay(); stages.update(ui.blocking || sim.time.paused ? 0 : dt); if ((slow += dt) > 3) { slow = 0; const w = sim.weather; if (w?.precip > .25 && !w.isSnow) { const now = Math.round(absMinutes(sim.time)); if (!(now - mem().rainAt < 20)) keep({ rainAt: now }); } }
       if (api.quiet || !free() || !settled()) { calm = 0; return; } calm += dt; if (calm < .8) return; if (trip) return walking(dt); if (call) return ringing(dt);
       if (quietFor > 0) { quietFor -= dt; if (!again && !wish) return; } if (calm < 3) return; if (wish) { const id = wish; wish = null; if (byId.has(id)) { ring(byId.get(id)); return; } }
       if (again) { if ((again.t -= dt) <= 0) { const { ev } = again; again = null; ring(ev, { again: true }); } return; } if (mode() === 'off') return; if (deliver()) return; if (scripted) return;
@@ -138,10 +140,10 @@ function create(sim) {
 
 const CSS = `
 .ev-slot{position:absolute;left:calc(8px + var(--sl));right:calc(8px + var(--sr));top:calc(var(--st) + var(--hud-y,118px));display:flex;justify-content:center;pointer-events:none}
-.ui-open .ev-slot,.no-hud .ev-slot{visibility:hidden}body.ev-on .layer-toast{padding-top:calc(var(--st) + var(--hud-y,118px) + 128px)}body.ev-on.app-open .layer-toast{padding-top:calc(var(--st) + 62px)}
+.ui-open .ev-slot,.no-hud .ev-slot{visibility:hidden}body.ev-on .layer-toast{padding-top:calc(var(--st) + var(--hud-y,118px) + var(--ev-h,150px))}body.ev-on.app-open .layer-toast{padding-top:calc(var(--st) + 62px)}
 .ev-call{position:relative;pointer-events:auto;width:min(430px,100%);background:var(--paper);border:2px solid var(--ink);border-radius:5px;overflow:hidden;animation:toast-in .24s cubic-bezier(.2,.9,.3,1.2)}
 .ev-who{display:flex;gap:10px;align-items:center;padding:8px 12px 6px 10px}.ev-who>div{min-width:0}.ev-who small{display:flex;align-items:center;gap:5px;font-size:14px;font-weight:600;color:var(--ink-2)}.ev-who b{display:block;font:700 22px/1.08 var(--head)}.ev-who span{line-height:1.25}.ev-hat{flex:none;display:block}
-.ev-pin{flex:none;width:42px;height:42px;display:grid;place-items:center;background:var(--hl);border:2px solid var(--ink);border-radius:50%}
+.ev-trip{display:flex;align-items:center;gap:8px;padding:6px 4px 6px 0;min-height:60px}.ev-trip>div{flex:1;min-width:0;line-height:1.2}.ev-trip b{display:block;font:700 18px/1.12 var(--head)}.ev-trip div span{font-size:14.5px;color:var(--ink-2)}.ev-trip .btn{padding:8px 12px;pointer-events:auto}.ev-trip .icon-btn{pointer-events:auto}.ev-pin{flex:none;width:40px;align-self:stretch;margin:-6px 0;display:grid;place-items:center;background:var(--hl);border-right:2px solid var(--ink)}
 .ev-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:2px 10px 12px}.ev-btns .btn{min-height:46px;pointer-events:auto}
 .ev-left{position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--red);transform-origin:0 50%}
 .ev-dlg h2{font:700 29px/1.05 var(--head);margin:10px 0 10px;text-wrap:balance}.ev-dlg h3{font:700 20px/1.1 var(--head);margin:14px 0 8px}

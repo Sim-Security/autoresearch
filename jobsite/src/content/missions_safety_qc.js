@@ -387,7 +387,7 @@ export const QC = [
   {
     id: 'qc-8-level-one', order: 8, title: 'Room by room', time: '07:15', giver: 'qc-lena', minutes: 12,
     brief: 'The owner takes over Level 1 on 27 November. Walk it like a patient, a nurse and a cleaner. Then decide what to say about the list.',
-    learn: ['quality-punch-list', 'quality-substantial-completion'], kpi: { quality: 4, team: 1 },
+    learn: ['process-punch-list', 'process-occupancy'], kpi: { quality: 4, team: 1 },
     steps: [
       { type: 'talk', npc: 'qc-lena', dialogue: 'ms-q8-lena', text: 'Start the walk with Lena' },
       { type: 'use', interact: 'l1-ix-plan', text: 'Read how the walk works' },
