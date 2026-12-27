@@ -224,7 +224,7 @@ function groundTextures(S, aniso) {
 const uRain = { value: new THREE.Vector2(1, 0) };       // x: 1 when the scene has no reflection map of its own, y: snow cover
 export const sky = { uNight: { value: 0 }, uTime: { value: 0 }, uSky: { value: new THREE.Color('#b9cbd8') }, uZenith: { value: new THREE.Color('#5f8fc4') } };
 function groundMaterial(tex, wet) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }); m.name = 'ground'; const uniforms = { uG: { value: tex.layers }, uN: { value: tex.relief }, uWet: wet, ...sky, uRain };
+  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }); m.name = 'ground'; m.defines.SITE_OWN_WET = ''; const uniforms = { uG: { value: tex.layers }, uN: { value: tex.relief }, uWet: wet, ...sky, uRain };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aW0, aW1; attribute vec3 aTrk; varying vec4 vW0, vW1; varying vec3 vTrk, vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW0 = aW0; vW1 = aW1; vTrk = aTrk; vWp = (modelMatrix * vec4(transformed, 1.)).xyz;');

@@ -1,7 +1,7 @@
 // FO-01 Daily log. The player builds today's log from raw evidence, then sees it used in a claim meeting.
-export const STRIP = [['07:00', 6, 14, 22, '0'], ['09:00', 9, 20, 31, '0'], ['11:00', 12, 28, 42, '0'], ['13:00', 13, 36, 47, '0'], ['13:40', 14, 48, 61, '0'], ['14:30', 12, 44, 58, '4'], ['15:30', 11, 30, 43, '0'], ['17:00', 10, 18, 29, '0']];
+export const STRIP = [['07:00', 1, 14, 22, '0'], ['09:00', 6, 20, 31, '0'], ['11:00', 11, 28, 42, '0'], ['13:00', 13, 36, 47, '0'], ['13:40', 14, 48, 61, '0'], ['14:30', 12, 44, 58, '4'], ['15:30', 11, 30, 43, '0'], ['17:00', 10, 18, 29, '0']];
 export const WEATHER = [
-  { id: 'temp', label: 'Temperature, low and high', opts: ['10 / 14 C', '6 / 14 C', '6 / 12 C'], ok: 1, why: 'Low 6 C at 07:00, high 14 C at 13:40. Temperature decides concrete protection, sealants, paint and fireproofing.' },
+  { id: 'temp', label: 'Temperature, low and high', opts: ['6 / 14 C', '1 / 14 C', '1 / 12 C'], ok: 1, why: 'Low 1 C at 07:00, with frost on the decks, high 14 C at 13:40. Temperature decides concrete protection, sealants, paint and fireproofing.' },
   { id: 'gust', label: 'Peak gust and time', opts: ['48 km/h at 13:40', '47 km/h at 13:00', '61 km/h at 13:40'], ok: 2, why: 'Gust, not average, is what stops a crane. 61 km/h at 13:40. The 48 is the average wind at that time.' },
   { id: 'rain', label: 'Rain', opts: ['Showers in the afternoon', '4 mm, 14:10 to 14:50', 'None'], ok: 1, why: 'An amount and a time can be checked against a weather station. "Showers" cannot.' },
   { id: 'effect', label: 'Effect on work', opts: ['Tower crane out of service 13:40 to 15:30 (1 h 50 min)', 'Windy, some delays', 'None'], ok: 0, why: 'Weather only matters in a claim when it is tied to work that stopped, with a start and a finish.' },

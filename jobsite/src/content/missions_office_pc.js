@@ -6,26 +6,26 @@ const role = 'project-coordinator', L3 = 9, L4 = 13.5, L5 = 18, B1 = -4.5;
 
 const missions = [
   // ------------------------------------------------------------------------------------------------------------------- 1
-  { id: 'pc-1-first-day', role, order: 1, title: 'First day in the trailer', time: '07:00', giver: 'pc-jun', mins: 10,
+  { id: 'pc-1-first-day', role, desk: ['pc-jun'], order: 1, title: 'First day in the trailer', time: '07:00', giver: 'pc-jun', mins: 10,
     brief: 'Eighteen open questions, twenty-three submittals and one tired colleague. Dana wants one thing from your first morning: tell her something she does not know.',
     learn: ['process-email-triage', 'process-rfi', 'process-document-control'], kpi: { team: 1 },
     steps: [
       { ...OFFICE, text: 'Walk from the gate to the site office' },
       { type: 'talk', npc: 'pc-jun', dialogue: 'mo-pc1-jun', text: 'Meet Jun Park, your fellow coordinator' },
       { type: 'app', app: 'inbox', task: 'triage-inbox', text: 'Sort the morning inbox: twelve messages, ten minutes' },
-      { type: 'choice', text: 'A driver holds out a delivery slip: 24 door frames for Level 3. His engine is running at Gate A and the next truck is behind him. You are alone in the trailer.', options: [
-        opt('Walk out with him, count the frames, look at the corners, then sign', 'Six minutes. Two frames have crushed corners, so you write that on the slip and he initials it. Now it is the supplier\'s problem and not yours.', { quality: 2, cost: 1 }, true),
-        opt('Sign it "received, not inspected" so the gate clears, and check after lunch', 'The gate clears. After lunch two frames are bent, and the supplier says they were fine on the truck. Those three words rarely win that argument.', { schedule: 1, cost: -2 }),
+      { type: 'choice', title: 'A driver in a hurry', text: 'A driver holds out a delivery slip: 24 door frames for Level 3. His engine is running at Gate A and the next truck is behind him. You are alone in the trailer.', options: [
+        opt('Walk out with him, count the frames, note any damage, then sign', 'Six minutes. Two frames have crushed corners, so you write that on the slip and he initials it. Now it is the supplier\'s problem and not yours.', { quality: 2, cost: 1 }, true),
+        opt('Sign it "received, not inspected" so the gate clears, and check them properly after lunch', 'The gate clears. After lunch two frames are bent, and the supplier says they were fine on the truck. Those three words rarely win that argument.', { schedule: 1, cost: -2 }),
         opt('Send him up to Level 3 to find whoever ordered them', 'He leaves the truck running and wanders through a hard hat area in running shoes. Omar brings him back. The gate is blocked for forty minutes.', { schedule: -2, safety: -1 }),
       ] },
       { type: 'goto', text: 'Climb to Level 4, north corridor', at: [14, L4, 11.55], r: 4, hint: 'In by the main entrance, then up stair B. The corridor runs along the north side.' },
       { type: 'use', interact: 'l4-board', text: 'Read the coordination board' },
       { type: 'talk', npc: 'super-ray', dialogue: 'mo-pc1-ray', text: 'Ask Ray what he would look at' },
       { type: 'inspect', text: 'Find two things up here that are not right', ids: ['l4-duct-low', 'l4-tray-drain', 'l4-vav-access', 'l4-head-duct', 'l4-copper-strut'], need: 2 },
-      { type: 'choice', who: 'pm-dana', text: 'Dana phones. "I go into a mediation in four minutes. One thing I don\'t know. Go."', options: [
-        opt('"The new duct on Level 4 hangs low, right where RFI-0412 is open. The answer may be out of date before it arrives."', '"That I did not know. Tell Viktor before anyone sizes anything. Good first morning."', { team: 2, schedule: 1 }, true),
-        opt('"I have a list of twelve items. I can read it to you."', '"Send me the list. Now pick one." You hear a door close. She has a feeling that something is wrong up there, and no idea what.', { team: -1 }),
-        opt('"The floor is busy and the crews seem motivated. Nothing serious."', '"Then you walked past something. Go back up after lunch and look at the ceiling." She is not angry. She is right.', { team: -1, quality: -1 }),
+      { type: 'choice', who: 'pm-dana', title: 'One thing Dana does not know', text: 'Dana phones. "I go into a mediation in four minutes. One thing I don\'t know. Go."', options: [
+        opt('"The new duct on Level 4 hangs low, right where RFI-0412 is still open."', '"That I did not know. Then the answer may be out of date before it arrives. Tell Viktor, now. Good first morning."', { team: 2, schedule: 1 }, true),
+        opt('"I have twelve items, sorted by level. I can read you the list, it takes two minutes."', '"Send me the list. Now pick one." You hear a door close. She has a feeling that something is wrong up there, and no idea what.', { team: -1 }),
+        opt('"The floor is busy, the crews seem motivated. Nothing serious."', '"Then you walked past something. Go back up after lunch and look at the ceiling." She is not angry. She is right.', { team: -1, quality: -1 }),
       ] },
       { type: 'quiz', text: 'One question before lunch', ids: ['q-inbox-1'] },
     ],
@@ -43,22 +43,22 @@ const missions = [
       { type: 'talk', npc: 'vdc-sam', dialogue: 'mo-pc2-sam', text: 'Ask Sam which number is right' },
       { type: 'talk', npc: 'me-coord-viktor', dialogue: 'mo-pc2-viktor', text: 'Ask Viktor what the engineer still needs' },
       { type: 'app', app: 'rfi', task: 'chase', text: 'Chase RFI-0412 properly' },
-      { type: 'choice', who: 'eng-priya', text: 'Priya phones ten minutes later. "Fine, 1,200 by 350 works. I will write it up when I am back at my desk." Ben\'s shop needs a size before it can cut anything.', options: [
-        opt('Email her own words back to her now, and ask for one reply before the shop cuts', 'She answers "Yes, confirmed" from her phone in the elevator. Eleven words, and the shop has something to stand on. The formal answer follows.', { schedule: 2, quality: 1 }, true),
-        opt('Release the shop. The engineer said it, and you wrote down the time', 'They cut. Two days later the written answer says 1,250 by 350, because she checked the airflow. Three fittings go in the bin.', { schedule: 1, cost: -2 }),
-        opt('Wait for the formal answer. A phone call is not a document', 'Correct, and it costs two days. She had already decided. All she needed was an easier way to say so in writing.', { quality: 1, schedule: -2 }),
+      { type: 'choice', who: 'eng-priya', title: 'An answer by phone', text: 'Priya phones ten minutes later. "Fine, 1,200 by 350 works. I will write it up when I am back at my desk." Ben\'s shop needs a size before it can cut anything.', options: [
+        opt('Email her own words back to her now and ask for a one-word reply', 'She answers "Yes, confirmed" from her phone in the elevator. Eleven words, and the shop has something to stand on. The formal answer follows.', { schedule: 2, quality: 1 }, true),
+        opt('Release the shop. The engineer said it herself', 'They cut. Two days later the written answer says 1,250 by 350, because she checked the airflow. Three fittings go in the bin.', { schedule: 1, cost: -2 }),
+        opt('Wait for the formal answer. A phone call is not a document, however late we are', 'Correct, and it costs two days. She had already decided. All she needed was an easier way to say so in writing.', { quality: 1, schedule: -2 }),
       ] },
-      { type: 'choice', who: 'l4-tin-a', text: 'Dom from sheet metal has a lift and four free hours. "I hang the next length at the height on the drawing, finger tight. If it moves, it moves."', options: [
-        opt('Send him to the south corridor, where the branches are clear to hang', '"Fair enough. Tell my boss it was your idea." Four hours of duct that stays up, and nobody works under an open question.', { schedule: 2, team: 1 }, true),
+      { type: 'choice', who: 'l4-tin-a', title: 'Four free hours', text: 'Dom from sheet metal has a lift and four free hours. "I hang the next length at the height on the drawing, finger tight. If it moves, it moves."', options: [
+        opt('Send him to the south corridor, where the branches are clear', '"Fair enough. Tell my boss it was your idea." Four hours of duct that stays up, and nobody works under an open question.', { schedule: 2, team: 1 }, true),
         opt('Let him hang it loose. Better than standing around', 'Finger tight becomes full tight, because loose duct over people is not allowed. On Thursday the size changes and it all comes down.', { schedule: -1, cost: -2 }),
-        opt('Tell him to wait near the lift, the answer could come any minute', 'It does not come any minute. Four hours of a skilled crew, spent watching a ceiling. He remembers that longer than you do.', { team: -2, schedule: -1 }),
+        opt('Ask him to stay near the lift. The answer could come any minute, and then he can start', 'It does not come any minute. Four hours of a skilled crew, spent watching a ceiling. He remembers that longer than you do.', { team: -2, schedule: -1 }),
       ] },
       { type: 'quiz', text: 'What did the thread teach you?', ids: ['q-office-rfi-ball', 'q-bim-1'] },
     ],
     debrief: 'The engineer had asked for one measurement on 30 September, and the site answered with automatic reminders. A strong coordinator reads the whole thread, gets a tape on the pipe the same hour, and sends back a sketch that can be approved with one word. Until the answer is in writing, nobody hangs in front of it, and everybody it stops gets other work. Chasing is not sending more emails. It is removing the reason the other person cannot answer.' },
 
   // ------------------------------------------------------------------------------------------------------------------- 3
-  { id: 'pc-3-paper-against-steel', role, order: 3, title: 'Paper against steel', time: '09:30', giver: 'pc-jun', mins: 9,
+  { id: 'pc-3-paper-against-steel', role, desk: ['pc-jun'], order: 3, title: 'Paper against steel', time: '09:30', giver: 'pc-jun', mins: 9,
     brief: 'Shop drawings for three fire doors are on your desk. Jun has checked the cover sheet. Before Kestrel Vale stamps it, check it against the walls that are already standing.',
     learn: ['process-submittals', 'trade-doors', 'trade-steel-studs'], kpi: { quality: 1 },
     steps: [
@@ -69,9 +69,9 @@ const missions = [
       { type: 'inspect', text: 'Compare the framed doors with the layout', ids: ['l3-door-offset'], need: 1 },
       { type: 'talk', npc: 'dry-tasha', dialogue: 'mo-pc3-tasha', text: 'Ask Tasha how thick her walls really are' },
       { type: 'app', app: 'submittals', task: 'review-shop', text: 'Review the door shop drawing' },
-      { type: 'choice', text: 'The door supplier calls. "Our shop slot is Thursday. Miss it and you wait two weeks. Just stamp it and send it on, we will catch the small stuff in the next round."', options: [
+      { type: 'choice', title: 'The slot is Thursday', text: 'The door supplier calls. "Our shop slot is Thursday. Miss it and you wait two weeks. Just stamp it and send it on, we will catch the small stuff in the next round."', options: [
         opt('Return it today with every mark, stay on the phone while they fix it, and ask them to hold the slot until tomorrow noon', 'They grumble, then hold it. The corrected sheets are with the architect tomorrow morning. One round instead of three.', { quality: 2, schedule: 1 }, true),
-        opt('Stamp it and send it to the architect, with your marks as notes for him', 'Tomas sends it back in ten days: "Why am I checking your dimensions?" The slot is gone, and so is some of his patience.', { quality: -1, schedule: -1 }),
+        opt('Stamp it and send it to the architect, with your marks attached as notes for him', 'Tomas sends it back in ten days: "Why am I checking your dimensions?" The slot is gone, and so is some of his patience.', { quality: -1, schedule: -1 }),
         opt('Release it to the shop now. Every week counts, and frames can be adjusted', 'Welded steel frames cannot be adjusted. Three of them arrive 32 mm too narrow for the wall, with the wrong label on them.', { schedule: 1, cost: -2, quality: -2 }),
       ] },
       { type: 'quiz', text: 'What did your stamp just promise?', ids: ['q-office-stamp'] },
@@ -87,15 +87,15 @@ const missions = [
       { type: 'goto', text: 'Find the layout crew on Level 4', at: [40, L4, 11.55], r: 4.5, hint: 'East end of the north corridor. Listen for the chalk line.' },
       { type: 'talk', npc: 'l4-layout', dialogue: 'mo-pc4-bo', text: 'Ask Bo which drawing he works from' },
       { type: 'app', app: 'drawings', task: 'compare-rev', text: 'Overlay revision 4 on revision 3' },
-      { type: 'choice', who: 'l4-layout', text: 'Bo has snapped nine rooms. Two of them changed. "I can fix both before anyone comes up. Nobody has to know, right?"', options: [
-        opt('Fix the two now, write the revision and date beside every room, and put it in the daily log', 'Twenty minutes. The framers now see "Rev 4, 6 Oct" on the floor and trust the line. Bo looks relieved: it is on paper that he fixed it.', { quality: 2, team: 1 }, true),
-        opt('Fix them quietly. It is twenty minutes, and he is a good hand', 'The lines are right and nobody knows there was a problem. So nobody looks for the other old print. It is in Tasha\'s gang box.', { team: 1, quality: -2 }),
-        opt('Wipe all nine and start again from the new sheet, to be safe', 'Safe, and a day gone. Seven rooms were right. Checking them would have taken half an hour.', { quality: 1, schedule: -2 }),
+      { type: 'choice', who: 'l4-layout', title: 'Nobody has to know', text: 'Bo has snapped nine rooms. Two of them changed. "I can fix both before anyone comes up. Nobody has to know, right?"', options: [
+        opt('Fix both now, write the revision beside every room, and put it in the log', 'Twenty minutes. The framers now see "Rev 4, 6 Oct" on the floor and trust the line. Bo looks relieved: it is on paper that he fixed it.', { quality: 2, team: 1 }, true),
+        opt('Fix them quietly. It is twenty minutes, he is a good hand, and he told you himself', 'The lines are right and nobody knows there was a problem. So nobody looks for the other old print. It is in Tasha\'s gang box.', { team: 1, quality: -2 }),
+        opt('Wipe all nine and start again, to be safe', 'Safe, and a day gone. Seven rooms were right. Checking them would have taken half an hour.', { quality: 1, schedule: -2 }),
       ] },
       { type: 'talk', npc: 'super-ray', dialogue: 'mo-pc4-ray', text: 'Tell Ray there may be more old prints' },
       { type: 'goto', text: 'Go down to B1, heat exchanger HX-1', at: [33.6, B1, 8.6], r: 4.5, hint: 'Plant room off the north corridor in the basement.' },
       { type: 'inspect', text: 'See what an old document looks like in concrete', ids: ['b1-small-pad'], need: 1 },
-      { type: 'choice', text: 'The architect\'s cover note says revision 4 has "no cost impact". It adds a sink with its plumbing, an anteroom change and a different wall type.', options: [
+      { type: 'choice', title: '"No cost impact"', text: 'The architect\'s cover note says revision 4 has "no cost impact". It adds a sink with its plumbing, an anteroom change and a different wall type.', options: [
         opt('Reply today: we are pricing it, you have it within ten working days, and the clouded areas wait', 'Polite, dated, clear. Tomas writes back that the note was a standard sentence. It usually is.', { cost: 2, team: 1 }, true),
         opt('Build it. It is small, and we can talk about money at month end', 'At month end the owner points at the note. "No cost impact. You had it for four weeks." The sink is already in the wall.', { schedule: 1, cost: -2 }),
         opt('Keep revision 4 off the floor until somebody signs for the cost', 'Now the crews build revision 3 for two more weeks, knowing it is wrong. You protected the money and lost the walls.', { cost: 1, quality: -2 }),
@@ -115,15 +115,15 @@ const missions = [
       { type: 'use', interact: 'l1-ix-door', text: 'Read a fire door label' },
       { type: 'talk', npc: 'mill-saoirse', dialogue: 'mo-pc5-saoirse', text: 'Ask Saoirse what she was given to install' },
       { type: 'app', app: 'submittals', task: 'register', text: 'Work out which submittal goes first' },
-      { type: 'choice', text: 'The hardware schedule for Levels 1 to 3 has to leave your desk by 23 November. The hospital\'s locksmith is free in two weeks. The supplier wants it now.', options: [
-        opt('Book the locksmith, electrician, controls and supplier into one room in two weeks, and submit a week later', 'Two hours, one table, 31 doors. Six of them had a reader and no wire to it. It goes in on 27 October with four weeks to spare.', { quality: 2, schedule: 1 }, true),
-        opt('Submit today with "keying to follow" so the review can start', 'It sounds efficient. The architect returns it: he cannot approve a lockset when nobody knows how it is unlocked. Three weeks gone, then the meeting anyway.', { schedule: -2 }),
+      { type: 'choice', title: 'The locksmith is free in two weeks', text: 'The hardware schedule for Levels 1 to 3 has to leave your desk by 23 November. The hospital\'s locksmith is free in two weeks. The supplier wants it now.', options: [
+        opt('Get everybody the doors touch into one room in two weeks, and submit a week later', 'Locksmith, electrician, controls, supplier. Two hours, one table, 31 doors. Six of them had a reader and no wire to it. It goes in on 27 October with four weeks to spare.', { quality: 2, schedule: 1 }, true),
+        opt('Submit today with "keying to follow", so the review can run while the locksmith finds time', 'It sounds efficient. The architect returns it: he cannot approve a lockset when nobody knows how it is unlocked. Three weeks gone, then the meeting anyway.', { schedule: -2 }),
         opt('Let the supplier decide the keying. They do hospitals all the time', 'They do. Then the night nurse finds that the medication room opens with the same key as the broom closet.', { quality: -2, safety: -1 }),
       ] },
-      { type: 'choice', who: 'qc-lena', text: 'The clean utility door still does not latch. Three trades are standing there. Everybody has a reason why it is not theirs.', options: [
-        opt('Ask Saoirse\'s installer to adjust and test it now, and sort out who pays from the photos', 'Fifteen minutes. It closes from a hand width, twice. Lena tags it. The argument about $90 can happen on paper.', { quality: 2, team: 1 }, true),
-        opt('Write all three trades up and let them settle it among themselves', 'Three replies, all copied to Dana, all explaining why not. The door still leans on its frame on Friday.', { team: -1, quality: -1 }),
-        opt('Put it on the punch list for the end. It is one door out of hundreds', 'It is one door today. The same closer setting is on forty others, and you will find that out one by one.', { schedule: 1, quality: -2 }),
+      { type: 'choice', who: 'qc-lena', title: 'One door that does not latch', text: 'The clean utility door still does not latch. Three trades are standing there. Everybody has a reason why it is not theirs.', options: [
+        opt('Get it adjusted and tested now, and sort out who pays from the photos', 'Saoirse\'s installer needs fifteen minutes. It closes from a hand width, twice. Lena tags it. The argument about $90 can happen on paper.', { quality: 2, team: 1 }, true),
+        opt('Write all three trades up with a date, and let them settle among themselves whose door it is', 'Three replies, all copied to Dana, all explaining why not. The door still leans on its frame on Friday.', { team: -1, quality: -1 }),
+        opt('Put it on the punch list. It is one door out of hundreds', 'It is one door today. The same closer setting is on forty others, and you will find that out one by one.', { schedule: 1, quality: -2 }),
       ] },
       { type: 'quiz', text: 'Count the weeks backwards', ids: ['q-office-hardware'] },
     ],
@@ -142,12 +142,12 @@ const missions = [
       { type: 'inspect', text: 'Are the holes on Level 5 covered?', ids: ['l5-hole-cover'], need: 1 },
       { type: 'talk', npc: 'lab-queenie', dialogue: 'mo-pc6-queenie', text: 'Ask Queenie who got those two jobs' },
       { type: 'app', app: 'meetings', task: 'coordination', text: 'Run the trade meeting and record it' },
-      { type: 'choice', who: 'hvac-ben', text: 'Ben calls while you type. "Take out the line where I say Wednesday. I was thinking out loud. You know how I talk."', options: [
-        opt('Keep the line, add his correction with a new date, and send it to everybody who was there', '"Hm. Then write Thursday." Pete had already moved his crew for Wednesday. Because the correction went out, he moves them back.', { team: 1, schedule: 1 }, true),
-        opt('Take it out. He runs the biggest crew on site and you need him', 'Ben is happy. Pete turns up on Wednesday with four people, stands in a full corridor and asks you what the minutes are for.', { team: -1, schedule: -2 }),
-        opt('Leave it in and say nothing. He said it, five people heard it', 'You are right, and he reads it tomorrow. From now on Ben says "I will get back to you" in every meeting.', { team: -2 }),
+      { type: 'choice', who: 'hvac-ben', title: '"I was thinking out loud"', text: 'Ben calls while you type. "Take out the line where I say Wednesday. I was thinking out loud. You know how I talk."', options: [
+        opt('Keep the line, add his correction, and send it to everybody', '"Hm. Then write Thursday." Pete had already moved his crew for Wednesday. Because the correction went out, he moves them back.', { team: 1, schedule: 1 }, true),
+        opt('Take it out. He runs the biggest crew on site, and you need him on your side', 'Ben is happy. Pete turns up on Wednesday with four people, stands in a full corridor and asks you what the minutes are for.', { team: -1, schedule: -2 }),
+        opt('Leave it in and say nothing. He said it, and five people heard him say it', 'You are right, and he reads it tomorrow. From now on Ben says "I will get back to you" in every meeting.', { team: -2 }),
       ] },
-      { type: 'choice', text: 'It is 17:10. The decisions are clear, but the text is rough and Sunny would like to approve his part before it goes out.', options: [
+      { type: 'choice', title: 'Ten past five', text: 'It is 17:10. The decisions are clear, but the text is rough and Sunny would like to approve his part before it goes out.', options: [
         opt('Send the list of names, dates and decisions tonight. Full text tomorrow, corrections within two days', 'Crews act on it at seven tomorrow. Two people correct one word each. That is what the two days are for.', { schedule: 2, team: 1 }, true),
         opt('Take the time to polish it, and send a really good version on Friday', 'It is beautiful. By Friday three of the actions are overdue, and nobody knew that they had them.', { schedule: -2 }),
         opt('Let each foreperson approve his own lines first, then send it', 'Five forepeople, five versions, and Sunny\'s promise is now an intention. Next Tuesday you discuss the minutes instead of the work.', { team: 1, schedule: -2 }),
@@ -165,7 +165,7 @@ const missions = [
       { type: 'talk', npc: 'cx-anya', dialogue: 'mo-pc7-anya', text: 'Ask Anya why the binder is late' },
       { type: 'use', interact: 'b1-readiness', text: 'Study the readiness board' },
       { type: 'inspect', text: 'Check one good record and two bad ones', ids: ['b1-cx-signoff', 'b1-valve-tag', 'b1-backflow-tag'], need: 3 },
-      { type: 'choice', text: 'Northfork\'s office emails a test report for the second backflow preventer, dated last Tuesday, no readings on it. You stood in front of that unit ten minutes ago. It had no tag.', options: [
+      { type: 'choice', title: 'A report without a reading', text: 'Northfork\'s office emails a test report for the second backflow preventer, dated last Tuesday, no readings on it. You stood in front of that unit ten minutes ago. It had no tag.', options: [
         opt('Return it. Ask for the tester\'s name, certificate and readings, and meet Rosa at the unit', 'Rosa is as surprised as you are: her office filled in a template. The tester comes on Thursday, tests it and hangs a tag. Now it is true.', { quality: 2, team: 1 }, true),
         opt('File it. The city only asks for a report, and it has a date and a logo', 'The city inspector asks for the readings. There are none. The water turn-on moves by a week, and from now on he reads every page you send.', { quality: -2, schedule: -1 }),
         opt('Call the owner. Somebody is sending us invented test reports', 'It was a clerk with a template. The owner now thinks Northfork cheats, and Rosa hears about it from the owner.', { team: -2, quality: 1 }),
@@ -174,10 +174,10 @@ const missions = [
       { type: 'use', interact: 'l2-read-purge', text: 'Read the purge log on the brazing bench' },
       { type: 'talk', npc: 'medgas-eli', dialogue: 'mo-pc7-eli', text: 'Ask Eli why he writes everything down' },
       { type: 'app', app: 'submittals', task: 'closeout', text: 'Jump to December 2027 and close it out' },
-      { type: 'choice', text: 'Thirty-one subcontractors owe you manuals, warranties and test reports. How do you get them?', options: [
-        opt('List them now, collect each one the month it is made, and check it with that month\'s progress claim', 'It takes an hour a month. The person who did the test is still on site, still paid by us, and picks up the phone.', { quality: 2, cost: 1 }, true),
-        opt('Send one complete list in October 2027 with a firm date for all of it', 'Clean and fair. Four of the companies have a new project manager by then, one has a new owner, and nobody remembers the valves.', { schedule: -1, quality: -1 }),
-        opt('Hold back all final payments until the binder is complete', 'It works, slowly, and by then you need them more than they need you. The money is a safety net, not a plan.', { cost: 1, team: -2 }),
+      { type: 'choice', title: 'Paper from thirty-one companies', text: 'Thirty-one subcontractors owe you manuals, warranties and test reports. How do you get them?', options: [
+        opt('List them now, and collect each one in the month it is made', 'You check it with that month\'s progress claim. It takes an hour. The person who did the test is still on site, still paid by us, and picks up the phone.', { quality: 2, cost: 1 }, true),
+        opt('Send one complete list in October 2027, with one firm date for all of it', 'Clean and fair. Four of the companies have a new project manager by then, one has a new owner, and nobody remembers the valves.', { schedule: -1, quality: -1 }),
+        opt('Hold back all final payments until it is complete', 'It works, slowly, and by then you need them more than they need you. The money is a safety net, not a plan.', { cost: 1, team: -2 }),
       ] },
       { type: 'quiz', text: 'When is the easy week?', ids: ['q-office-binder', 'q-meet-5'] },
     ],
@@ -194,15 +194,15 @@ const missions = [
       { type: 'talk', npc: 'dry-tasha', dialogue: 'mo-pc8-tasha', text: 'Tell Tasha three of her walls changed' },
       { type: 'talk', npc: 'insp-carl', dialogue: 'mo-pc8-carl', text: 'Ask the building inspector what he will check' },
       { type: 'app', app: 'rfi', task: 'distribute', text: 'Get the answer to everybody it touches' },
-      { type: 'choice', who: 'dry-tasha', text: 'Tasha has six people booked for Thursday. "Three rooms on hold, fine. But tell me straight: are you ordering the new walls or not? I need a number and a name."', options: [
+      { type: 'choice', who: 'dry-tasha', title: 'A number and a name', text: 'Tasha has six people booked for Thursday. "Three rooms on hold, fine. But tell me straight: are you ordering the new walls or not? I need a number and a name."', options: [
         opt('Hold the three rooms, board the rest. Get her price by tomorrow noon and tell the owner in writing today that this one costs money', 'Five of six people keep working where nothing changed. The owner hears it on Tuesday from you, not in November from an invoice.', { cost: 2, schedule: 1, team: 1 }, true),
         opt('Go ahead with all three on your word. The schedule is worth more than the paperwork', 'She builds them, and well. Then the owner reads you the last sentence of the RFI. Kestrel Vale has bought three walls.', { schedule: 2, cost: -3 }),
         opt('Stop Level 3 until the change order is signed. No paper, no work', 'You are on firm ground, and every room that never changed stands still for three weeks. Noor stops answering your calls.', { cost: 1, schedule: -3, team: -1 }),
       ] },
-      { type: 'choice', who: 'pc-jun', text: 'Jun looks at the log. "So I should not have closed it. How do I spot the next one?"', options: [
-        opt('"Ask three things of every answer: who builds differently now, what gets ordered, and who said they would pay?"', 'He writes it on a sticky note and puts it on his monitor. In November he catches one before you do.', { team: 2, quality: 1 }, true),
-        opt('"Do not close anything yourself. Send me every answer and I will look."', 'Now there are two people on one log and eighteen answers in your inbox. On the day you are sick, nobody reads them.', { team: -1, quality: 1 }),
-        opt('"Do not worry about it. The trades will shout when an answer costs them money."', 'They will, once it is built. A shout after the work is a claim. Before the work it is a question.', { cost: -2 }),
+      { type: 'choice', who: 'pc-jun', title: 'How to spot the next one', text: 'Jun looks at the log. "So I should not have closed it. How do I spot the next one?"', options: [
+        opt('"Ask who builds differently now, what gets ordered, and who agreed to pay."', 'Three questions. He writes them on a sticky note and puts it on his monitor. In November he catches one before you do.', { team: 2, quality: 1 }, true),
+        opt('"Do not close anything yourself for now. Send me every answer first and I will read it."', 'Now there are two people on one log and eighteen answers in your inbox. On the day you are sick, nobody reads them.', { team: -1, quality: 1 }),
+        opt('"Do not worry about it. The trades read them all, and they shout when one costs them money."', 'They will, once it is built. A shout after the work is a claim. Before the work it is a question.', { cost: -2 }),
       ] },
       { type: 'quiz', text: 'Free answer or change?', ids: ['q-office-rfi-change', 'q-meet-4'] },
     ],

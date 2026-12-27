@@ -864,7 +864,7 @@ A straight duct run is 24 m long. Hangers may be no more than 2.4 m apart, with 
 ? fire-damper | @trade-hvac | 2
 You find a fire damper above a corridor ceiling with no way to reach it. Why is this a deficiency?
 + It has to be inspected, tested and reset, so it needs access
-- It has to be painted red, and the painter cannot get to it now
+- It has to be closed by hand at night, so the staff must reach it
 - It lets air into the ceiling, and that makes the corridor cold
 - It makes noise when it moves, and an access panel dampens that
 ! A damper that cannot be reached cannot be proven to work. The access door in the duct and the panel in the ceiling both have to line up with it.
@@ -959,7 +959,7 @@ You find boxes of tile stacked in front of a live electrical panel. Why must the
 + Clear working space is required, so it can be shut off and serviced
 - The panel is warm, and the tiles might change colour in the heat
 - The boxes are too heavy for the floor on that side of the corridor
-- The tiles belong to another trade, and electricians may break them
+- The boxes hide the panel, and the painters could forget to mask it
 ! About one metre (3 ft) of clear depth is the usual minimum, and more for higher voltages. In an emergency nobody has time to move 40 boxes.
 ? megger | 2
 What does an insulation resistance (megger) test on a new feeder show?
@@ -1191,14 +1191,14 @@ Frame walls: 4 days. // In-wall plumbing: 3 days, after framing. // In-wall elec
 - 3 days
 ! The plumbing path is 4 + 3 + 1 = 8 days and the project takes 10, so it has 2 days. The plumber can start two days late and nobody notices. On the third day everybody does.
 ? find-critical | @schedule-critical-path | 3
-A Form edge: 3 days. // B Rebar: 4 days, after A. // C Sleeves: 2 days, after A. // D Embeds: 1 day, after C. // E Pre-pour check: 1 day, after B and D. // Which path is critical?
+A: form the edge, 3 days. // B: rebar, 4 days, after A. // C: sleeves, 2 days, after A. // D: embeds, 1 day, after C. // E: pre-pour check, 1 day, after B and D. // Which path is critical?
 + A, B, E, at 8 days
 - A, C, D, E, at 7 days
 - A, B, C, E, at 10 days
 - A, B, D, E, at 9 days
 ! List each real path and add it up. A-B-E is 3 + 4 + 1 = 8. A-C-D-E is 3 + 2 + 1 + 1 = 7. The other two are not paths, because B is not linked to C or D.
 ? path-shift | @schedule-float | 3
-A Form edge: 3 days. // B Rebar: 4 days, after A. // C Sleeves: 2 days, after A. // D Embeds: 1 day, after C. // E Pre-pour check: 1 day, after B and D. // The sleeves take 4 days instead of 2. How much later is the finish?
+A: form the edge, 3 days. // B: rebar, 4 days, after A. // C: sleeves, 2 days, after A. // D: embeds, 1 day, after C. // E: pre-pour check, 1 day, after B and D. // The sleeves take 4 days instead of 2. How much later is the finish?
 - 0 days
 + 1 day
 - 2 days
@@ -1249,7 +1249,7 @@ Somebody typed a fixed finish date on "roof complete" so that the report looks r
 ? data-date | @schedule-critical-path | 2
 The data date is 6 October. An activity shows an actual finish of 9 October. What is wrong?
 + An actual date cannot lie in the future, so the update has an error
-- Nothing, because the crew has promised to be done on the 9 October
+- Nothing, because the crew has promised to be done by 9 October
 - The activity is three days late, so it has to be shown in red now
 - The baseline is too old, so the whole schedule has to be redrawn
 ! Everything before the data date has happened and everything after it is a forecast. It sounds pedantic until a claim depends on it.
@@ -1326,7 +1326,7 @@ The wall inspection is planned for Wednesday. The inspector needs two full worki
 ? lag-reason | 2
 A tie between "pour slab" and "start layout" has a lag of 7 days and no note. What do you ask?
 + What the seven days are for, and if they are still needed
-- Why it is not ten days, because longer lags are the safer
+- Why it is not ten days, because a longer lag is safer for all
 - Who will work during the lag, so that no crew is waiting
 - How the lag can be hidden, so that the owner cannot see it
 ! It might be curing, reshoring or a reserve that somebody put in quietly. A lag cannot be managed or shortened by anyone who does not know the reason. Often a named activity is better.
@@ -1639,9 +1639,9 @@ A worker stands in a 2.4 m deep trench with straight walls and no box. The answe
 ? spoil-edge | @safety-excavation | 2
 The excavator piles the soil right at the edge of the trench. What are the two dangers?
 + Its weight pushes the wall in, and pieces roll onto people below
-- It dries out too fast, and the wind carries it over to the street
-- It gets mixed with gravel, and the trucks have to be weighed twice
-- It hides the grid lines, and the survey has to be done once again
+- It mixes with the topsoil, and the backfill then fails its test
+- It takes up more room there, and more trucks are needed to move it
+- It hides the survey stakes, and the pipe could get the wrong slope
 ! Rules ask for a set distance from the edge, often 0.6 m to 1 m, and more is better. The same goes for pipe stacks, pumps and trucks.
 ? loto-remove | @safety-lockout | 2
 At 17:30 a plumber's personal lock is still on a pump switch, and the plumber has left the site. The next crew needs the pump. What is right?
@@ -1730,7 +1730,7 @@ A worker in a scissor lift stands on the mid rail to reach a clamp. What should 
 ? scaffold-tag | @trade-scaffold | 1
 A scaffold has a red tag, and the bricklayers want to start in the morning. What does the red tag tell you?
 + Nobody may use it until a competent person has released it
-- It is for red brick only, so check the masonry drawing first
+- It is loaded to the limit, so no more brick may go up today
 - It can be used with a harness, as long as the wind stays low
 - It was inspected today, and it is good for the whole of the week
 ! Green is ready, yellow has limits that are written on it, and red is closed. Scaffolds are checked before each shift and after storms or changes, and the date on the tag proves it.
@@ -2149,6 +2149,91 @@ At 10:00 you hear three things. A pipe is dripping onto new board. The architect
 - The drawing, then the call, then the pipe, because small tasks are quick
 - The call, then the drawing, then the pipe, because a drip is only a drip
 ! What gets worse by the minute comes first. Then the person who may hold up others, and then what has a week. A short text to the other two costs 30 seconds and calms them.
+# Who does what @role-superintendent
+? who-directs | @role-superintendent | 1
+The architect tells a framer on site to move a wall. Who should give the framer that instruction?
++ The general contractor, once the change is confirmed in writing
+- The architect, because the architect drew the wall and owns the design
+- The owner, because the owner will pay for the wall in the end
+- The framer's supplier, because new studs have to be ordered first
+! The design team designs and answers. The general contractor directs the trades. One line of command keeps price, schedule and drawings together.
+? super-or-pm | @role-project-manager | 1
+Which split of duties fits a large site best?
++ The superintendent runs the field, the project manager runs the contract
+- The superintendent runs the budget, the project manager runs the crews
+- The superintendent runs the design, the project manager runs the safety
+- The superintendent runs the owner, and the project manager runs the trades
+! One of them asks "who works where tomorrow", the other "what did we promise and what does it cost". They talk every day, because each decision touches both.
+? pc-work | @role-project-coordinator | 1
+What is a project coordinator's most valuable result in a normal week?
++ Answers, drawings and material reach the field before they are needed
+- Every email is answered within the hour, whatever it happens to be about
+- The document system is tidy, and all of the files have the correct names
+- The trades get a reminder each morning of everything that is still open
+! RFIs, submittals and logs are tools. The result is a crew that never waits for paper. Ask the superintendent on Monday which three answers matter most this week.
+? fc-work | @role-field-coordinator | 1
+A field coordinator starts the day. Which task comes closest to the heart of the job?
++ Walk the next work areas and clear what would stop the crews there
+- Check the monthly invoices against the approved schedule of values
+- Redraw the architect's details so that the trades find them clearer
+- Write the performance reviews for the forepersons of all the trades
+! It is the link between drawing and floor: layout, access, inspections, lifts, handoffs. A tape, a camera, the current drawing and good shoes do most of the work.
+? hse-role | @role-hse | 2
+Who is responsible for the safety of a crew that is working on Level 4?
++ Its supervisor first, with everybody else on site having a share
+- The safety coordinator alone, because that is what the title says
+- Each worker alone, because everybody has signed the orientation
+- The owner alone, because the building and the land belong to them
+! Safety coordinators advise, check and teach. The person who plans and directs the work controls the hazard. If safety belongs to one person with a green hat, it belongs to nobody.
+? second-tier | @trade-gc | 2
+The insulator works for the mechanical contractor and not for you. The insulation is falling behind. Whom do you call?
++ The mechanical contractor, who holds the contract with the insulator
+- The insulator's crew, because they know the best way to catch up again
+- The insulation supplier, because the delay may come from the material
+- The owner's representative, because the insulator is not one of yours
+! Talk to the insulator on the floor every day, of course. But promises about people, money and dates come from the company that you have a contract with.
+? layout-control | @trade-survey | 2
+Two trades set their work out from different marks, and they are 15 mm apart. What prevents this?
++ One set of control lines and benchmarks that all of them must use
+- A rule that the larger trade goes first and the other one follows it
+- A laser of the same brand for each trade, bought in the same month
+- A tolerance of 15 mm in each subcontract, so that both are correct
+! The field engineer sets control on each floor and shows it to each trade. Ask "which line did you measure from?" before you ask who is wrong.
+? elevator-early | @trade-elevators | 2
+The elevator contractor asks for a finished, dry shaft weeks before anyone needs an elevator. Why?
++ Rails, cars and tests take long, and the inspection is needed to open
+- The elevator crew wants to store its rails in a place that is locked
+- The shaft is the only way for the painters to reach the upper floors
+- The elevator motor has to run for a month before it can carry people
+! Shaft, pit, machine room, power, fire alarm and hoist beam all have to be ready. A hospital without a licensed elevator cannot move a bed, so this often sits near the critical path.
+? masonry-cold | @trade-masonry | 2
+Block is going up around a stair at minus 4 degrees. What do you look for?
++ Warm, dry materials, a heated enclosure and protection overnight
+- A wetter mortar, because it stays soft for longer in the cold air
+- Thicker joints, because they hold the warmth inside the wall better
+- Longer walls each day, because the mortar sets faster when it is cold
+! Mortar needs warmth to gain strength, just like concrete. Block with ice on it will not bond. Tall fresh walls also need bracing against the wind.
+? controls-late | @trade-controls | 2
+Why does the controls contractor so often look like the last one to finish?
++ Its work starts for real when everyone else's equipment is running
+- Its crews are small, because the wires are thin and quick to install
+- Its parts are made to order after the building has been handed over
+- Its work is not needed until the owner has moved into the building
+! Each late pump, panel and damper squeezes the same few weeks at the end. Release systems one by one, so that checks can start on Level 1 while Level 4 is still being piped.
+? scheduler-ask | @role-scheduler | 2
+The scheduler asks you how long the ceiling grid on Level 1 will take. What is the most useful answer?
++ Eight days with four people, if the inspection is signed on Monday
+- About a week or two, depending on how things go with the others
+- Ten percent less than the last time, because the crew knows it now
+- As long as it says on the baseline, because that was agreed upon
+! A duration without a crew size and a condition is only a feeling. Ask the foreperson, write down the assumptions and tell the scheduler when one of them changes.
+? vdc-model | @role-vdc | 2
+The model is coordinated and signed. What still has to happen for it to help the field?
++ Crews need the layout points and drawings from it, and a check of the work
+- Crews need a tablet each, so that they can turn the model around by hand
+- The model needs brighter colours, so that the trades are easier to tell
+- The model needs to be locked, so that nobody can look at it by mistake
+! The best model does nothing if the hangers go where it is easy. Lay out from the model, scan or measure what was built and correct early.
 `;
 
 const ORDERED = /^([-$]?\d|Part \d|(Mon|Tues|Wednes|Thurs|Fri|Satur)day\b)/;
@@ -2173,4 +2258,4 @@ function parse(text) {
 export const QUIZZES = parse(TEXT);
 export const QUIZ_CATEGORIES = [...new Set(QUIZZES.map((q) => q.cat))];
 
-export default { id: 'content-quizzes', init(sim) { const k = sim.knowledge; for (const q of QUIZZES) k.addQuiz({ ...q, topic: topicFor(k.topics, q.topic) }); } };
+export default { id: 'content-quizzes', init(sim) { const k = sim.knowledge; for (const q of QUIZZES) k.addQuiz({ ...q, topic: topicFor(k.topics, q.topic, k.aliases) }); } };

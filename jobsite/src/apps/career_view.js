@@ -76,9 +76,9 @@ export function mountCareer(el, { sim, params }) {
   // ---------- scores ----------
   // Step line of one number, one step per change, with the healthy line at 75 for reference
   function spark(points) {
-    const W = 200, H = 66, lo = Math.min(50, ...points) - 4, hi = Math.max(80, ...points) + 4, y = (v) => 4 + (H - 8) * (1 - (v - lo) / (hi - lo)), n = Math.max(points.length - 1, 1), x = (i) => i / n * (W - 6) + 1;
-    let d = `M${x(0).toFixed(1)} ${y(points[0]).toFixed(1)}`; if (points.length === 1) d += `H${W - 5}`; for (let i = 1; i < points.length; i++) d += `H${x(i).toFixed(1)}V${y(points[i]).toFixed(1)}`; const e = y(points[points.length - 1]);
-    return raw(`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="M0 ${y(75).toFixed(1)}H${W}" stroke="#7b8288" stroke-width="1.200" stroke-dasharray="7 4 2 4" vector-effect="non-scaling-stroke" fill="none"/><path d="${d}" fill="none" stroke="#15181a" stroke-width="2.500" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><path d="M${W - 5} ${(e - 5).toFixed(1)}v10" stroke="#d92b1c" stroke-width="4" vector-effect="non-scaling-stroke"/></svg>`);
+    const W = 200, H = 66, lo = Math.min(50, ...points) - 4, hi = Math.max(80, ...points) + 4, y = (v) => 4 + (H - 8) * (1 - (v - lo) / (hi - lo)), n = points.length, x = (i) => i / n * (W - 6) + 1;
+    let d = `M${x(0).toFixed(1)} ${y(points[0]).toFixed(1)}`; for (let i = 1; i < points.length; i++) d += `H${x(i).toFixed(1)}V${y(points[i]).toFixed(1)}`; d += `H${W - 5}`; const e = y(points[points.length - 1]);
+    return raw(`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="M0 ${y(75).toFixed(1)}H${W}" stroke="#7b8288" stroke-width="1.200" stroke-dasharray="7 4 2 4" vector-effect="non-scaling-stroke" fill="none"/><path d="${d}" fill="none" stroke="#15181a" stroke-width="2.500" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><path d="M${W - 5} ${(e - 5).toFixed(1)}v10" stroke="${e > y(60) ? '#d92b1c' : '#15181a'}" stroke-width="4" vector-effect="non-scaling-stroke"/></svg>`);
   }
   function scores() {
     const own = S.get('apps.career.kpi') || [], late = (sim.score?.log || []).map((e) => ({ d: Math.floor(e.t / 1440) + 1, m: e.t % 1440, k: e.key, x: e.delta, v: e.value, r: e.reason })).reverse(), log = own.length ? own : late, today = sim.time.day;

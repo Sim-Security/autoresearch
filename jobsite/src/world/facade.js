@@ -100,13 +100,13 @@ function build(k, sim, zone) {
 function glassMaterial(sim) {
   const sky = sim.scene.getObjectByName('sky')?.material?.uniforms, v = (...a) => ({ value: new THREE.Vector4(...a) }), rgb = (h) => ({ value: new THREE.Vector3(...[1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)) });
   const px = new THREE.DataTexture(new Uint8Array([120, 120, 120, 255]), 1, 1); px.needsUpdate = true;
-  const own = { uHor: rgb('#cfdde6'), uZen: rgb('#6f9cc8'), uLit: rgb('#f4f6f7'), uGlow: rgb('#403828'), uSunDir: { value: sim.engine.sunDir }, uCloud: v(.4, .2, 1, 0), uDrift: v(0, 0, 0, 0), uNoise: { value: px } }, U = {};
+  const own = { uHor: rgb('#cfdde6'), uZen: rgb('#6f9cc8'), uLit: rgb('#f4f6f7'), uGlow: rgb('#403828'), uSunDir: { value: sim.engine.sunDir }, uCloud: v(.4, .2, 1, 0), uDrift: v(0, 0, 0, 0), uFog: v(90, 510, 1, 0), uNoise: { value: px } }, U = {};
   for (const n in own) U[n] = sky?.[n] || own[n];
   return new THREE.ShaderMaterial({
     name: 'facade-glass', transparent: true, depthWrite: true, uniforms: U,
     vertexShader: `attribute vec4 color; varying vec3 vW, vN; varying vec2 vUv; varying vec4 vC;
       void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vUv = uv; vC = color; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform vec3 uHor, uZen, uLit, uGlow, uSunDir; uniform vec4 uCloud, uDrift; uniform sampler2D uNoise; varying vec3 vW, vN; varying vec2 vUv; varying vec4 vC;
+    fragmentShader: `uniform vec3 uHor, uZen, uLit, uGlow, uSunDir; uniform vec4 uCloud, uDrift, uFog; uniform sampler2D uNoise; varying vec3 vW, vN; varying vec2 vUv; varying vec4 vC;
       float h1(float n){ return fract(sin(n * 91.7) * 4375.5); }
       void main(){
         vec3 V = normalize(cameraPosition - vW), n = normalize(vN), side = normalize(cross(vec3(0., 1., 0.), n)); vec2 q = vUv - .5; float solid = step(.5, vC.b), rnd = fract(vC.b * 13.7);
@@ -120,7 +120,7 @@ function glassMaterial(sim) {
         vec3 body = mix(vec3(.055, .085, .095), mix(vec3(.24, .30, .34), vec3(.30, .35, .38), rnd), solid) * (.3 + .8 * day);
         float a = mix(clamp(.46 + refl * .62, 0., 1.), 1., solid); vec3 c = mix(body, sky, clamp(refl, 0., 1.));
         vec2 e = min(vUv, 1. - vUv) * vC.rg * 4.25; float edge = 1. - smoothstep(.012, .03, min(e.x, e.y)); c = mix(c, vec3(.05, .055, .06), edge * .8); a = max(a, edge);
-        float fog = clamp((length(cameraPosition - vW) - 90.) / 420., 0., 1.); c = mix(c, uHor, 1. - (1. - fog) * (1. - fog));
+        float fog = clamp((length(cameraPosition - vW) - uFog.x) / max(1., uFog.y - uFog.x), 0., 1.); c = mix(c, uHor, 1. - (1. - fog) * (1. - fog)); a = max(a, fog); // the same live haze as everything around it
         gl_FragColor = vec4(c, a);
       }`,
   });

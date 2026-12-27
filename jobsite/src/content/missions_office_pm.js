@@ -6,7 +6,7 @@ const role = 'project-manager', L3 = 9, L4 = 13.5, L5 = 18, B1 = -4.5;
 
 const missions = [
   // ------------------------------------------------------------------------------------------------------------------- 1
-  { id: 'pm-1-read-the-job', role, order: 1, title: 'Thirty minutes to read a job', time: '07:00', giver: 'pm-dana', mins: 11,
+  { id: 'pm-1-read-the-job', role, desk: ['pm-dana'], order: 1, title: 'Thirty minutes to read a job', time: '07:00', giver: 'pm-dana', mins: 11,
     brief: 'Dana is handing you the tower. 186 million dollars, 214 people, eleven days late. She gives you half an hour before her mediation. Read the cost, the schedule and the people, in whatever order you can defend.',
     learn: ['cost-earned-value', 'cost-forecast', 'process-meeting-oac'], kpi: { team: 1 },
     steps: [
@@ -16,15 +16,15 @@ const missions = [
       { type: 'talk', npc: 'sched-grace', dialogue: 'mo-pm1-grace', text: 'Schedule: find Grace in the B1 electrical room' },
       { type: 'inspect', text: 'Find where late glass and a late answer show', ids: ['l3-wet-board', 'l4-duct-low'], need: 2 },
       { type: 'talk', npc: 'super-ray', dialogue: 'mo-pm1-ray', text: 'People: hear Ray out on Level 4' },
-      { type: 'choice', who: 'owner-ruth', text: 'Your phone rings on the stairs. Ruth Calloway, the owner. "A new voice. Good. I have one question for you: are we late?"', options: [
-        opt('"Eleven working days today. You get the cause, the cost and two options tomorrow by 15:00."', 'Silence, then a pen. "Nobody has said a number to me on the first day before. Tomorrow at three."', { team: 2 }, true),
-        opt('"Give me a week with the numbers. I do not want to tell you something wrong."', '"I have the last schedule update in front of me. It says eleven. I wanted to know if you know." Careful sounds like evasive when she has the answer.', { team: -1 }),
-        opt('"The schedule index is 0.95, so we are about five percent behind."', '"Five percent of what?" You explain dollars and progress for four minutes. She still does not know when her patients can move in.', { team: -1 }),
+      { type: 'choice', who: 'owner-ruth', title: 'The owner calls', text: 'Your phone rings on the stairs. Ruth Calloway, the owner. "A new voice. Good. I have one question for you: are we late?"', options: [
+        opt('"Eleven working days today. Cause, cost and two options by 15:00 tomorrow."', 'Silence, then a pen. "Nobody has said a number to me on the first day before. Tomorrow at three."', { team: 2 }, true),
+        opt('"Give me a week with the numbers. I do not want to tell you something wrong on my first day."', '"I have the last schedule update in front of me. It says eleven. I wanted to know if you know." Careful sounds like evasive when she has the answer.', { team: -1 }),
+        opt('"The schedule index is 0.95 and the cost index 0.98, so we are about five percent behind."', '"Five percent of what?" You explain dollars and progress for four minutes. She still does not know when her patients can move in.', { team: -1 }),
       ] },
-      { type: 'choice', text: 'It is 08:40. You have one free hour today. Everything else goes to somebody by name. What do you keep for yourself?', options: [
-        opt('The switchgear. Its date slipped twice, and nobody on this site can fix that', 'You book the factory call. Viktor and Jun get the corridor, Ray keeps the crane. One year of lead time is not a job for an email.', { schedule: 2, cost: 1 }, true),
-        opt('The Level 4 corridor. It stops three trades today', 'You solve it by Thursday, and you are good at it. So would Viktor have been. The switchgear slips a third time and nobody notices until Friday.', { schedule: 1, team: -1 }),
-        opt('The cost report. You cannot steer with numbers you have not checked', 'An honest reason and a real risk. You find a few things. They would still have been there tomorrow, and the factory closes at noon today.', { cost: 1, schedule: -1 }),
+      { type: 'choice', title: 'One free hour', text: 'It is 08:40. You have one free hour today. Everything else goes to somebody by name. What do you keep for yourself?', options: [
+        opt('The switchgear. Its date has slipped twice, and nobody here can fix it', 'You book the factory call. Viktor and Jun get the corridor, Ray keeps the crane. One year of lead time is not a job for an email.', { schedule: 2, cost: 1 }, true),
+        opt('The Level 4 corridor. It stops three trades today, and everybody on site is looking at it', 'You solve it by Thursday, and you are good at it. So would Viktor have been. The switchgear slips a third time and nobody notices until Friday.', { schedule: 1, team: -1 }),
+        opt('The cost report. You cannot steer with numbers that you have not checked yourself', 'An honest reason and a real risk. You find a few things. They would still have been there tomorrow, and the factory closes at noon today.', { cost: 1, schedule: -1 }),
       ] },
       { type: 'quiz', text: 'What did September really say?', ids: ['q-office-ev', 'q-meet-1'] },
     ],
@@ -41,17 +41,17 @@ const missions = [
       { type: 'goto', text: 'Go up to the link bridge on Level 2', at: [27, 4.5, 11.2], r: 4, hint: 'Middle of the north corridor. The hospital is behind that barrier.' },
       { type: 'talk', npc: 'icp-helen', dialogue: 'mo-pm2-helen', text: 'Ask Helen about last week\'s two alarms' },
       { type: 'use', interact: 'l2-co041', text: 'Read the hybrid room drawing before Ruth asks' },
-      { type: 'choice', text: 'It is 09:40. The pressure at the bridge failed twice last week. Helen is going to say so, and Ruth has not heard about it.', options: [
+      { type: 'choice', title: 'Twenty minutes before the meeting', text: 'It is 09:40. The pressure at the bridge failed twice last week. Helen is going to say so, and Ruth has not heard about it.', options: [
         opt('Call Ruth now: two alarms, what we did, what is not fixed yet', '"Thank you. I will take the first question, so that Helen sees I know." Four minutes on the phone, and at ten nobody looks surprised.', { team: 2, safety: 1 }, true),
-        opt('Put it on the agenda yourself and open that item with the fix', 'Honest, and in front of nine people. Ruth hears it at the same moment as her own architect. She is polite about it. She is not pleased.', { team: -1, safety: 1 }),
-        opt('Say nothing yet. If Helen brings it up, you have the answer ready', 'Helen brings it up in the second minute. Your answer is good. Nobody listens to it, because the question is now why Ruth did not know.', { team: -2 }),
+        opt('Put it on the agenda yourself, first item, and open it with the fix and a date', 'Honest, and in front of nine people. Ruth hears it at the same moment as her own architect. She is polite about it. She is not pleased.', { team: -1, safety: 1 }),
+        opt('Say nothing yet. Have the answer ready', 'Helen brings it up in the second minute. Your answer is good. Nobody listens to it, because the question is now why Ruth did not know.', { team: -2 }),
       ] },
       { ...OFFICE, text: 'Go back to the site office for ten' },
       { type: 'app', app: 'meetings', task: 'oac', text: 'Chair the owner meeting' },
-      { type: 'choice', who: 'owner-ruth', text: 'The room empties. Ruth stays in her chair. "Now without the minutes. How late will we really be?"', options: [
-        opt('"The same as with the minutes. Eleven days today. If that changes, you hear it from me that day."', 'She nods and puts her pen away. "Then I do not have to ask you this again." She does not.', { team: 2 }, true),
+      { type: 'choice', who: 'owner-ruth', title: 'Without the minutes', text: 'The room empties. Ruth stays in her chair. "Now without the minutes. How late will we really be?"', options: [
+        opt('"The same as with the minutes. Eleven days today."', '"And if it changes, you hear it from me that day." She nods and puts her pen away. "Then I do not have to ask you this again." She does not.', { team: 2 }, true),
         opt('"Between us? If the switchgear slips again, it could be six weeks."', 'It might even be true. By the evening "six weeks" is in an email to her board, with your name beside it and no if.', { team: -1, schedule: -1 }),
-        opt('"Do not worry. Ray always gets it back."', 'Ray hears about it from her on Friday. He comes to your office and closes the door.', { team: -2 }),
+        opt('"Do not worry. Ray has done this for thirty-one years, and he always gets it back."', 'Ray hears about it from her on Friday. He comes to your office and closes the door.', { team: -2 }),
       ] },
       { type: 'quiz', text: 'Before you type the minutes', ids: ['q-meet-3', 'q-office-minutes'] },
     ],
@@ -69,12 +69,12 @@ const missions = [
       { type: 'talk', npc: 'l2-welder', dialogue: 'mo-pm3-kirk', text: 'Ask the welder what he was told to build' },
       { type: 'talk', npc: 'hvac-ben', dialogue: 'mo-pm3-ben', text: 'Ask Ben what the change does to his air' },
       { type: 'app', app: 'finance', task: 'price-co41', text: 'Build the price for CO-041' },
-      { type: 'choice', text: 'Your price comes out near $1.34 million, plus the days it adds. The owner has been saying 1.15 to her board since August. How do you send it?', options: [
-        opt('With a bridge: 1.15, what it left out, what each line costs, and what she could leave out', '"Lead lining. Nobody ever said lead lining." She does not like it, but she can explain it on Thursday, line by line.', { cost: 2, team: 1 }, true),
-        opt('Send the total with all the quotes attached, and offer to answer questions', 'Forty-one pages. Her finance people find two overlaps that you had already struck out, and now they check everything twice.', { cost: 1, team: -1 }),
-        opt('Go in at 1.15 to keep her on side, and pick up the rest in later changes', 'She signs the same day. In January you ask for another 190,000 for things you knew about in October, and she knows that you knew.', { cost: -3, team: -1 }),
+      { type: 'choice', title: 'Two numbers, one room', text: 'Your price comes out near $1.34 million, plus the days it adds. The owner has been saying 1.15 to her board since August. How do you send it?', options: [
+        opt('With a bridge from one to the other: what was left out, line by line', '"Lead lining. Nobody ever said lead lining." She does not like it, but she can explain it on Thursday, line by line.', { cost: 2, team: 1 }, true),
+        opt('Send the total with every quote attached, so she can see that nothing is hidden', 'Forty-one pages. Her finance people find two overlaps that you had already struck out, and now they check everything twice.', { cost: 1, team: -1 }),
+        opt('Go in at 1.15 and pick up the rest in later changes', 'She signs the same day. In January you ask for another 190,000 for things you knew about in October, and she knows that you knew.', { cost: -3, team: -1 }),
       ] },
-      { type: 'choice', who: 'owner-ruth', text: 'Ruth calls. "The board votes in three weeks. My surgeons are waiting. Start on Monday, you have my word."', options: [
+      { type: 'choice', who: 'owner-ruth', title: '"You have my word"', text: 'Ruth calls. "The board votes in three weeks. My surgeons are waiting. Start on Monday, you have my word."', options: [
         opt('"I will bring you one page today: design and long-lead items only, with a limit. Sign that and we start Monday."', '"How much?" Ninety thousand, not more. She signs in the car park, on the roof of her car. Everyone knows what is allowed.', { cost: 2, schedule: 1, team: 1 }, true),
         opt('"Your word is good enough for me. We start on Monday."', 'She means it. In three weeks the board asks for a smaller version. Your crews have opened the walls of the bigger one.', { schedule: 1, cost: -3 }),
         opt('"Not before the change order is signed. I am sorry, those are the rules."', 'Safe, and three weeks lost. The air ceiling for that room ships on 2 November the way it was ordered, and now it is the wrong one.', { cost: 1, schedule: -2 }),
@@ -89,23 +89,23 @@ const missions = [
     learn: ['contract-delay-notice', 'doc-notice-email', 'cost-change-pricing'], kpi: { cost: 1, team: 1 },
     steps: [
       { type: 'note', title: 'Northfork Mechanical, change request 07', text: '"Level 4 corridor: supply duct and drain rerouted as directed on site by your field coordinator, 21 September. Price $318,000. Work is 60% complete. Failing payment we will hold you responsible for all delay and cost. We reserve our rights."' },
-      { type: 'choice', text: 'It is 08:05. You have read it once and your ears are warm. What do you do first?', options: [
-        opt('Two lines back: received, we are looking into it, you have an answer by Friday. Then walk', 'It costs you nothing and admits nothing. Ben\'s office stops writing letters, and you have three days to find out what is true.', { team: 1, cost: 1 }, true),
-        opt('Reject it by return. No signed change, no money. That is what the contract says', 'It does say that. Then you learn who gave the order, and your firm letter is the first thing their lawyer frames.', { cost: -1, team: -2 }),
-        opt('Call Ben. "Forget the letter, you know we always sort this out"', 'He is relieved and forgets the letter. His office does not. They write down the time of the call and the word "always".', { team: 1, cost: -2 }),
+      { type: 'choice', title: 'Five past eight', text: 'It is 08:05. You have read it once and your ears are warm. What do you do first?', options: [
+        opt('Two lines back: received, we are looking into it, answer by Friday', 'It costs you nothing and admits nothing. Ben\'s office stops writing letters, and you have three days to find out what is true.', { team: 1, cost: 1 }, true),
+        opt('Reject it by return. No signed change, no money', 'It does say that. Then you learn who gave the order, and your firm letter is the first thing their lawyer frames.', { cost: -1, team: -2 }),
+        opt('Call Ben. "Forget the letter, you know that we always sort these things out in the end"', 'He is relieved and forgets the letter. His office does not. They write down the time of the call and the word "always".', { team: 1, cost: -2 }),
       ] },
       { type: 'goto', text: 'Walk the Level 4 north corridor', at: [22, L4, 11.55], r: 5, hint: 'Look at what is new and what has been moved.' },
       { type: 'use', interact: 'l4-rack', text: 'Read the shop tag on the waiting rack' },
       { type: 'talk', npc: 'me-coord-viktor', dialogue: 'mo-pm4-viktor', text: 'Ask Viktor who gave the order' },
       { type: 'talk', npc: 'fc-mateo', dialogue: 'mo-pm4-mateo', text: 'Hear Mateo\'s side on Level 3' },
-      { type: 'choice', who: 'fc-mateo', text: 'Mateo is still standing there. "I will never tell a crew anything again." What changes from tomorrow?', options: [
-        opt('One page for everyone: who may direct work, up to how much, and an email the same day', 'He reads it twice. "So I can still say go, up to five thousand, if I write it down?" Yes. That is what he needed three weeks ago.', { team: 2, cost: 1 }, true),
-        opt('From now on no field instruction leaves this site without your signature', 'By Thursday you have thirty-one requests, one of them about a broom. The crews wait for you, and some of them stop asking.', { schedule: -2, team: -1 }),
-        opt('Tell him these things happen, and to be careful next time', 'Kind, and he will be careful for a month. The next new coordinator will not know that there was a last time.', { team: 1, cost: -1 }),
+      { type: 'choice', who: 'fc-mateo', title: 'What changes tomorrow', text: 'Mateo is still standing there. "I will never tell a crew anything again." What changes from tomorrow?', options: [
+        opt('One page for everyone: who may direct work, up to how much, and how to confirm it', 'He reads it twice. "So I can still say go, up to five thousand, if I write it down?" Yes. That is what he needed three weeks ago.', { team: 2, cost: 1 }, true),
+        opt('From now on no field instruction leaves this site without your own signature underneath it', 'By Thursday you have thirty-one requests, one of them about a broom. The crews wait for you, and some of them stop asking.', { schedule: -2, team: -1 }),
+        opt('Tell him these things happen, and to be careful', 'Kind, and he will be careful for a month. The next new coordinator will not know that there was a last time.', { team: 1, cost: -1 }),
       ] },
       { type: 'talk', npc: 'hvac-ben', dialogue: 'mo-pm4-ben', text: 'Sit down with Ben on Level 2' },
       { type: 'app', app: 'finance', task: 'delay-notice', text: 'Now check your own clock with the owner' },
-      { type: 'choice', who: 'hvac-ben', text: 'Ben puts his hands on the table. "My payroll does not run on rights reserved. Sixty percent now, or on Monday the crew goes to another job."', options: [
+      { type: 'choice', who: 'hvac-ben', title: 'Sixty percent now', text: 'Ben puts his hands on the table. "My payroll does not run on rights reserved. Sixty percent now, or on Monday the crew goes to another job."', options: [
         opt('Measure what is in place together tomorrow, pay for that, and agree in writing what stays open', 'You measure it together: a bit less than sixty. He signs, he stays. The rest goes to the owner as CO-040, with Mateo\'s date in it.', { cost: 1, team: 2, schedule: 1 }, true),
         opt('Pay the 318,000. We gave the order, and the crew is worth more than the money', 'The order was real, the price was never checked. Next month three other companies send you letters in the same font.', { team: 1, cost: -3 }),
         opt('Nothing until the owner accepts CO-040. If we do not get paid, he does not get paid', 'He leaves on Monday. The owner takes nine weeks to say "partly". You gave the order, so you owed him either way.', { schedule: -3, team: -2 }),
@@ -127,15 +127,15 @@ const missions = [
       { type: 'app', app: 'finance', params: { sheet: 'procurement' }, text: 'Open the procurement sheet in Cost and change' },
       { type: 'talk', npc: 'cx-anya', dialogue: 'mo-pm5-anya', text: 'Ask Anya what can start without it' },
       { type: 'talk', npc: 'elec-sunny', dialogue: 'mo-pm5-sunny', text: 'Ask Sunny what he believes, on Level 2' },
-      { type: 'choice', text: 'You have to choose a direction before noon. None of these is free.', options: [
-        opt('Two people at the factory this week, a price for shipping one half first, and a priced temporary service as plan B', 'The plant manager shows them the missing breakers. Half the lineup can ship on 29 January if you pay for a second truck. Now you have a choice instead of a date.', { schedule: 2, cost: -1 }, true),
+      { type: 'choice', title: 'A direction before noon', text: 'You have to choose a direction before noon. None of these is free.', options: [
+        opt('Two people to the factory this week, a price for half the shipment, and a plan B for power', 'The plant manager shows them the missing breakers. Half the lineup can ship on 29 January if you pay for a second truck. Now you have a choice instead of a date.', { schedule: 2, cost: -1 }, true),
         opt('Cancel and buy from the supplier who promises 30 weeks', 'Thirty weeks from today is early May. Add new shop drawings and a new review, and "30 weeks" is the slowest plan on the table.', { schedule: -3, cost: -2 }),
-        opt('Accept 19 February and rebuild the commissioning plan around it', 'Calm and tidy. In December a third email moves it to March. The plan was good. It stood on a date that nobody had gone to look at.', { schedule: -2, team: 1 }),
+        opt('Accept 19 February and rebuild the commissioning plan around it, so that everybody works to one date', 'Calm and tidy. In December a third email moves it to March. The plan was good. It stood on a date that nobody had gone to look at.', { schedule: -2, team: 1 }),
       ] },
-      { type: 'choice', text: 'Ruth\'s board meets on Thursday. The new date is four hours old and you do not trust it. When do you tell her?', options: [
-        opt('Today: what the factory says, why you doubt it, and that two people fly on Wednesday', '"So you will know more by Friday?" Yes. She tells her board exactly that, and nobody in the room is surprised in November.', { team: 2 }, true),
+      { type: 'choice', title: 'A date you do not trust', text: 'Ruth\'s board meets on Thursday. The new date is four hours old and you do not trust it. When do you tell her?', options: [
+        opt('Today: what the factory says, and why you doubt it', '"And when will you know more?" Two people fly tomorrow, so on Friday. She tells her board exactly that, and nobody in the room is surprised in November.', { team: 2 }, true),
         opt('On Friday, when your people are back and you have a date you can stand behind', 'You have a better answer by then. She has already told her board that power is on time. Now she has to correct herself.', { team: -2, schedule: 1 }),
-        opt('In the monthly report. It is under procurement, and she reads every page', 'She does read every page. She finds it on the 28th, on page 17, and wonders what else is on page 17.', { team: -2 }),
+        opt('In the monthly report, under procurement. It is three weeks, and she reads every page', 'She does read every page. She finds it on the 28th, on page 17, and wonders what else is on page 17.', { team: -2 }),
       ] },
     ],
     debrief: 'The first slip was news. The second one is a pattern, and it came from a sales office, not from the person who builds the thing. So go and see it, and pay for the options you can get: half the shipment, a temporary service, an order of testing that starts with what the generator can carry. Changing supplier feels strong and usually starts the clock again. And tell the owner on the day you know, including the part you do not know yet. A doubtful date today is worth more to her than a certain one next week.' },
@@ -152,14 +152,14 @@ const missions = [
       { type: 'goto', text: 'Go up to Level 4 and count the studs', at: [36, L4, 11.55], r: 5, hint: 'One floor up. Look for walls. Take your time.' },
       { type: 'quiz', text: 'What do you certify for Level 4 framing?', ids: ['q-office-claim'] },
       { type: 'app', app: 'finance', task: 'pay-app', text: 'Review the claim, line by line' },
-      { type: 'choice', who: 'dry-tasha', text: 'Tasha calls. "You cut me by eight hundred thousand. My payroll is Thursday. If I am short, eight people look for work on Friday."', options: [
-        opt('"I pay what stands, on time. Get the wall tag signed and dry board in, and I walk it again next week for the next claim."', 'She swears once and then asks which wall tag comes first. The inspection she had been putting off is booked by noon.', { cost: 2, team: 1, quality: 1 }, true),
+      { type: 'choice', who: 'dry-tasha', title: 'Payroll is Thursday', text: 'Tasha calls. "You cut me by eight hundred thousand. My payroll is Thursday. If I am short, eight people look for work on Friday."', options: [
+        opt('"I pay what stands, and I pay it on time. The rest when it stands."', 'She swears once, then asks what would make the rest payable. A signed wall tag and dry board. The inspection she had been putting off is booked by noon.', { cost: 2, team: 1, quality: 1 }, true),
         opt('"I will pass it as claimed this once. Catch up by the end of October."', 'She is grateful. Now you have paid for walls that do not exist, and every one of her problems next month is your problem too.', { cost: -3, team: 1 }),
-        opt('"Then I send the whole claim back. Correct it and submit it again."', 'You are allowed to. It takes nine days. Most of that claim was honest work, and four of her eight people do not come back.', { cost: 1, team: -2, schedule: -2 }),
+        opt('"Then I send the whole claim back. Correct it, submit it again, and I will look at it then."', 'You are allowed to. It takes nine days. Most of that claim was honest work, and four of her eight people do not come back.', { cost: 1, team: -2, schedule: -2 }),
       ] },
-      { type: 'choice', text: 'An hour later an email: "Plumbline Interiors, accounts. Please use our new bank details for this payment. We are in an audit and cannot take calls." The logo is right.', options: [
-        opt('Call Tasha on the number you have always had, and tell accounting to hold it until then', '"What audit?" It was not them. Accounting blocks the address. Somebody had read about the project in the newspaper.', { cost: 2 }, true),
-        opt('Answer the email and ask them to confirm it with a letter on their letterhead', 'The letter arrives in nine minutes and looks lovely. The people who write the letter are the people who wrote the email.', { cost: -2 }),
+      { type: 'choice', title: 'New bank details', text: 'An hour later an email: "Plumbline Interiors, accounts. Please use our new bank details for this payment. We are in an audit and cannot take calls." The logo is right.', options: [
+        opt('Call Tasha on the number you have always had, and have the payment held', '"What audit?" It was not them. Accounting blocks the address. Somebody had read about the project in the newspaper.', { cost: 2 }, true),
+        opt('Answer the email and ask them to confirm it with a signed letter on their letterhead', 'The letter arrives in nine minutes and looks lovely. The people who write the letter are the people who wrote the email.', { cost: -2 }),
         opt('Forward it to accounting. Bank details are their job', 'They see your name on it and assume that you checked. $556,000 leaves on Wednesday, and it does not come back.', { cost: -3 }),
       ] },
       { type: 'quiz', text: 'Would you have caught it?', ids: ['q-inbox-3'] },
@@ -177,22 +177,22 @@ const missions = [
       { type: 'talk', npc: 'floor-ivan', dialogue: 'mo-pm7-ivan', text: 'Ask Ivan what an honest repair costs' },
       { type: 'app', app: 'finance', task: 'backcharge', text: 'Decide who pays for the floor' },
       { type: 'talk', npc: 'super-ray', dialogue: 'mo-pm7-ray', text: 'Hear what Ray wants, up on Level 4' },
-      { type: 'choice', who: 'super-ray', text: '"Every Saturday on Level 4 until Christmas. $240,000. I give you six of the eleven days back." The corridor is still waiting for RFI-0412.', options: [
-        opt('"Yes, from the first Saturday after the answer. Four weeks at a time, and we count the days we got."', '"And if I get them?" Then he gets the next four. He walks away counting. He would have asked you for the same thing.', { schedule: 2, cost: 1, team: 1 }, true),
+      { type: 'choice', who: 'super-ray', title: 'Every Saturday until Christmas', text: '"Every Saturday on Level 4 until Christmas. $240,000. I give you six of the eleven days back." The corridor is still waiting for RFI-0412.', options: [
+        opt('"Yes, from the first Saturday after the answer, four weeks at a time."', '"And if I win you the days?" Then he gets the next four weeks. He walks away counting. In your place he would have said the same.', { schedule: 2, cost: 1, team: 1 }, true),
         opt('"Do it. Six days are worth more than that in damages alone."', 'The arithmetic is right. For two Saturdays a full crew works around a corridor nobody may touch, at time and a half.', { cost: -2, schedule: 1 }),
-        opt('"No. Contingency is for things that go wrong, not for speed."', 'Being eleven days late is something that went wrong. In February you buy the same days at twice the price, in the cold.', { cost: 1, schedule: -2, team: -1 }),
+        opt('"No. Contingency is for things that go wrong. It is not there to buy speed before Christmas."', 'Being eleven days late is something that went wrong. In February you buy the same days at twice the price, in the cold.', { cost: 1, schedule: -2, team: -1 }),
       ] },
-      { type: 'choice', who: 'owner-ruth', text: 'Ruth has read the report. "You have 2.9 million that you are not using. Could that not pay for my hybrid room?"', options: [
-        opt('"That covers our risks inside the price. Your change comes from your contingency. I can show you both lists."', 'You put two pages next to each other: hers and yours. "So yours is an umbrella, and I was asking for the fabric." She keeps the page.', { cost: 2, team: 1 }, true),
-        opt('"Let us split it. You have been fair with us, and we have some room."', 'It feels generous. In March a burst pipe costs you more than you have left, and nobody remembers October.', { team: 1, cost: -3 }),
-        opt('"I am afraid that is a question for head office."', 'It is not. You know the answer, and she can tell. The next time she has a question she calls head office first.', { team: -2 }),
+      { type: 'choice', who: 'owner-ruth', title: 'The money you are not using', text: 'Ruth has read the report. "You have 2.9 million that you are not using. Could that not pay for my hybrid room?"', options: [
+        opt('"That covers our own risks. Your change comes from your contingency."', 'You put two lists next to each other, hers and yours. "So yours is an umbrella, and I was asking for the fabric." She keeps the page.', { cost: 2, team: 1 }, true),
+        opt('"Let us split it. You have been fair with us, and at the moment we do have some room."', 'It feels generous. In March a burst pipe costs you more than you have left, and nobody remembers October.', { team: 1, cost: -3 }),
+        opt('"That is a fair question, but I am afraid it is one for head office and not for me."', 'It is not. You know the answer, and she can tell. The next time she has a question she calls head office first.', { team: -2 }),
       ] },
       { type: 'quiz', text: 'What is it for?', ids: ['q-office-contingency'] },
     ],
     debrief: 'Contingency is not spare money. It is what you have for the things you cannot see yet, and there are fourteen months of them left. So ask three questions every time. Did somebody else cause this? Then the cost goes there first, fairly and with evidence. Does it buy something real, and when? Overtime on a floor that is waiting for a drawing buys nothing. Whose risk is it? Owner changes belong to the owner. When you do spend, spend in steps, and write down what you got for it.' },
 
   // ------------------------------------------------------------------------------------------------------------------- 8
-  { id: 'pm-8-forecast', role, order: 8, title: 'The number for head office', time: '13:00', giver: 'pm-dana', mins: 12,
+  { id: 'pm-8-forecast', role, desk: ['pm-dana'], order: 8, title: 'The number for head office', time: '13:00', giver: 'pm-dana', mins: 12,
     brief: 'The forecast goes to head office at four. The team says $358,000 under budget. Three of the lines were copied from last month. Three people on site know which ones, and nobody has asked them.',
     learn: ['cost-forecast', 'cost-change-pricing', 'cost-earned-value'], kpi: { cost: 2 },
     steps: [
@@ -203,12 +203,12 @@ const missions = [
       { type: 'talk', npc: 'lab-queenie', dialogue: 'mo-pm8-queenie', text: 'Level 5: ask Queenie where the hours go' },
       { type: 'inspect', text: 'See one thing her crew cleans up twice', ids: ['l5-nails', 'l5-slurry'], need: 1 },
       { type: 'app', app: 'finance', task: 'forecast', text: 'Find the three lines that are lying' },
-      { type: 'choice', who: 'pm-dana', text: 'It is $1.68 million over, not 358 under. Dana reads it twice. "My boss will ask if this can wait a month. What do I tell him?"', options: [
-        opt('"It goes in today, with the three reasons and what we do about them. Contingency covers it, and he sees what is left."', 'He calls at five, not happy. By six he has offered you his best buyer for the missing scope. In November that would have been too late.', { cost: 2, team: 1 }, true),
-        opt('"Show 800 this month and the rest next month. It lands softer."', 'In November you explain a second bad month. From then on he adds fifty percent to every number that comes from you.', { cost: -2, team: -1 }),
-        opt('"Leave the total and put the three risks in a note on page four."', 'Nobody reads page four until something goes wrong. Then it is the first page they read, and your initials are on it.', { cost: -2 }),
+      { type: 'choice', who: 'pm-dana', title: 'Can it wait a month?', text: 'It is $1.68 million over, not 358 under. Dana reads it twice. "My boss will ask if this can wait a month. What do I tell him?"', options: [
+        opt('"It goes in today, with the reasons, the plan and what is left in reserve."', 'He calls at five, not happy. By six he has offered you his best buyer for the missing scope. In November that would have been too late.', { cost: 2, team: 1 }, true),
+        opt('"Show 800 this month and the rest next month, when we know more. It lands softer."', 'In November you explain a second bad month. From then on he adds fifty percent to every number that comes from you.', { cost: -2, team: -1 }),
+        opt('"Leave the total and add a note on page four."', 'Nobody reads page four until something goes wrong. Then it is the first page they read, and your initials are on it.', { cost: -2 }),
       ] },
-      { type: 'choice', text: 'The number is out. You have the afternoon and one page for the recovery plan. What goes at the top?', options: [
+      { type: 'choice', title: 'Top of the page', text: 'The number is out. You have the afternoon and one page for the recovery plan. What goes at the top?', options: [
         opt('Buy the three missing scopes now, one cleaning zone per trade, and CO-040 to the owner with dates and photos', 'Each line has a name and a week beside it. In December the crash rails cost 30,000 less than you feared, because you asked while there was time.', { cost: 2, schedule: 1 }, true),
         opt('Move 1.68 million out of contingency today and close the subject', 'The report balances again. Nothing on site has changed, so the labour line is over again next month, and now the umbrella is smaller.', { cost: -2 }),
         opt('Cut the site labour crew by a fifth. That is the line that is over', 'Queenie loses her best man. The trades now walk around their own waste, and Ife stops two floors in one week.', { cost: 1, safety: -2, schedule: -1 }),

@@ -15,7 +15,7 @@ export const QC = [
       { type: 'app', app: 'submittals', task: 'mockup', text: 'Sort the blue tags in the mock-up' },
       { type: 'inspect', text: 'Find the room built to the old height', ids: ['l3-headwall-height'], need: 1 },
       { type: 'talk', npc: 'lv-kim', dialogue: 'ms-q1-kim', text: 'Ask Kim which sheet the crew is using' },
-      { type: 'choice', who: 'Noor Haddad, sticky notes in hand', text: '"Four rooms are roughed in at the old height. Moving the boxes costs a day and a half. The nurses would get used to it. What do you say?"', options: [
+      { type: 'choice', who: 'asuper-noor', title: 'Four rooms at the old height', text: '"Four rooms are roughed in at the old height. Moving the boxes costs a day and a half. The nurses would get used to it. What do you say?"', options: [
         { t: 'Ask the owner to accept four rooms that are a bit different', fx: { quality: -2, cost: 1 }, say: 'A nurse reaches for oxygen without looking. In ninety-two rooms it is where her hand goes. In four it is not. That is what "a bit different" means.' },
         { t: 'Move the four now, and get the new height onto every sheet in every gang box today', best: true, fx: { quality: 3, schedule: -1 }, say: 'A day and a half now, while the studs are open. Kim walks the new sheet round herself. Nobody builds room five wrong.' },
         { t: 'Leave the four for now and build the rest right. We fix them at the end', fx: { quality: -1, cost: -2 }, say: 'At the end there is board, tile and paint in front of them. The same day and a half becomes two weeks and four trades.' },
@@ -65,14 +65,14 @@ export const QC = [
       { type: 'talk', npc: 'qc-lena', dialogue: 'ms-q2-lena', text: 'Plan the day with Lena' },
       { type: 'use', interact: 'l2-itp', text: 'Read the inspection plan for OR 3' },
       { type: 'use', interact: 'l2-test-gauge', text: 'Check the standing pressure test' },
-      { type: 'choice', who: 'Eli Novak, 10:20', text: '"The initial test is a witness point. Carl was invited for ten and he is not here. The needle has not moved. Can I carry on with the next line?"', options: [
+      { type: 'choice', who: 'medgas-eli', time: '10:20', title: '10:20, the inspector is late', text: '"The initial test is a witness point. Carl was invited for ten and he is not here. The needle has not moved. Can I carry on with the next line?"', options: [
         { t: 'Wait for Carl, however long it takes', fx: { schedule: -2 }, say: 'That is how a hold point works. This is a witness point: he was invited, and the plan says the work may go on.' },
         { t: 'Carry on. I note the invitation, the time and the gauge, take a photo and sign for us', best: true, fx: { quality: 2, schedule: 1 }, say: 'Carl arrives at eleven, reads your note, looks at the photo and signs under it. Nothing was hidden and nobody stood still.' },
         { t: 'Carry on, and sign Carl\'s line for him with a note', fx: { quality: -3, team: -1 }, say: 'You signed another person\'s name on a line about oxygen. The note does not help. It proves you knew.' },
         { t: 'Carry on. We tell Carl about it tomorrow', fx: { quality: -1 }, say: 'The work may go on. The record may not wait. By tomorrow nobody remembers what the needle said at ten.' } ] },
       { type: 'inspect', text: 'Find the wall that skipped its hold point', ids: ['l2-closed-early'], need: 1 },
       { type: 'talk', npc: 'l2-taper', dialogue: 'ms-q2-prado', text: 'Ask Luis Prado how it got boarded' },
-      { type: 'choice', who: 'OR 6, west wall', text: 'The board is up. Medical gas and backing were never signed. The taper is waiting. What do you ask for?', options: [
+      { type: 'choice', title: 'OR 6, west wall', text: 'The board is up. Medical gas and backing were never signed. The taper is waiting. What do you ask for?', options: [
         { t: 'Eli swears it was fine and has photos on his phone. Accept those', fx: { quality: -2, schedule: 1 }, say: 'Two photos, one of them of the wrong wall. He is not lying. He has done thirty walls this month.' },
         { t: 'Strip the whole wall so we can see everything', fx: { cost: -2, schedule: -2, quality: 1 }, say: 'You would see everything, including the data and power that were signed last week. Half the board came off for nothing.' },
         { t: 'Hold the tape. Take off the sheets over the gas and the backing, inspect, sign, close', best: true, fx: { quality: 3, schedule: -1 }, say: 'Two sheets, one hour. The gas is fine. The boom backing is one stud too far left. That was worth an hour.' },
@@ -118,10 +118,10 @@ export const QC = [
       { type: 'inspect', text: 'Walk the mat: find three rebar problems', ids: ['l6-chairs', 'l6-lap-short', 'l6-cover-edge', 'l6-joint-congested', 'l6-oil-rebar'], need: 3 },
       { type: 'inspect', text: 'Find two more things concrete would bury', ids: ['l6-sleeve-missing', 'l6-conduit-bunched', 'l6-bulkhead', 'l6-debris', 'l6-form-gap'], need: 2 },
       { type: 'talk', npc: 'rebar-kofi', dialogue: 'ms-q3-kofi', text: 'Go through your list with Kofi' },
-      { type: 'choice', who: 'Column joint, grid D/6', text: 'The bars over this column are so tight a finger does not fit between them. The engineer reviews the deck tomorrow at 13:00. What do you do now?', options: [
+      { type: 'choice', title: 'Column joint, grid D/6', text: 'The bars over this column are so tight a finger does not fit between them. The engineer reviews the deck tomorrow at 13:00. What do you do now?', options: [
         { t: 'Let Kofi spread the bars until it looks right', fx: { quality: -2, schedule: 1 }, say: 'Kofi has a good eye. But those bars carry the slab onto the column, and how far they may move is the engineer\'s number, not an eye\'s.' },
         { t: 'Order concrete with smaller stone for the whole pour', fx: { cost: -2 }, say: 'It might help at one joint. You just changed 210 cubic metres of a tested mix without asking the person who designed it.' },
-        { t: 'Send Wes photos and measured gaps now. Hold this joint only', best: true, fx: { quality: 3, schedule: 1 }, say: 'He has the picture at 11:15 instead of tomorrow at 13:00. The other nine hundred square metres keep moving.' },
+        { t: 'Send Wes photos and measured gaps now. Hold this joint only', best: true, fx: { quality: 3, schedule: 1 }, say: 'He has the picture at 11:15 instead of tomorrow at 13:00. The other seven hundred square metres keep moving.' },
         { t: 'Call off Thursday until it is solved', fx: { schedule: -3 }, say: 'It is Tuesday morning. One joint is open, the pump is booked and you have a day and a half. That card is for later.' } ] },
       { type: 'talk', npc: 'struct-wes', dialogue: 'ms-q3-wes', text: 'Catch Wes on Level 5' },
       { type: 'app', app: 'field', task: 'pour-plan', text: 'Plan the pour and run it' },
@@ -180,12 +180,12 @@ export const QC = [
       { type: 'talk', npc: 'fire-ola', dialogue: 'ms-q4-ola', text: 'Ask Ola on Level 5 about the foam' },
       { type: 'app', app: 'meetings', task: 'preinstall', text: 'Hold the meeting before the first seal' },
       { type: 'inspect', text: 'Check the fire wall above the Level 1 ceiling', ids: ['l1-firestop-ceiling'], need: 1 },
-      { type: 'choice', who: 'Colt Reeves, on the lift', text: '"One pipe. The rest of this ceiling is perfect and I have six people waiting. I can leave that tile loose and Ola can do his thing next week."', options: [
+      { type: 'choice', who: 'l1-ceiling-installer', title: 'One pipe, forty metres of ceiling', text: '"One pipe. The rest of this ceiling is perfect and I have six people waiting. I can leave that tile loose and Ola can do his thing next week."', options: [
         { t: 'Fine. Leave the tile loose and put it on the list', fx: { quality: -2, schedule: 1 }, say: 'Loose tiles get pushed shut by the next person who walks by. In March nobody knows which one it was.' },
         { t: 'Nobody closes anything on this corridor until Ola has been', fx: { schedule: -2, team: -1 }, say: 'Safe. But forty metres of finished ceiling now wait for one hole, and six people learn to stop asking you.' },
         { t: 'Hold this one bay. Close the rest. Ola seals it today, we photograph the label, then you close', best: true, fx: { quality: 3, schedule: 1 }, say: 'Colt moves his lift ten metres. Ola is there at three. At half past three the tile goes in and the photo is in the log.' },
         { t: 'Close it. A pipe that small makes no difference in a fire', fx: { quality: -3 }, say: 'Smoke needs a gap the width of a finger, and it kills people two rooms from the fire. This wall is there so patients do not have to be moved.' } ] },
-      { type: 'choice', who: 'Carl Nyberg, 14:00', text: 'Carl looks at the foam and then at you. "How many more like this one?"', options: [
+      { type: 'choice', who: 'insp-carl', time: '14:00', title: '14:00, Carl has a question', text: 'Carl looks at the foam and then at you. "How many more like this one?"', options: [
         { t: '"That is the only one."', fx: { quality: -2, team: -1 }, say: 'He finds the next one in four minutes. From now on he checks everything you tell him.' },
         { t: '"All our seals are in Ola\'s log, so we are covered."', fx: { quality: -1 }, say: '"The log shows what was sealed," Carl says. "I asked what was not."' },
         { t: '"I do not know yet. I looked at twelve and found two. You get the full list on Friday."', best: true, fx: { quality: 3, team: 2 }, say: 'Carl writes something down. "Friday, then." He signs the good wall and leaves. That is as friendly as he gets.' } ] },
@@ -229,7 +229,7 @@ export const QC = [
       { type: 'talk', npc: 'plumb-rosa', dialogue: 'ms-q5-rosa', text: 'Tell Rosa what the needle says' },
       { type: 'inspect', text: 'Find the wall that is being closed too early', ids: ['l3-board-early'], need: 1 },
       { type: 'talk', npc: 'l3-boarder-a', dialogue: 'ms-q5-raj', text: 'Stop Raj, nicely' },
-      { type: 'choice', who: 'Tasha Greene, looking at the open tag', text: '"Sheets are up on 3-107. If I take them off I lose the day, and the day after that is flooring. What do you need?"', options: [
+      { type: 'choice', who: 'dry-tasha', title: 'An open tag, a closed wall', text: '"Sheets are up on 3-107. If I take them off I lose the day, and the day after that is flooring. What do you need?"', options: [
         { t: 'Every sheet off. Rules are rules', fx: { schedule: -2, team: -2 }, say: 'The two sheets over bare studs told you nothing. She takes them off, and next time she boards on Saturday when you are not here.' },
         { t: 'Off where work was not signed. The rest stays. I book everybody for eleven', best: true, fx: { quality: 3, team: 1, schedule: -1 }, say: 'Two sheets come down. At eleven, three trades and Carl are in one room with one pen. Tasha boards again at noon.' },
         { t: 'Leave it. Each trade sends me an email that their part is fine', fx: { quality: -2, schedule: 1 }, say: 'You will have four emails. In two years a grab bar comes off a wall with a patient on it, and the emails will say it was fine.' },
@@ -283,12 +283,12 @@ export const QC = [
       { type: 'inspect', text: 'Look up: find two reasons not to close', ids: ['l1-firestop-ceiling', 'l1-sprinkler-light', 'l1-stained-tile'], need: 2 },
       { type: 'talk', npc: 'l1-balancer', dialogue: 'ms-q6-wei', text: 'Hear what the air balancer needs' },
       { type: 'app', app: 'bim', task: 'clearance', text: 'Check that hidden things can be reached' },
-      { type: 'choice', who: 'Saoirse Byrne, at the lift', text: '"Give me something. I have forty metres of corridor and six people. What can I close today?"', options: [
+      { type: 'choice', who: 'mill-saoirse', title: 'What may close today', text: '"Give me something. I have forty metres of corridor and six people. What can I close today?"', options: [
         { t: 'Everything except the bay with the open pipe and the one with the leak', best: true, fx: { quality: 2, schedule: 2 }, say: 'You mark the two bays on the floor with tape. Thirty-two metres close by three. The two holds have a name and a time on them.' },
         { t: 'Nothing. The tag says hold', fx: { schedule: -2, team: -1 }, say: 'The tag holds one bay. Reading it as forty metres is easy, and it sends six people home.' },
         { t: 'All of it. We reopen the two spots when the trades are ready', fx: { quality: -2, cost: -1 }, say: 'Tiles that go up and down three times come back chipped. And one of the two is an open fire wall that nobody can see any more.' },
         { t: 'All of it, if Ola promises to seal the pipe tonight', fx: { quality: -2 }, say: 'Ola means it. Ola is also on Level 5 until six with a mock-up. A promise does not have a photo.' } ] },
-      { type: 'choice', who: 'Joel Kamara, with a clean tile', text: '"Owner walks at two. I can swap that stained tile in five minutes and nobody has to talk about it."', options: [
+      { type: 'choice', who: 'l1-labourer', time: '13:35', title: 'A clean tile and a quiet offer', text: '"Owner walks at two. I can swap that stained tile in five minutes and nobody has to talk about it."', options: [
         { t: 'Do it. We look for the leak after the walk', fx: { quality: -2, team: -1 }, say: 'At ten past two there is a fresh brown ring on a new white tile, right above the owner\'s head.' },
         { t: 'Take the tile down, find the water, and tell the owner what we are doing', best: true, fx: { quality: 3, team: 1 }, say: 'A coupling on the heating line, one drop every nine seconds. Ruth sees an open tile, a bucket and a plumber, and says: "Good. That is what I want to see."' },
         { t: 'Leave the stained one and hope she does not look up', fx: { quality: -1 }, say: 'She has done this for thirty years. She only looks up.' },
@@ -332,20 +332,20 @@ export const QC = [
       { type: 'use', interact: 'l5-breaks', text: 'Read the concrete test results' },
       { type: 'talk', npc: 'l5-patch', dialogue: 'ms-q7-emeka', text: 'Talk to Emeka, who does the patching' },
       { type: 'app', app: 'rfi', task: 'triage', text: 'RFI, NCR or just a chat? Sort eight cases' },
-      { type: 'choice', who: 'Wes Bright, hammer in hand', text: '"Chipped open. Sixty millimetres deep, and the bars are clean. The report has four boxes for what happens now. Which one do you propose?"', options: [
+      { type: 'choice', who: 'struct-wes', title: 'Four boxes on the report', text: '"Chipped open. Sixty millimetres deep, and the bars are clean. The report has four boxes for what happens now. Which one do you propose?"', options: [
         { t: 'Use as is. The cylinders broke well above what we needed', fx: { quality: -2, cost: 1 }, say: 'The cylinders tell you the mix was good. This column does not have that mix at its feet. It has holes.' },
         { t: 'Repair: chip to sound concrete, my procedure and mortar, inspected before and after', best: true, fx: { quality: 3, cost: -1 }, say: 'Wes writes the procedure, Stonepath does the work, you look at it open and closed. The column does its job, and the paper says how.' },
         { t: 'Reject. Take the column down and pour it again', fx: { schedule: -3, cost: -3 }, say: 'A Level 6 slab is standing on it. There are defects that deserve this. Sixty millimetres with clean bars is not one of them.' },
         { t: 'Let the crew redo it the way they always do', fx: { quality: -2 }, say: 'They did. That is why the two of you are standing here with a hammer.' } ] },
       { type: 'talk', npc: 'form-luis', dialogue: 'ms-q7-luis', text: 'Tell Luis on Level 6 about the report' },
-      { type: 'choice', who: 'The last box on the form', text: 'Corrective action. What stops this from happening in pour 14 on Thursday?', options: [
+      { type: 'choice', title: 'The last box on the form', text: 'Corrective action. What stops this from happening in pour 14 on Thursday?', options: [
         { t: 'A letter reminding Stonepath of the specification', fx: { quality: 0, team: -1 }, say: 'The specification was not the problem. A broken vibrator was.' },
         { t: 'A second vibrator on deck, one named person per column, and nobody patches before quality has looked', best: true, fx: { quality: 3, team: 1 }, say: 'All three can be checked at 04:45 on Thursday with your own eyes. That is what a corrective action looks like.' },
         { t: 'A wetter mix, so it flows around the bars', fx: { quality: -2 }, say: 'It would flow. The stone would sink, the strength would drop, and you would have a new report.' },
         { t: 'Double the number of test cylinders', fx: { cost: -1 }, say: 'Twelve more perfect cylinders. They were perfect last time too.' } ] },
       { type: 'quiz', text: 'Two questions about the report', ids: ['q-qc-ncr', 'q-qc-disposition'] },
     ],
-    debrief: 'The holes were ordinary. The patch was the problem: it hid the evidence before anyone knew how deep it went, on a column that carries a floor.\n\nA non-conformance report is not a punishment. It says what the contract asked for, what is there, and who may decide what happens now. For structure that is the engineer. Use as is, repair, rework or reject: you propose, he decides, and the repair is inspected like new work.\n\nThe page most people skip is the last one. A vibrator broke at two in the morning and nobody had a spare. If the report ends with a repair, you fixed a column. If it ends with a second vibrator on deck on Thursday, you fixed the next ten.',
+    debrief: 'The holes were ordinary. The patch was the problem: it hid the evidence before anyone knew how deep it went, on a column that carries a floor.\n\nA non-conformance report is not a punishment. It says what the contract asked for, what is there, and who may decide what happens now. For structure that is the engineer. Use as is, repair, rework or reject: you propose, he decides, and the repair is inspected like new work.\n\nThe page most people skip is the last one. A vibrator broke before sunrise and nobody had a spare. If the report ends with a repair, you fixed a column. If it ends with a second vibrator on deck on Thursday, you fixed the next ten.',
     talk: {
       'ms-q7-wes': {
         a: ['Look at this. Somebody made it pretty before I saw it. What do you do when concrete comes out of the form with holes in it?',
@@ -376,7 +376,7 @@ export const QC = [
           ['Do not worry, it is only paperwork.', 'paper', fx({ quality: -1 })]],
         hide: ['I told him to finish it. That is his job. Write what you like. He turns back to the deck.', ['Luis. Wait. I need to know what went wrong that night, not whose fault it is.', 'night', fx({ team: 1 })]],
         paper: ['Then why does it have my company on it, and a number? If it is only paper, throw it away.', ['You are right, it matters. So what was different that night?', 'night', fx({ quality: 1 })]],
-        night: ['Two in the morning, minus one, and one of my two vibrators dies. I put the good one on the slab. The columns got a stick and some hope.',
+        night: ['Five in the morning, dark, raining, and one of my two vibrators dies. I put the good one on the slab. The columns got a stick and some hope.',
           ['So the fix is a spare vibrator, not a lecture.', 'spare', best({ quality: 2, team: 1 })],
           ['You should have stopped the pour.', 'stop', fx({ team: -1 })]],
         stop: ['With four trucks turning on the street? He shakes his head. Give me a spare vibrator and I will not have to choose.', ['Then that goes in the report: a spare on deck, every pour.', 'spare', fx({ quality: 1 })]],
@@ -396,7 +396,7 @@ export const QC = [
       { type: 'talk', npc: 'paint-dee', dialogue: 'ms-q8-dee', text: 'Talk to Dee about the third coat' },
       { type: 'app', app: 'field', task: 'protection', text: 'Protect what is finished, sort out the floor' },
       { type: 'talk', npc: 'arch-tomas', dialogue: 'ms-q8-tomas', text: 'Turn Tomas\'s remark into an item' },
-      { type: 'choice', who: 'Lena Kowalski, 15:40', text: '"One hundred and forty items. Ruth gets the list at four. Four of them are holds: life safety, oxygen, lead. How do we send it?"', options: [
+      { type: 'choice', who: 'qc-lena', time: '15:40', title: '15:40, the list goes out at four', text: '"One hundred and forty items. Ruth gets the list at four. Four of them are holds: life safety, oxygen, lead. How do we send it?"', options: [
         { t: 'Trim it. Leave out the small stuff so it does not look so bad', fx: { quality: -2, team: -1 }, say: 'Ruth finds a scratch you left out. Now she wonders what else you left out, and she is right to.' },
         { t: 'Send all 140 in room order and let her read', fx: { quality: 1 }, say: 'Complete and honest. The oxygen outlet is number 87, between a scuffed base and a missing screw cap.' },
         { t: 'All 140. The four holds on top, each with an owner and a date. We call her before she opens it', best: true, fx: { quality: 3, team: 2 }, say: 'Ruth reads the first page while you are on the phone. "Four things that matter and a hundred and thirty-six that get done. Fine. See you Friday."' },
@@ -406,10 +406,10 @@ export const QC = [
     debrief: 'A deficiency walk is looking with somebody else\'s eyes. A patient sees the ceiling. A cleaner sees the seam. A nurse reaches for oxygen without looking. Each one finds things a builder walks past.\n\nAn item is worth writing when a stranger could fix it: room, wall, what, which trade, by when. "Touch up as required" is a wish.\n\nAnd a list is not a verdict. Substantial completion means the owner can use the floor for what it was built for, with the rest small and written down. An unsealed fire wall, swapped gas outlets or a gap in the lead are not small, however tidy the room looks. Put them on top, say them out loud, and the other 136 become ordinary work.',
     talk: {
       'ms-q8-lena': {
-        a: ['Twenty-nine rooms, one day. If you look at everything the same way, you will see nothing by lunch. How do you look at a room?',
+        a: ['Thirty-odd rooms, one day. If you look at everything the same way, you will see nothing by lunch. How do you look at a room?',
           ['Like the drawing: is everything there?', 'draw'],
           ['Like the person who will lie in it, work in it and mop it.', 'people', best({ quality: 2 })],
-          ['Quickly. We have twenty-nine.', 'quick']],
+          ['Quickly. That is a lot of rooms.', 'quick']],
         draw: ['That finds what is missing. It does not find a door that will not latch, or a light in a patient\'s eyes.', ['So also as a patient, a nurse and a cleaner.', 'people', fx({ quality: 1 })]],
         quick: ['Then you will do it twice. The architect does it slowly, and he writes down everything you missed.', ['Okay. Slowly. As a patient, a nurse and a cleaner.', 'people', fx({ quality: 1 })]],
         people: ['Lie down in your head. Look up. Then stand where the nurse stands and reach for things. Then be the cleaner. Do every door twice. And no "fix wall", please.', ['Room, wall, what is wrong, who, by when.', 'item', best({ quality: 1 })]],

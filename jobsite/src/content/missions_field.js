@@ -10,7 +10,7 @@ let stage = null;
 export default {
   id: 'missions-field',
   init(sim) {
-    registerLearning(sim.knowledge);
+    registerLearning(sim.knowledge); document.head.append(sim.ui.h('style', { id: 'css-missions-field' }, '.ms-debrief .ms-say{white-space:pre-line}')); // debriefs are written in short paragraphs
     for (const [id, d] of Object.entries(TALKS)) sim.npc.addDialogue(id, d);
     for (const m of MISSIONS) sim.missions.add(m);
     sim.bus.on('boot:ready', () => fillCast(sim)); // after every zone and characters/crew.js had their say

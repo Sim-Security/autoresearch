@@ -15,7 +15,7 @@ const CSS = `
 .app-home .hm-say{padding-bottom:14px;align-self:start}.app-home .hm-say p{font-size:17px;line-height:1.36;font-weight:500;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden}.app-home .hm-say p.st{font-weight:700}
 .app-home .hm-say small{display:block;font-size:15px;line-height:1.3;margin-top:7px}.app-home .hm-say small b{display:block}
 .app-home .hm-bust{align-self:end;height:124px;margin-bottom:-2px}.app-home .hm-bust svg{display:block;width:112px;height:124px}
-.app-home .hm-go{display:grid;gap:8px;position:relative}.app-home .hm-go.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.app-home .hm-go{display:grid;gap:8px;position:relative}.app-home .hm-go.two{grid-template-columns:minmax(0,1fr) auto}
 .app-home .hm-main{min-height:60px;width:100%;background:var(--ink);color:#fff;font:700 27px/1 var(--head);display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px 9px 18px;border-radius:3px}.app-home .hm-main:active{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
 .app-home .hm-alt{min-height:60px;box-shadow:inset 0 0 0 2px var(--ink);font-weight:700;padding:8px 14px;border-radius:3px;display:flex;align-items:center;gap:8px;line-height:1.15}.app-home .hm-alt:active{background:#fff}
 .app-home .hm-roles{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--ink);background:var(--paper);margin-top:4px}.app-home .hm-roles button{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:center;min-height:60px;padding:6px 8px;font-weight:700;line-height:1.1;border-top:1px solid var(--ink);border-left:1px solid var(--ink)}.app-home .hm-roles button:nth-child(odd){border-left:0}.app-home .hm-roles button:nth-child(-n+2){border-top:0}.app-home .hm-roles button:active{background:var(--hl)}
@@ -89,8 +89,10 @@ function mount(el, { sim, params, bar, tools }) {
   const main = (t, fn, ic = 'right') => h('button', { class: 'hm-main', type: 'button', onClick: fn }, t, icon(ic, 26)), alt = (t, fn, ic) => h('button', { class: 'hm-alt', type: 'button', onClick: fn }, ic && icon(ic, 22), t);
 
   // ---------- the one big thing ----------
+  // A beat of the site day (toolbox talk, morning walk) is optional, so it never takes the place of a job that is waiting.
+  function focus() { const cur = currentJob(sim); if (!cur?.daily) return { cur }; const j = nextJobs(sim)[0]; return j && j.job.state !== 'locked' ? { cur: null, beat: cur } : { cur }; }
   function answer() {
-    const role = S.get('role'); const cur = currentJob(sim); if (cur) {
+    const role = S.get('role'), { cur } = focus(); if (cur) {
       const st = cur.now || {}, o = sim.objective, p = personOf(sim, st.type === 'talk' ? st.npc : st.who || cur.m.giver), at = xyz(o?.at) || placeOf(sim, st), app = st.type === 'app' && has(st.app) ? sim.ui.apps.get(st.app) : null, far = at && Math.hypot(at[0] - sim.player.pos.x, at[2] - sim.player.pos.z) + Math.abs(at[1] - sim.player.pos.y) * 3 > 12;
       const text = (st.type === 'choice' || st.type === 'quiz' ? stepLine(sim, st) : o?.text || stepLine(sim, st)) + (o?.progress?.need > 1 ? ` (${o.progress.have} of ${o.progress.need})` : ''), act = o?.action?.run;
       return { kicker: cur.daily ? `Site day, ${cur.m.clock || clockOf(sim.time.minutes)}` : `Your job now: step ${cur.step + 1} of ${cur.of}`, title: cur.m.title, ticks: [cur.step, cur.of], text, strong: true, who: p, at, need: app?.id,
@@ -127,8 +129,8 @@ function mount(el, { sim, params, bar, tools }) {
   function fit() { const left = root.querySelector('.hm-left'), p = left?.querySelector('.hm-say p'); if (!p || innerWidth < 700) return; let n = 10; do { p.style.webkitLineClamp = n; } while (left.scrollHeight > left.clientHeight + 1 && --n > 1); }
   function draw() {
     const d = siteDate(sim.time.day); const h1 = bar?.querySelector('h1'); if (h1) h1.textContent = `${d.weekday} ${d.date}`; tools?.replaceChildren(h('span', { class: 'hm-clock' }, clockOf(sim.time.minutes)));
-    const a = answer(), cur = currentJob(sim), then = S.get('role') ? nextJobs(sim).filter((m) => cur || m.title !== a.title)[0] : null, keep = [el.scrollTop, root?.querySelector('.hm-right')?.scrollTop || 0];
-    root = h('div', { class: 'hm' }, h('div', { class: 'hm-left' }, hero(a), then && h('button', { class: 'hm-then', type: 'button', onClick: () => open('career', { job: then.id }) }, h('span', null, 'After that'), h('b', null, then.title), icon('right', 22))), h('div', { class: 'hm-right' }, me(), stand(a), appsList(a.need)));
+    const a = answer(), { cur, beat } = focus(), then = S.get('role') ? nextJobs(sim).filter((m) => cur || m.title !== a.title)[0] : null, keep = [el.scrollTop, root?.querySelector('.hm-right')?.scrollTop || 0];
+    root = h('div', { class: 'hm' }, h('div', { class: 'hm-left' }, hero(a), beat ? h('button', { class: 'hm-then', type: 'button', onClick: () => { tap(); sim.ui.apps.close(); sim.missions.impl.panel(); } }, h('span', null, 'On now, if you like'), h('b', null, beat.m.title), icon('right', 22)) : then && h('button', { class: 'hm-then', type: 'button', onClick: () => open('career', { job: then.id }) }, h('span', null, 'After that'), h('b', null, then.title), icon('right', 22))), h('div', { class: 'hm-right' }, me(), stand(a), appsList(a.need)));
     el.replaceChildren(root); fit(); el.scrollTop = keep[0]; root.querySelector('.hm-right').scrollTop = keep[1];
   }
   draw(); let t = 0; const soon = () => { clearTimeout(t); t = setTimeout(() => el.isConnected && draw(), 60); }; for (const p of ['missions', 'role', 'kpi']) offs.push(S.on(p, soon)); offs.push(sim.bus.on('objective:change', soon)); addEventListener('resize', soon); offs.push(() => removeEventListener('resize', soon));

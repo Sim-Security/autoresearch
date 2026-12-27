@@ -30,7 +30,7 @@ export const DEFICIENCIES = [
     action: 'praise', why: 'The only place a rating helps is in front of the person about to push the cart.', fix: 'Leave it exactly there and keep it clean.', ref: {} },
 ];
 
-const WAIT = [['hoist-q1', 'formwork', 13.35, 38.35, 'tablet', 'Level 6. Every minute down here is a minute off Thursday.'], ['hoist-q2', 'rebar', 12.75, 38.95, 'idle', 'Two flights I would walk. Six, no.'], ['hoist-q3', 'hvac', 12.05, 38.4, 'talk', 'Our duct is on the board for 07:25. Watch somebody bump it.'], ['hoist-q4', 'electrical', 11.45, 39.0, 'idle', 'If it says twenty persons, it means twenty persons, Kyle.'],
+const WAIT = [['hoist-q1', 'formwork', 13.0, 38.4, 'tablet', 'Level 6. Every minute down here is a minute off Thursday.'], ['hoist-q2', 'rebar', 12.45, 38.9, 'idle', 'Two flights I would walk. Six, no.'], ['hoist-q3', 'hvac', 11.85, 38.35, 'talk', 'Our duct is on the board for 07:25. Watch somebody bump it.'], ['hoist-q4', 'electrical', 11.3, 38.95, 'idle', 'If it says twenty persons, it means twenty persons, Kyle.'],
   ['hoist-q5', 'sprinkler', 10.7, 38.35, 'idle', 'I was here at half past six. Best part of the day, half past six.'], ['hoist-q6', 'fireproofing', 9.95, 38.95, 'tablet', 'Forty bags go up at five to eight. By then I need a pallet jack.'], ['hoist-q7', 'steel-studs', 9.3, 38.45, 'talk', 'Level 3 can take the stairs, they said. My knees were not consulted.']];
 const PEAK = 540; // after 09:00 the line is gone and only a couple of people are left
 
@@ -41,15 +41,20 @@ export function people(k, sim, hoist) {
   n('hoist-mech', 'hoist', 20.35, G, 39.85, 75, 'kneel', { name: 'Teo Marsh', role: 'Hoist mechanic', dialogue: 'hoist-mech', talkLine: 'Greased the rack last night. Panel goes back on when I find the clips.' });
   n('hoist-hand', 'labour', 6.0, G, 39.35, 10, 'tablet', { name: 'Bram Oduya', role: 'Material handler', talkLine: 'The ticket says one number, the sign says another. Guess who gets the phone call.' });
   // two people who really ride: they board at the bottom, get off upstairs, and come back down with a later car
-  const R = [{ id: 'hoist-ride-a', trade: 'pipefitting', ground: [12.9, 37.95], spot: [-.72, .3], up: [15.8, 34.2], line: 'Four, please. Dolores knows.' }, { id: 'hoist-ride-b', trade: 'electrical', ground: [11.9, 39.35], spot: [-.1, .95], up: [16.8, 33.7], line: 'Going up with no tools again. They are on the other floor.' }];
-  for (const r of R) { n(r.id, r.trade, r.ground[0], G + .035, r.ground[1], -90, 'idle', { talkLine: r.line, solid: false }); hoist.riders.push(r.id); r.where = 'ground'; }
-  const walk = (r, at, done) => { const x = sim.npc.get(r.id), S = hoist.S; if (!x || !sim.npc.impl?.walkTo) return; x.riding = null; r.busy = true; S.boarding = (S.boarding || 0) + 1; S.boardT = 0; sim.npc.impl.walkTo(r.id, at, 'idle', () => { r.busy = false; S.boarding = Math.max(0, S.boarding - 1); done(x); }); };
+  const R = [{ id: 'hoist-ride-a', trade: 'pipefitting', ground: [13.35, 37.8], spot: [-.72, .3], up: [15.8, 34.2], line: 'Four, please. Dolores knows.' }, { id: 'hoist-ride-b', trade: 'electrical', ground: [10.6, 39.25], spot: [-.1, .95], up: [16.8, 33.7], line: 'Going up with no tools again. They are on the other floor.' }];
+  for (const r of R) { n(r.id, r.trade, r.ground[0], G + .035, r.ground[1], -90, 'idle', { talkLine: r.line, solid: false }); hoist.riders.push(r.id); r.where = 'ground'; r.due = { level: 'l1', t: 3 + R.indexOf(r) }; }
+  const home = (r) => (r.where === 'ground' ? [r.ground[0], G + .035, r.ground[1]] : [r.up[0], sim.cfg.LEVELS[r.where].y, r.up[1]]);
+  const release = () => { hoist.S.boarding = Math.max(0, (hoist.S.boarding || 0) - 1); };
+  // toCar: walking onto the car. If the gate shuts first they turn round; if they get boxed in for a long time they are put where they were going.
+  const walk = (r, at, done, toCar) => { const x = sim.npc.get(r.id), S = hoist.S; if (!x || !sim.npc.impl?.walkTo) return; x.riding = null; r.busy = { at, done, toCar, t: 0, level: S.at }; S.boarding = (S.boarding || 0) + 1; S.boardT = 0; sim.npc.impl.walkTo(r.id, at, 'idle', () => { const b = r.busy; r.busy = null; if (!b.freed) release(); done(x); }); };
+  const stuck = (r, dt) => { const b = r.busy, x = sim.npc.get(r.id), S = hoist.S; b.t += dt; if (b.toCar && (S.at !== b.level || S.phase !== 'open')) { if (!b.freed) release(); r.busy = null; const h = home(r); walk(r, h, () => {}); return; } if (b.t < 16) return; x.dest = null; x.onArrive = null; x.pos.set(...b.at); r.busy = null; if (!b.freed) release(); b.done(x); };
   sim.bus.on('hoist:arrive', ({ level }) => { for (const r of R) r.due = { level, t: 1.5 + (r === R[1] ? .9 : 0) }; });
+  hoist.fetch = () => R.find((r) => r.where !== 'ground' && r.where !== 'car')?.where; // a floor where somebody is waiting to come down
   hoist.step = (dt) => { // called four times a second
-    const S = hoist.S, late = sim.time.minutes > PEAK; for (let i = 0; i < WAIT.length; i++) { const x = sim.npc.get(WAIT[i][0]); if (x) x.hidden = late && i !== 1 && i !== 4; } if (S.boarding && (S.boardT += dt) > 9) S.boarding = 0;
-    for (const r of R) { const d = r.due; if (!d || r.busy) continue; if (S.phase !== 'open' || S.at !== d.level || S.manual) { r.due = null; continue; } if ((d.t -= dt) > 0) continue; r.due = null; const y = S.y, car = [CAR.x + r.spot[0], y, CAR.z + r.spot[1]];
+    const S = hoist.S, late = sim.time.minutes > PEAK; for (let i = 0; i < WAIT.length; i++) { const x = sim.npc.get(WAIT[i][0]); if (x) x.hidden = late && i !== 1 && i !== 4; } if (S.boarding && (S.boardT += dt) > 9) { S.boarding = 0; for (const r of R) if (r.busy) r.busy.freed = true; }
+    for (const r of R) { if (r.busy) { stuck(r, dt); continue; } const d = r.due; if (!d) continue; if (S.phase !== 'open' || S.at !== d.level || S.manual) { r.due = null; continue; } if ((d.t -= dt) > 0) continue; r.due = null; const y = S.y, car = [CAR.x + r.spot[0], y, CAR.z + r.spot[1]];
       if (r.where === 'car') { if (d.level === 'l1') walk(r, [r.ground[0], G + .035, r.ground[1]], (x) => { r.where = 'ground'; x.yaw = -90; }); else walk(r, [r.up[0], y, r.up[1]], (x) => { r.where = d.level; x.yaw = 20; }); }
-      else if ((r.where === 'ground' && d.level === 'l1') || r.where === d.level) walk(r, car, (x) => { r.where = 'car'; x.riding = r.spot; x.yaw = 60; }); }
+      else if ((r.where === 'ground' && d.level === 'l1') || r.where === d.level) walk(r, car, (x) => { r.where = 'car'; x.riding = r.spot; x.yaw = 60; }, true); }
   };
   sim.npc.addDialogue('hoist-op', { start: 'a', nodes: {
     a: { say: 'Morning. Floor first, story second. I have forty people outside and one car.', options: [{ t: 'How many can you take?', to: 'load', learn: 'machine-material-hoist' }, { t: 'What makes it stop dead?', to: 'gate', learn: 'machine-material-hoist' }, { t: 'What would you change about the morning?', to: 'plan', best: true, learn: 'trade-hoist' }] },

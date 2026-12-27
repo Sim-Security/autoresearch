@@ -645,7 +645,8 @@ export const TOPIC_FALLBACK = {
   'machine-tower-crane': ['machine-towercrane', 'trade-crane-rigging'], 'machine-mobile-crane': ['machine-mobilecrane', 'trade-crane-rigging'], 'machine-concrete-pump': ['machine-pump', 'machine-boom-pump', 'trade-concrete'], 'machine-telehandler': ['trade-labour'], 'machine-scissor-lift': ['machine-scissor', 'machine-scissorlift', 'trade-scaffold'], 'machine-boom-lift': ['machine-boom', 'machine-boomlift', 'trade-scaffold'], 'machine-excavator': ['trade-earthworks'], 'machine-skid-steer': ['machine-skidsteer', 'trade-earthworks'],
 };
 // First page of the chain that really exists. With nothing registered yet the preferred id is kept, so a page added later still links up.
-export function topicFor(topics, id) { return topics.has(id) ? id : (TOPIC_FALLBACK[id] || []).find((x) => topics.has(x)) || id; }
+// A page may also list other names for itself (knowledge.aliases, filled by process.js).
+export function topicFor(topics, id, aliases) { const real = (x) => (topics.has(x) ? x : topics.has(aliases?.get(x)) ? aliases.get(x) : null); for (const x of [id, ...(TOPIC_FALLBACK[id] || [])]) { const hit = real(x); if (hit) return hit; } return id; }
 
 function parse(text) {
   const out = []; let group = '', fallback = '';
@@ -659,4 +660,4 @@ function parse(text) {
 }
 export const TERMS = parse(TEXT);
 
-export default { id: 'content-glossary', init(sim) { const k = sim.knowledge; for (const t of TERMS) k.addTerm(t.term, t.def, { topic: topicFor(k.topics, t.topic), aka: t.aka, group: t.group }); } };
+export default { id: 'content-glossary', init(sim) { const k = sim.knowledge; for (const t of TERMS) k.addTerm(t.term, t.def, { topic: topicFor(k.topics, t.topic, k.aliases), aka: t.aka, group: t.group }); } };

@@ -13,15 +13,15 @@ export const HSE = [
     steps: [
       { type: 'talk', npc: 'hse-ife', dialogue: 'ms-h1-ife', text: 'Meet Ife at the pedestrian gate' },
       { type: 'talk', npc: 'ms-theo', dialogue: 'ms-h1-theo', text: 'Talk to Theo, the new helper' },
-      { type: 'choice', who: 'Rosa Marin, Northfork', text: '"The core rig is booked for 07:30 and I pay for it by the hour. Can Theo finish your orientation at lunch?"', options: [
+      { type: 'choice', who: 'plumb-rosa', time: '07:10', title: '07:10, a phone call from Northfork', text: '"The core rig is booked for 07:30 and I pay for it by the hour. Can Theo finish your orientation at lunch?"', options: [
         { t: 'Send him up. Jamal is right beside him and he finishes at noon', fx: { safety: -3, schedule: 1 }, say: 'Jamal is running a drill with both hands. He cannot watch a hole and a new helper. The first hour on a floor full of openings is when Theo knows least.' },
         { t: 'Send him up to watch only. No tools until noon', fx: { safety: -1, team: 1 }, say: 'It sounds careful. But "only watching" puts him next to an open core hole, stepping backwards to stay out of the way.' },
         { t: 'He stays until I have walked him through it. I find Rosa a helper until eight', best: true, fx: { safety: 3, team: 1, schedule: -1 }, say: 'Rosa grumbles and takes one of Queenie\'s people for half an hour. You kept the rule and solved her problem. That is why she will call you next time.' },
         { t: 'He reads the site rules on his phone, signs, and goes', fx: { safety: -3 }, say: 'He signed fifteen pages in two minutes on Friday. A sixteenth signature protects your file. It does nothing for Theo.' } ] },
       { type: 'goto', text: 'Walk Theo to muster point 2', at: [95, G, 27], r: 5, hint: 'East side of the site, past the trailers. People walk the way out once before they need it.' },
       { type: 'talk', npc: 'ms-theo', dialogue: 'ms-h1-muster', text: 'Ask Theo what he does when the horn sounds' },
-      { type: 'goto', text: 'Take the marked walkway to the main entrance', at: [43, G, 39.4], r: 4, hint: 'South face of the tower, near grid line 6. Stay off the truck road.' },
-      { type: 'inspect', text: 'Show Theo two hazards on Level 1', ids: ['l1-fec-blocked', 'l1-exit-sign', 'l1-door-latch', 'l1-stained-tile'], need: 2 },
+      { type: 'goto', text: 'Take the marked walkway to the main entrance', at: [42.6, G, 39.2], r: 4, hint: 'South face of the tower, near grid line 6. Stay off the truck road.' },
+      { type: 'inspect', text: 'Show Theo two hazards beside the walkway', ids: ['yard-crossing', 'yard-load-zone', 'yard-sling', 'yard-chocks', 'yard-block-stack', 'yard-propane'], need: 2, hint: 'South yard. Look at what moves, what hangs and what could roll. Say it out loud for him.' },
       { type: 'talk', npc: 'ms-theo', dialogue: 'ms-h1-refuse', text: 'Theo has a question. Hear him out' },
       { type: 'quiz', text: 'Two questions Ife asks every new coordinator', ids: ['q-hse-new-worker', 'q-hse-refuse'] },
     ],
@@ -77,10 +77,10 @@ export const HSE = [
       },
     },
     stage: [
-      { from: 0, who: { 'hse-ife': [73.2, G, 64.2, 200, 'tablet'], 'ms-theo': [74.9, G, 64.6, 170, 'idle'] } },
-      { from: 3, who: { 'ms-theo': [96.4, G, 26.2, 110, 'idle', { follow: true }] } },
-      { from: 5, who: { 'ms-theo': [42.0, 0, 27.6, 180, 'idle', { follow: true }] } },
-      { from: 7, who: { 'ms-theo': [42.0, 0, 27.6, 180, 'idle'] } },
+      { from: 0, who: { 'hse-ife': [72.2, G, 62.2, 155, 'tablet'], 'ms-theo': [73.7, G, 62.9, 140, 'idle'] } },
+      { from: 3, who: { 'ms-theo': [96.4, G, 26.2, 120, 'idle', { follow: true }] } },
+      { from: 5, who: { 'ms-theo': [44.4, G, 38.9, 180, 'idle', { follow: true }] } },
+      { from: 7, who: { 'ms-theo': [44.4, G, 38.9, 180, 'idle'] } },
     ],
   },
   {
@@ -93,7 +93,7 @@ export const HSE = [
       { type: 'inspect', text: 'Find two things this crew will walk past', ids: ['l5-nails', 'l5-heater', 'l5-standpipe', 'l5-dowels', 'l5-lighting', 'l5-hole-cover'], need: 2 },
       { type: 'talk', npc: 'l5-strip-a', dialogue: 'ms-h2-rui', text: 'Ask Rui what is different today' },
       { type: 'app', app: 'safety', task: 'toolbox', text: 'Run the toolbox talk' },
-      { type: 'choice', who: 'Deepa Nair, in front of everyone', text: '"Nobody says it, so I will. We leave nails in the boards because we get forty minutes to strip a bay. Ask Ray about that."', options: [
+      { type: 'choice', who: 'l5-strip-b', title: 'A question in front of everyone', text: '"Nobody says it, so I will. We leave nails in the boards because we get forty minutes to strip a bay. Ask Ray about that."', options: [
         { t: '"That is one for after the meeting. Come and see me."', fx: { team: -2 }, say: 'Eight people just learned what happens to the ninth who speaks up. She does not come and see you.' },
         { t: '"Nails come out, however long it takes. That is the rule."', fx: { team: -2, safety: -1 }, say: 'Correct and useless. They nod, and tomorrow the nails are still there, because the forty minutes are still there.' },
         { t: '"Thank you. I take it to Ray before coffee, and you hear his answer tomorrow, here."', best: true, fx: { team: 3, safety: 2 }, say: 'She did you a favour in public, so the answer comes back in public. Now you have to keep the promise.' },
@@ -142,7 +142,7 @@ export const HSE = [
         bench: ['Four hours of labour. Cheaper than one boot. Done, from tomorrow. And you tell them it was their idea, because it was.'],
       },
     },
-    stage: [{ from: 0, who: { 'hse-ife': [44.8, G, 40.0, 150, 'tablet'] } }],
+    stage: [{ from: 0, who: { 'hse-ife': [44.4, G, 38.9, 180, 'tablet'] } }],
   },
   {
     id: 'hse-3-rails', order: 3, title: 'Rails come off', time: '10:10', giver: 'hse-ife', minutes: 11,
@@ -153,7 +153,7 @@ export const HSE = [
       { type: 'inspect', text: 'Find three ways to fall on Level 6', ids: ['l6-shaft-guard', 'l6-tieoff', 'fac-midrail-l6', 'l6-ply-wind', 'l6-dowels', 'str-starter-caps-l6', 'l6-toeboard'], need: 3 },
       { type: 'talk', npc: 'form-luis', dialogue: 'ms-h3-luis', text: 'Talk to Luis about the shaft rail' },
       { type: 'use', interact: 'l6-wind', text: 'Check the wind at deck level' },
-      { type: 'choice', who: '11:20, north edge', text: 'The gusts are growing. The loose ply by the north guardrail is lifting at one corner. The crew that cut the bands is at coffee. What do you do?', options: [
+      { type: 'choice', time: '11:20', title: '11:20, the north edge', text: 'The gusts are growing. The loose ply by the north guardrail is lifting at one corner. The crew that cut the bands is at coffee. What do you do?', options: [
         { t: 'Pull the top sheets back from the edge myself, right now', fx: { safety: -2, team: 1 }, say: 'A full sheet in a gust is a sail, and you are holding it two steps from the edge. The person who runs in to help is often the one who goes over.' },
         { t: 'Wait ten minutes. The crew that cut the bands should fix it', fx: { safety: -2 }, say: 'Fair to the crew, wrong for the wind. Six floors down there is a scaffold stair and a trench with people in it.' },
         { t: 'Clear the north side here and below, then get two carpenters to weigh it down', best: true, fx: { safety: 3, schedule: -1 }, say: 'People first, then plywood. Luis sends two carpenters with a lumber stack. Eight minutes, start to finish.' },
@@ -202,7 +202,7 @@ export const HSE = [
         yes: ['Name, time, somebody standing there. That fits on a sticker. I will put it on the huddle board, and the first name on it will be mine.'],
       },
     },
-    stage: [{ from: 0, who: { 'hse-ife': [15.6, Y.l6, 12.2, 220, 'tablet'] } }],
+    stage: [{ from: 0, who: { 'hse-ife': [15.6, Y.l6, 12.2, -80, 'tablet'] } }],
   },
   {
     id: 'hse-4-trench', order: 4, title: 'Rain on the trench', time: '07:40', giver: 'civil-hank', minutes: 9,
@@ -213,7 +213,7 @@ export const HSE = [
       { type: 'goto', text: 'Walk the rim to the top of the ramp', at: [-34, G, 43], r: 5, hint: 'Stay two metres back from the edge. Look for cracks that run along it.' },
       { type: 'goto', text: 'Go down and look at the walls from below', at: [-32, -5, 12], r: 6, hint: 'Machines have the ramp first. Wait until it is clear, then keep to one side.' },
       { type: 'app', app: 'safety', task: 'excavation', text: 'Decide on the trench entry permit' },
-      { type: 'choice', who: 'Hank Moreau, 10:50', text: '"The box is in and they are working. Now I have a hand\'s width of water at the bottom and it is coming up slowly. Six metres of pipe left. Twenty minutes and we are out."', options: [
+      { type: 'choice', who: 'civil-hank', time: '10:50', title: '10:50, water in the trench', text: '"The box is in and they are working. Now I have a hand\'s width of water at the bottom and it is coming up slowly. Six metres of pipe left. Twenty minutes and we are out."', options: [
         { t: 'Let them finish. The box holds the walls and it is only water', fx: { safety: -3, schedule: 1 }, say: 'The box holds the sides. Water is washing out the soil under and behind it. Twenty minutes is about how long the last ones thought they had.' },
         { t: 'Everybody out now. Pump, find where it comes from, inspect again, then decide', best: true, fx: { safety: 3, schedule: -1 }, say: 'They are out in one minute and annoyed for ten. The pump shows the water is running down the old bedding under the road. Tomorrow that would have been the wall.' },
         { t: 'One man stays to finish, the other watches from the top', fx: { safety: -2 }, say: 'Half the people at the same risk. And the one on top is the one who jumps in when it goes wrong.' },
@@ -258,7 +258,7 @@ export const HSE = [
       { type: 'inspect', text: 'Check the floor: two findings near hot work', ids: ['l2-gas-uncapped', 'l2-ladder-scaffold', 'l2-zone-valve-blocked', 'l2-duct-open', 'l2-gas-unlabelled'], need: 2 },
       { type: 'talk', npc: 'l2-firewatch', dialogue: 'ms-h5-nadia', text: 'Ask Nadia how long she stays' },
       { type: 'app', app: 'safety', task: 'hot-work', text: 'Handle the hot work permit for Level 3' },
-      { type: 'choice', who: 'Sunny Gill, Voltline', text: '"Two smoke detectors by the link bridge are still in plastic bags from yesterday\'s brazing. The hospital\'s fire desk thinks they are live. My guys put them on, so tell me what you want."', options: [
+      { type: 'choice', who: 'elec-sunny', title: 'A second fire problem', text: '"Two smoke detectors by the link bridge are still in plastic bags from yesterday\'s brazing. The hospital\'s fire desk thinks they are live. My guys put them on, so tell me what you want."', options: [
         { t: 'Pull the bags off now and leave it at that', fx: { safety: 0, team: -1 }, say: 'The heads work again. But for a night the hospital believed it had smoke detection that it did not, and nobody told them. They need to know that.' },
         { t: 'Leave them on. Eli is brazing again today anyway', fx: { safety: -3 }, say: 'Eli is brazing thirty metres away. These two protect the way into a building full of people who cannot walk out.' },
         { t: 'Bags off here, call the hospital fire desk, and put a name on every bag still up', best: true, fx: { safety: 3, team: 1 }, say: 'Sunny walks the floor and finds a third. From now on a bag goes up with the permit and comes down with it, and the fire desk hears both times.' },
@@ -310,7 +310,7 @@ export const HSE = [
       { type: 'talk', npc: 'l2-cutter', dialogue: 'ms-h6-owen', text: 'Talk to Owen, who is cutting' },
       { type: 'inspect', text: 'Find one more thing the dust can ruin', ids: ['l2-duct-open', 'l2-hepa-early', 'l2-gas-uncapped', 'l2-panel-joint'], need: 1 },
       { type: 'app', app: 'safety', task: 'icra', text: 'Set up the containment and answer the alarm' },
-      { type: 'choice', who: 'Noor Haddad, quietly', text: '"The gauge log says \'alarm test\' at 09:40. One of ours wrote that. He was trying to help. If we correct it, Helen could close the bridge for a week."', options: [
+      { type: 'choice', who: 'asuper-noor', title: 'The number on the monitor sheet', text: '"The gauge log says \'alarm test\' at 09:40. One of ours wrote that. He was trying to help. If we correct it, Helen could close the bridge for a week."', options: [
         { t: 'Leave it. The dust is stopped, the gauge is back, nobody was hurt', fx: { team: -2, safety: -2 }, say: 'You do not know that nobody was hurt. Helen does not either, and now she will not look.' },
         { t: 'Correct it and tell Helen now, with the cause and the fix', best: true, fx: { team: 2, safety: 3, schedule: -1 }, say: 'She reads it twice, checks two rooms and closes the bridge until two o\'clock, not for a week. Then she says thank you, which she does not say often.' },
         { t: 'Correct the log and mention it if she asks', fx: { safety: -1, team: -1 }, say: 'She will ask. She compares the log with the alarm record every Friday. Then the question is no longer about dust.' },
@@ -364,15 +364,15 @@ export const HSE = [
     steps: [
       { type: 'talk', npc: 'ms-priyanka', dialogue: 'ms-h7-priyanka', text: 'Go to the hoist landing and see Priyanka' },
       { type: 'app', app: 'safety', task: 'investigate', text: 'Investigate near miss NM-061' },
-      { type: 'goto', text: 'Go up to Level 5, south side', at: [22, Y.l5, 31.8], r: 5, hint: 'Hoist aisle on Level 5, near grid line 3. Stand where the wrench started.' },
+      { type: 'goto', text: 'Go up to Level 5, south side', at: [22, Y.l5, 32.2], r: 5, hint: 'Hoist aisle on Level 5, near grid line 3. Stand where the wrench started.' },
       { type: 'talk', npc: 'ms-devon', dialogue: 'ms-h7-devon', text: 'Talk to Devon, whose wrench it was' },
       { type: 'inspect', text: 'Find two more things ready to fall', ids: ['fac-toeboard-l5', 'l5-edge-net', 'l6-toeboard', 'l6-ply-wind', 'fac-midrail-l6'], need: 2 },
-      { type: 'choice', who: 'Ray Delacroix, on the radio', text: '"Landing has been shut since yesterday. Six trucks on the street. The overhead canopy comes tomorrow. Can I open it?"', options: [
+      { type: 'choice', who: 'super-ray', title: 'Ray wants the landing back', text: '"Landing has been shut since yesterday. Six trucks on the street. The overhead canopy comes tomorrow. Can I open it?"', options: [
         { t: 'Open it with signs and a spotter who looks up', fx: { safety: -2, schedule: 1 }, say: 'A wrench from Level 5 arrives in under two seconds. A spotter has time to say "wh".' },
         { t: 'Keep it shut until the canopy is up', fx: { safety: 1, schedule: -3 }, say: 'Safe, and expensive. By four o\'clock someone unloads in the road instead, which is worse. There was a third way.' },
         { t: 'Open it when the edge work above has stopped and the toe boards are back on', best: true, fx: { safety: 3, schedule: 1 }, say: 'Nobody above, nothing to fall. Ray moves the edge crew inside for the afternoon and the first truck unloads at 13:40.' },
         { t: 'Open it, hard hats checked at the tape', fx: { safety: -2, schedule: 1 }, say: 'A hat is made for small things from small heights. This was half a kilo from eighteen metres.' } ] },
-      { type: 'choice', who: 'The report form, box 4', text: 'One line for the cause. Everybody will read this line and nothing else. What do you write?', options: [
+      { type: 'choice', title: 'The report form, box 4', text: 'One line for the cause. Everybody will read this line and nothing else. What do you write?', options: [
         { t: 'Worker failed to secure his tool at the slab edge', fx: { safety: -2, team: -2 }, say: 'True, and it fixes nothing. Next week it is another worker with another wrench at the same edge.' },
         { t: 'Poor housekeeping at the slab edge', fx: { safety: -1 }, say: 'The word everybody uses when they do not want to say what happened. Nobody can act on it.' },
         { t: 'Toe board removed for anchors and not replaced. No tool lanyards on the floor. Delivery path runs under the edge', best: true, fx: { safety: 3, team: 1 }, say: 'Three facts, three owners, three fixes. That line could have been written about anybody, and that is the point.' },
@@ -408,7 +408,7 @@ export const HSE = [
         lan: ['They are in the gang box. On Level 3. He almost laughs. I know how that sounds.'],
       },
     },
-    stage: [{ from: 0, who: { 'hse-ife': [23.6, G, 39.6, 120, 'tablet'], 'ms-priyanka': [22.6, G, 38.4, 100, 'idle'] } }, { from: 2, who: { 'ms-devon': [22.6, Y.l5, 30.2, 180, 'idle'] } }],
+    stage: [{ from: 0, who: { 'hse-ife': [23.6, G, 39.6, -90, 'tablet'], 'ms-priyanka': [22.6, G, 38.9, -90, 'idle'] } }, { from: 2, who: { 'ms-devon': [21.5, Y.l5, 29.7, 180, 'idle'] } }],
   },
   {
     id: 'hse-8-drill', order: 8, title: 'Three short', time: '10:00', giver: 'firstaid-omar', minutes: 11,
@@ -422,7 +422,7 @@ export const HSE = [
       { type: 'goto', text: 'All clear. Walk to Level 3, stair B', at: [46.6, Y.l3, 13.4], r: 4, hint: 'Stair B is by grid line 6. The missing three were working on Level 3 east.' },
       { type: 'inspect', text: 'Find what stands between people and the way out', ids: ['l3-egress', 'l4-stair-blocked', 'l5-standpipe', 'l1-exit-sign'], need: 2 },
       { type: 'talk', npc: 'l3-boarder-a', dialogue: 'ms-h8-raj', text: 'Ask Raj why his crew stayed' },
-      { type: 'choice', who: 'Ray Delacroix, at the board', text: '"Eleven minutes, everybody accounted for in the end. I will put it down as a pass. Agreed?"', options: [
+      { type: 'choice', who: 'super-ray', title: 'The whole site is watching', text: '"Eleven minutes, everybody accounted for in the end. I will put it down as a pass. Agreed?"', options: [
         { t: 'Pass, with a comment about Level 3', fx: { safety: -1, schedule: 1 }, say: 'In a year somebody reads "pass" and nobody reads the comment. In a real fire, three people were still upstairs.' },
         { t: 'Fail. Clear the stairs, name one sweeper per floor, and run it again in two weeks', best: true, fx: { safety: 3, schedule: -1 }, say: 'Ray sighs and picks up the pen. "Fail" goes on the board where everyone walks past it. The next drill takes six minutes, and nobody is missing.' },
         { t: 'Written warning to Plumbline for ignoring the horn', fx: { team: -2, safety: -1 }, say: 'They did not ignore it. They met a cart in front of a door. The warning goes out and the cart stays.' },
@@ -465,8 +465,7 @@ export const HSE = [
       },
     },
     stage: [
-      { from: 0, who: { 'firstaid-omar': [73.2, G, 64.2, 200, 'tablet'] } },
-      { from: 2, who: { 'firstaid-omar': [73.2, G, 64.2, 200, 'tablet'], 'hse-ife': [96.4, G, 26.2, 110, 'tablet'] } },
+      { from: 2, who: { 'hse-ife': [96.4, G, 26.2, 120, 'tablet'] } },
     ],
   },
 ];

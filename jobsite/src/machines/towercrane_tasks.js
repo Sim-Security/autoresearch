@@ -25,9 +25,9 @@ export function createTasks(C) {
   // ---- shared sequence: over the load, hook on, test lift, fly, land, unhook, hook clear ------------------
   // j: { load, drop:{x,y,z}, tol (m), yaw (rad, load long axis at the drop) | null, place:'words' }. Returns {text, progress, done}
   function pick(j, dt) {
-    const l = j.load, o = C.toward(), g = C.guide(), at = l.body.translation(); if (S.load === l && l.support < .1) j.swing = Math.max(j.swing, S.swing); j.t += dt;
+    const l = j.load, at = l.body.translation(); if (j.stage === 'fetch') C.setAim({ x: at.x, y: C.topOf(l), z: at.z }); const o = C.toward() || { dist: 99, dy: 9 }, g = C.guide(); if (S.load === l && l.support < .1) j.swing = Math.max(j.swing, S.swing); j.t += dt;
     if (j.stage === 'fetch') {
-      C.setAim({ x: at.x, y: C.topOf(l), z: at.z }); if (S.load === l) { j.stage = 'test'; j.t = 0; j.hold = 0; j.from = C.bottomOf(l); return { text: 'Take the slack slowly, then lift it 0.5 m and hold.', progress: .25 }; } const c = C.candidate();
+      if (S.load === l) { j.stage = 'test'; j.t = 0; j.hold = 0; j.from = C.bottomOf(l); return { text: 'Take the slack slowly, then lift it 0.5 m and hold.', progress: .25 }; } const c = C.candidate();
       return { text: c.ok && c.l === l ? 'The riggers can reach it. Hold still and press Hook on.' : `Bring the hook over the ${j.word}. ${g || (S.swing > .7 ? 'Let the hook settle' : `Lower ${Math.max(0, S.hook.y - .74 - C.topOf(l) - C.legHeight(l) - l.lugs[0].y + l.def.size[1] / 2).toFixed(1)} m`)}.`, progress: .05 + .15 * clamp(1 - o.dist / 30) };
     }
     if (S.load !== l && j.stage !== 'clear') { if (j.stage === 'land' || o.dist < j.tol * 2.5) { settle(j, at); j.stage = 'clear'; j.t = 0; C.setAim(null); } else { j.stage = 'fetch'; say('That is not where it goes. Hook it again.'); } }

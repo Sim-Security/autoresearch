@@ -143,7 +143,7 @@ const CSS = `
 .inc-rungs{list-style:none;margin:10px 0 14px;padding:0;border-top:1.5px solid var(--ink)}
 .inc-rungs li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:9px 8px 10px calc(8px + var(--i) * 9px);border-bottom:1px solid var(--line)}
 .inc-rungs b{display:block;font:700 19px/1.15 var(--head)}.inc-rungs small{font-size:14px;color:var(--ink-2)}.inc-rungs p{grid-column:1/-1;margin:2px 0 0;line-height:1.35}
-.inc-rungs em{align-self:start;font:700 17px/1.2 var(--head);font-style:normal;padding:1px 8px 2px;border:2px solid currentColor;color:var(--ink-3)}.inc-rungs .failed em{color:var(--red)}.inc-rungs .missing em{color:var(--ink)}.inc-rungs .ok em{color:var(--green)}.inc-rungs .failed{background:#fdeeec}
+.inc-rungs em{grid-row:1;grid-column:2;align-self:start;font:700 17px/1.2 var(--head);font-style:normal;padding:1px 8px 2px;border:2px solid currentColor;color:var(--ink-3)}.inc-rungs .failed em{color:var(--red)}.inc-rungs .missing em{color:var(--ink)}.inc-rungs .ok em{color:var(--green)}.inc-rungs .failed{background:#fdeeec}
 .inc-ul{margin:0;padding-left:20px}.inc-ul li{margin:5px 0;line-height:1.4}.inc-opts{display:grid;gap:8px}.inc-opts button{text-align:left;min-height:52px;padding:10px 14px;border:2px solid var(--ink);border-radius:4px;background:var(--paper);font:600 16px/1.32 var(--body)}.inc-opts button:active{background:var(--hl)}
 .inc-opts button:disabled{color:var(--ink-2);border-color:var(--line);cursor:default}.inc-opts .ok:disabled{border-color:var(--green);color:var(--ink);background:#e8f5ec}.inc-opts .no:disabled{border-color:var(--red)}
 .inc-say{margin:12px 0 0;padding:9px 12px;border:1.5px solid var(--ink);line-height:1.42}.inc-foot{margin:16px 0 0;font-size:14px;line-height:1.4;color:var(--ink-2)}

@@ -11,18 +11,20 @@ const SLICE = 4;                    // ms of painting before the page gets a tur
 export const slices = { longest: 0 };
 const port = globalThis.MessageChannel ? new MessageChannel() : null, waiting = []; if (port) port.port1.onmessage = () => waiting.shift()?.(); // a zero timeout waits 4 ms or more, this does not
 const nextTask = () => new Promise((ok) => { if (port) { waiting.push(ok); port.port2.postMessage(0); } else setTimeout(ok, 0); });
+const rest = (hurry) => (hurry ? nextTask() : new Promise((ok) => setTimeout(ok, 7)));
 let noiseCache = new Map();
 export const dropCaches = () => { noiseCache = new Map(); };
 
 // white, pink (equal energy per octave) or brown (rumble) noise, 8.5 s, shared by every recipe at that sample rate
-function noiseBuffer(ctx, kind) {
-  const key = kind + ctx.sampleRate; let b = noiseCache.get(key); if (b) return b;
-  const sr = ctx.sampleRate, n = Math.round(sr * 8.5), r = rng(kind); b = ctx.createBuffer(1, n, sr); const d = new Float32Array(n);
-  if (kind === 'white') for (let i = 0; i < n; i++) d[i] = r() * 2 - 1;
-  else if (kind === 'pink') { let a = 0, c = 0, e = 0, f = 0; for (let i = 0; i < n; i++) { const w = r() * 2 - 1; a = .997 * a + w * .029591; c = .985 * c + w * .032534; e = .95 * e + w * .048056; f = .85 * f + w * .09; d[i] = (a + c + e + f + w * .05) * 2.4; } }
-  else { let y = 0; for (let i = 0; i < n; i++) { y = y * .996 + (r() * 2 - 1) * .06; d[i] = y * 1.6; } }
-  b.copyToChannel(d, 0); noiseCache.set(key, b); return b;
+const KINDS = ['white', 'pink', 'brown'];
+function hiss(kind) {
+  const r = rng(kind); if (kind === 'white') return () => r() * 2 - 1; if (kind === 'brown') { let y = 0; return () => { y = y * .996 + (r() * 2 - 1) * .06; return y * 1.6; }; }
+  let a = 0, c = 0, e = 0, f = 0; return () => { const w = r() * 2 - 1; a = .997 * a + w * .029591; c = .985 * c + w * .032534; e = .95 * e + w * .048056; f = .85 * f + w * .09; return (a + c + e + f + w * .05) * 2.4; };
 }
+const shelve = (ctx, kind, d) => { const b = ctx.createBuffer(1, d.length, ctx.sampleRate); b.copyToChannel(d, 0); noiseCache.set(kind + ctx.sampleRate, b); return b; };
+function noiseBuffer(ctx, kind) { const b = noiseCache.get(kind + ctx.sampleRate); if (b) return b; const d = new Float32Array(Math.round(ctx.sampleRate * 8.5)), f = hiss(kind); for (let i = 0; i < d.length; i++) d[i] = f(); return shelve(ctx, kind, d); }
+// the same, made in slices before a recipe needs it
+async function prime(ctx, hurry) { for (const kind of KINDS) { if (noiseCache.has(kind + ctx.sampleRate)) continue; const d = new Float32Array(Math.round(ctx.sampleRate * 8.5)), f = hiss(kind); let t = performance.now(); for (let i = 0; i < d.length;) { const e = Math.min(d.length, i + 6000); for (; i < e; i++) d[i] = f(); if (performance.now() - t > SLICE) { await rest(hurry); t = performance.now(); } } shelve(ctx, kind, d); } }
 
 // T seconds of the same noise with its end blended into its start, so it can go round for ever without a tick
 function noiseLoop(ctx, kind, T) {
@@ -79,7 +81,7 @@ export class Bench {
   wander(param, rate, depth) { for (const [m, g] of [[1, .5], [2.31, .32], [4.17, .2]]) this.lfo(param, rate * m * this.rnd(.85, 1.15), depth * g * (this.r() < .5 ? -1 : 1)); return param; }
   // hurry: something is waiting to be heard. Otherwise leave most of each frame to the game
   async paint(hurry) {
-    let t = performance.now(); for (const { d, i, n, fn, wrap } of this.ops) for (let k = 0, p = i; k < n;) { const e = Math.min(n, k + 6000); if (wrap) for (; k < e; k++) { d[p] += fn(k); if (++p === d.length) p = 0; } else for (; k < e; k++) d[i + k] += fn(k); const now = performance.now(); if (now - t > SLICE) { slices.longest = Math.max(slices.longest, now - t); await (hurry ? nextTask() : new Promise((ok) => setTimeout(ok, 7))); t = performance.now(); } } this.ops.length = 0;
+    let t = performance.now(); for (const { d, i, n, fn, wrap } of this.ops) for (let k = 0, p = i; k < n;) { const e = Math.min(n, k + 6000); if (wrap) for (; k < e; k++) { d[p] += fn(k); if (++p === d.length) p = 0; } else for (; k < e; k++) d[i + k] += fn(k); const now = performance.now(); if (now - t > SLICE) { slices.longest = Math.max(slices.longest, now - t); await rest(hurry); t = performance.now(); } } this.ops.length = 0;
   }
   async render(hurry) {
     await this.paint(hurry);
@@ -107,7 +109,7 @@ function finish(ctx, full, T) {
 export async function render(name, def, variant = 0, rate = 44100, hurry = false) {
   const C = Offline(); if (!C) throw new Error('no offline audio'); const T = def.loop || 0, secs = T ? T + WARM : def.dur; let ctx = null;
   for (const sr of def.lo ? [rate / 2, rate] : [rate]) { try { ctx = new C(1, Math.round(secs * sr), sr); break; } catch { /* try the next rate */ } } if (!ctx) throw new Error('offline audio refused');
-  const s = new Bench(ctx, { T, dur: def.dur, seed: name + '#' + variant, variant }); def.build(s, variant); return s.render(hurry);
+  await prime(ctx, hurry); const t0 = performance.now(), s = new Bench(ctx, { T, dur: def.dur, seed: name + '#' + variant, variant }); def.build(s, variant); slices.longest = Math.max(slices.longest, performance.now() - t0); return s.render(hurry);
 }
 // Room response for the shared reverb: a dense early cluster, then a tail that loses its top end as it dies
 export function roomImpulse(ctx, seconds = 1.15) {

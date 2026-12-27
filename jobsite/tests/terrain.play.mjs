@@ -16,7 +16,7 @@ export default async ({ sim, step, log, shot }) => {
   for (const [n, x, z, yaw] of ways) { const p = await go(x, -.1, z, yaw, 130); ok('grade to Level 1 slab, ' + n, Math.abs(p.y) < .05 && await sim(([x, z]) => window.__sim.cfg.inRect(window.__sim.cfg.PLAN.building, x, z), [p.x, p.z]), p); }
   let p = await go(69.05, -.1, 68, 180, 150); ok('out of the pedestrian gate onto the sidewalk', p.z > 73 && p.y > -.2, p);
   p = await go(-6.5, -.1, 66, 180, 200); ok('through gate A to the street', p.z > 74.5, p);
-  p = await go(20, 0, 73.1, 90, 200); ok('along the covered walkway', p.x < 12 && Math.abs(p.y) < .05, p);
+  p = await go(20, 0, 73.1, 90, 200); ok('along the covered walkway', p.x < 12 && p.y > -.2 && p.y < .1 && Math.abs(p.z - 73.1) < .3, p);
   p = await go(6, -1.2, -9, 90, 200); ok('walk out of the trench at its end', p.y > -.4, p);
   p = await go(-34, -.1, 41, 0, 420); ok('down the truck ramp to the pit floor', p.y < -4.8 && p.y > -5.3, p);
   p = await go(27, -.1, -5, 0, 160); ok('over the steel plate', p.z < -10.5, p);

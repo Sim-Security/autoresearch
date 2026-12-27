@@ -62,13 +62,13 @@ body.ts-zoom .app-body,body.ts-zoom .modal-body{zoom:var(--ts)}
 .has-mouse .choice:hover{background:#fff9c4}
 
 /* ---- short messages ---- */
-.layer-toast{display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:flex-start;padding:calc(var(--st) + 118px) 8px 0;pointer-events:none}
+.layer-toast{display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:flex-start;padding:calc(var(--st) + var(--hud-y,118px)) calc(8px + var(--sr)) 0 calc(8px + var(--sl));pointer-events:none}
 .toast{display:flex;align-items:stretch;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:5px;max-width:min(430px,100%);font-size:15.5px;line-height:1.3;overflow:hidden;pointer-events:none!important;animation:toast-in .2s cubic-bezier(.2,.9,.3,1.2)}
 .toast-i{display:grid;place-items:center;width:38px;flex:none;background:var(--ink);color:#fff}.toast-t{padding:8px 13px 9px;align-self:center}.toast strong{display:block;font:700 19px/1.1 var(--head)}
 .toast-good .toast-i{background:var(--green)}.toast-bad .toast-i{background:var(--red)}.toast-warn .toast-i{background:var(--hl);color:var(--ink)}
 .toast.out{opacity:0;transform:translateY(-8px);transition:.3s}@keyframes toast-in{from{transform:translateY(-14px);opacity:0}}
-.app-open .layer-toast{padding-top:calc(var(--st) + 62px)}
-@media (orientation:landscape) and (max-height:560px){.layer-toast{padding-top:calc(var(--st) + 58px)}.toast{max-width:min(400px,50vw)}}
+@media (orientation:landscape){.layer-toast{align-items:flex-end}.toast{max-width:min(400px,50vw)}.app-open .layer-toast,.no-hud .layer-toast,.inspecting .layer-toast{align-items:center}}
+.app-open .layer-toast,.no-hud .layer-toast,.inspecting .layer-toast{padding-top:calc(var(--st) + 62px)}
 .layer-fade{background:#0c0e10;color:#fff;display:grid;place-items:center;text-align:center;padding:24px;font:700 32px/1.05 var(--head);opacity:0;transition:opacity .25s}.layer-fade.on{opacity:1;pointer-events:auto}
 
 /* ---- tabs, tables, tags, meters ---- */

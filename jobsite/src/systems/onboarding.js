@@ -5,7 +5,7 @@
 import * as THREE from '../../vendor/three.js';
 import { SITE, GRADE, ROLES } from '../config.js';
 
-const DESK = [71.55, 69.3], OMAR = [70.75, 68.25], BOARDS = [68.85, 64.9];
+const DESK = [71.55, 69.3], OMAR = [72.6, 68.9], BOARDS = [68.85, 64.9];
 export const DEFICIENCIES = [{
   id: 'gate-nails', title: 'Boards with nails sticking up on the walkway', kind: 'hazard', category: 'housekeeping', severity: 2, trade: 'labour', roles: Object.keys(ROLES), at: [BOARDS[0], GRADE + .15, BOARDS[1]], r: .9,
   look: 'Three lengths of stripped 2x4 lying across the path between the gate and the site offices.',
@@ -53,7 +53,7 @@ const CSS = `
 .pp-tray{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:10px}.pp-tray button{border:2px solid var(--ink);border-radius:5px;min-height:74px;background:#fff;display:grid;justify-items:center;align-content:center;gap:2px;font:600 13.5px/1.1 var(--body);padding:4px 2px 6px}.pp-tray button:active{background:var(--hl)}.pp-tray svg{width:52px;height:42px;display:block}.pp-tray .gone{opacity:.16;border-style:dashed}.pp-tray .no{border-color:var(--red);color:var(--red);animation:pp-no .3s}@keyframes pp-no{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 .pp-say{margin:10px 0 2px!important;min-height:3em;font-weight:600;font-size:16.5px;line-height:1.35}.pp-say.no{color:var(--red)}
 .modal.pp-m{width:min(560px,100%)}.pp-m .modal-body{padding-top:8px}
-@media (orientation:landscape) and (max-height:560px){.modal.pp-m{width:min(800px,100%)}.pp-m .modal-head{padding-top:8px}.pp-m .modal-body{display:grid;grid-template-columns:1fr .92fr;gap:0 14px;align-content:start}.pp{grid-row:1/3}.pp-tray{margin-top:0;align-content:start}.pp-say{grid-column:2;min-height:0}.pp-fig svg{height:min(49vh,250px)}.pp-m .modal-actions{padding:0 18px 8px;margin-top:-4px}.pp-list b{font-size:18px}.pp-tray button{min-height:62px}.pp-tray svg{width:46px;height:36px}}
+@media (orientation:landscape) and (max-height:560px){.modal.pp-m{width:min(800px,100%)}.pp-m .modal-head{padding-top:8px}.pp-m .modal-body{display:grid;grid-template-columns:1fr .92fr;gap:0 14px;align-content:start}.pp{grid-row:1/3}.pp-tray{margin-top:0;align-content:start}.pp-say{grid-column:2;min-height:0}.pp-fig svg{height:min(49vh,250px)}.pp-m .modal-actions{padding:6px 18px 10px}.pp-m .modal-body{padding-bottom:4px}.pp-m .modal-actions .btn-quiet{min-height:36px}.pp-list b{font-size:18px}.pp-tray button{min-height:62px}.pp-tray svg{width:46px;height:36px}}
 @media (min-width:1000px) and (min-height:600px){.modal.pp-m{width:620px}.pp-list li{font-size:16px}.pp-list b{font-size:21px}.pp-tray button{font-size:15px;min-height:86px}}
 .sg table{width:100%;border-collapse:collapse;border:2px solid var(--ink)}.sg td,.sg th{border:1px solid var(--ink);padding:7px 8px;text-align:left;font-size:15px;line-height:1.2}.sg th{font-weight:700;background:var(--sheet)}.sg .you td{background:var(--hl);font-weight:700;height:44px}.sg .you .s{font:700 22px/1 var(--head);color:var(--blue)}
 `;
@@ -71,23 +71,23 @@ export default {
       k.push(DESK[0], y, DESK[1], -Math.PI / 2 - .12); if (has('folding-table')) k.prop('folding-table', 0, 0, 0); else { k.box('plastic', 0, .7, 0, 1.5, .04, .7, { color: '#e8eaea' }); for (const a of [-.65, .65]) for (const b of [-.28, .28]) k.box('metal', a, 0, b, .03, .7, .03, { color: '#8a9094' }); k.collider(0, 0, 0, 1.5, .74, .7); }
       const T = .745; k.box('paint', -.34, T, .06, .27, .012, .38, { color: '#7a4a2a', ry: .08 }); k.sign({ key: 'gate-sheet', px: 900, custom: sheetArt }, -.34, T + .0145, .06, .23, .33, { rx: -Math.PI / 2, ry: .08 }); k.box('steelGrey', -.34 + .013, T + .012, -.11, .1, .018, .03, { ry: .08 }); k.pipe('plastic', [-.15, T + .006, .16], [-.11, T + .006, .02], .005, { color: '#1d57cf' });
       k.box('plastic', .4, T, -.05, .42, .3, .2, { color: '#f2f4f2' }); k.sign({ custom: cross, key: 'gate-cross', px: 500 }, .4, T + .16, .052, .2, .2); k.box('plastic', .4, T + .3, -.05, .14, .03, .03, { color: '#30363a' });
-      k.pop(); for (const q of k.colliders) void q; const g = k.finish(); set = new THREE.Group(); set.add(g.detail, g.shell); sim.scene.add(set);
+      k.pop(); const g = k.finish(); set = new THREE.Group(); set.add(g.detail, g.shell); sim.scene.add(set);
       if (!sim.state.get('found.gate-nails')) {
         const b = new sim.Kit(sim, { noPhysics: true, rand: sim.rng('boards') }), by = floor(...BOARDS);
         for (const [x, z, len, ry, lift, n] of [[0, 0, 2.3, .12, 0, 6], [.16, .3, 1.7, -.34, .04, 4], [-.3, -.34, 1.95, .5, 0, 5]]) b.at(BOARDS[0] + x, by + lift, BOARDS[1] + z, ry, (q) => { q.box('lumber', 0, 0, 0, len, .038, .089, { color: '#e2c79c', rz: lift ? .02 : 0 }); q.box('concrete', len * .2, .0385, 0, len * .24, .002, .07); for (let i = 0; i < n; i++) { const a = -len / 2 + .12 + (len - .24) * i / (n - 1), t = (b.rand() - .5) * .5; q.pipe('galv', [a, .03, (i % 2 ? .02 : -.02)], [a + t * .03, .03 + .072, (i % 2 ? .02 : -.02) + t * .02], .0034, { seg: 5, cast: true }); } });
         boards = b.group(); sim.scene.add(boards);
       }
-      if (!sim.npc.get('firstaid-omar')) sim.npc.spawn({ id: 'firstaid-omar', name: 'Omar Reyes', trade: 'gc', role: 'First aid and gate', at: [OMAR[0], floor(...OMAR), OMAR[1]], yaw: 150, anim: 'idle', look: { hat: '#1fa257', vest: 'lime', gender: 'm', skin: 3, beard: 1, age: 44, outfit: 'longsleeve' } });
+      if (!sim.npc.get('firstaid-omar')) sim.npc.spawn({ id: 'firstaid-omar', name: 'Omar Reyes', trade: 'gc', role: 'First aid and gate', at: [OMAR[0], floor(...OMAR), OMAR[1]], yaw: 90, anim: 'idle', look: { hat: '#1fa257', vest: 'lime', gender: 'm', skin: 3, beard: 1, age: 44, outfit: 'longsleeve' } });
     }
     const sheetArt = (g, w, H) => { g.fillStyle = '#fdfdfb'; g.fillRect(0, 0, w, H); g.fillStyle = '#15181a'; g.font = `700 ${H * .07}px "Barlow Condensed", Arial`; g.fillText('Daily sign-in', w * .06, H * .09); g.strokeStyle = '#15181a'; g.lineWidth = 1; for (let i = 0; i < 13; i++) { g.beginPath(); g.moveTo(w * .06, H * (.14 + i * .066)); g.lineTo(w * .94, H * (.14 + i * .066)); g.stroke(); } g.strokeStyle = '#1d57cf'; g.lineWidth = 1.6; const r = sim.rng('ink'); for (let i = 0; i < 8; i++) { g.beginPath(); let x = w * .1; const y = H * (.185 + i * .066); g.moveTo(x, y); while (x < w * (.36 + r() * .16)) { x += w * .02; g.lineTo(x, y + (r() - .5) * H * .035); } g.stroke(); } };
     const cross = (g, w, H) => { g.fillStyle = '#1a8a4c'; g.fillRect(0, 0, w, H); g.fillStyle = '#fff'; g.fillRect(w * .4, H * .16, w * .2, H * .68); g.fillRect(w * .16, H * .4, w * .68, H * .2); };
     for (const d of DEFICIENCIES) if (!sim.inspect.get(d.id)) sim.inspect.add({ zone: 'site', ...d });
-    sim.interact.add({ id: 'gate-signin', at: [DESK[0], GRADE + .85, DESK[1]], r: 2.1, fov: .6, label: 'Sign in', icon: 'pencil', priority: .4, when: () => !!set, use: () => signIn() });
+    sim.interact.add({ id: 'gate-signin', at: [DESK[0], GRADE + .85, DESK[1]], r: 2.9, fov: .5, label: 'Sign in', icon: 'pencil', priority: .8, when: () => !!set, use: () => signIn() });
 
     const who = () => sim.state.get('name') || 'You', role = () => ROLES[sim.state.get('role')]?.name || 'Visitor';
     function signIn() {
       const m = Math.floor(sim.time.minutes), t = (x) => String(x / 60 | 0).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'), sig = h('td', { class: 's' }, signed ? who() : '');
-      const dlg = ui.modal({ title: 'Daily sign-in', kicker: 'Pedestrian gate, Tuesday 6 October', class: 'sg', body: [h('table', null, h('tr', null, ['Time', 'Name', 'Company', 'Sign'].map((x) => h('th', null, x))), [['06:41', 'T. Boudreau', 'Highline Crane', 'Tess B'], ['06:44', 'K. Mensah', 'Ironleaf', 'K.M.'], ['06:52', 'B. Achterberg', 'Northfork', 'Ben A']].map((r) => h('tr', null, r.map((x, i) => h('td', { class: i === 3 ? 's' : null, style: i === 3 ? { font: '600 18px/1 var(--head)', color: 'var(--blue)' } : null }, x)))), h('tr', { class: 'you' }, h('td', null, t(m)), h('td', null, who()), h('td', null, 'Kestrel Vale'), sig))],
+      const dlg = ui.modal({ title: 'Daily sign-in', kicker: 'Pedestrian gate, ' + new Date(Date.UTC(2026, 9, 5 + sim.time.day)).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }), class: 'sg', body: [h('table', null, h('tr', null, ['Time', 'Name', 'Company', 'Sign'].map((x) => h('th', null, x))), [['06:41', 'T. Boudreau', 'Highline Crane', 'Tess B'], ['06:44', 'K. Mensah', 'Ironleaf', 'K.M.'], ['06:52', 'B. Achterberg', 'Northfork', 'Ben A']].map((r) => h('tr', null, r.map((x, i) => h('td', { class: i === 3 ? 's' : null, style: i === 3 ? { font: '600 18px/1 var(--head)', color: 'var(--blue)' } : null }, x)))), h('tr', { class: 'you' }, h('td', null, t(m)), h('td', null, who()), h('td', null, 'Kestrel Vale'), sig))],
         actions: [signed ? { label: 'Close', kind: 'primary' } : { label: 'Sign here', kind: 'go', icon: 'pencil', keep: true, onClick: () => { if (signed) return; signed = true; sig.textContent = who(); sim.audio.play('paper'); setTimeout(() => dlg.close(true), 520); } }] });
     }
 
@@ -118,21 +118,21 @@ export default {
       s.begin?.(); ui.hud.lock(s.lock); sim.objective = null; ui.hud.objective(s.goal ? { ...s.goal } : null); card(s); ui.hud.highlight(s.hint); speak(s.say); sim.bus.emit('onboarding:step', { id: s.id, index: run.i });
     }
     const speak = (t) => { const n = sim.npc.get('firstaid-omar'); if (n?.person) { n.person.talk = Math.min(5, t.length / 15); sim.audio.play('voice', { at: n.person.pos, vol: .5 }); } };
-    const card = (s) => ui.hud.tip(s.say, { who: 'Omar', steps: [run.i, STEPS.length], sub: typeof s.sub === 'function' ? s.sub() : s.sub, skip: { label: 'Skip orientation', onClick: () => finish(true) } });
-    function passed(s) { run.wait = s.did ? 1.7 : .1; ui.hud.highlight(null); ui.hud.objective(null); sim.audio.play('ui-good'); if (s.did) { speak(s.did); ui.hud.tip(s.did, { who: 'Omar', done: true, steps: [run.i + 1, STEPS.length] }); } }
+    const card = (s) => ui.hud.tip(s.say, { who: 'Omar', steps: [run.i, STEPS.length], sub: typeof s.sub === 'function' ? s.sub() : s.sub, skip: { label: 'Skip', onClick: () => finish(true) } });
+    function passed(s) { if (sim.inspect.impl?.up) sim.inspect.impl.lower(); run.wait = s.did ? 1.7 : .1; ui.hud.highlight(null); ui.hud.objective(null); sim.audio.play('ui-good'); if (s.did) { speak(s.did); ui.hud.tip(s.did, { who: 'Omar', done: true, steps: [run.i + 1, STEPS.length] }); } }
 
     function start() {
-      if (run.on) return; build(); Object.assign(run, { on: true, i: -1, wait: 0, found: false, t0: sim.elapsed }); signed = false; const n = sim.npc.get('firstaid-omar'); if (n && Math.hypot(n.pos.x - OMAR[0], n.pos.z - OMAR[1]) > 7) { run.home = { at: n.pos.clone(), yaw: n.yaw, path: n.path }; n.path = null; n.pos.set(OMAR[0], floor(...OMAR), OMAR[1]); n.yaw = 150; n.settled = false; }
+      if (run.on) return; build(); Object.assign(run, { on: true, i: -1, wait: 0, found: false, t0: sim.elapsed, prev: sim.objective || null }); signed = false; const n = sim.npc.get('firstaid-omar'); if (n && Math.hypot(n.pos.x - OMAR[0], n.pos.z - OMAR[1]) > 7) { run.home = { at: n.pos.clone(), yaw: n.yaw, path: n.path }; n.path = null; n.pos.set(OMAR[0], floor(...OMAR), OMAR[1]); n.yaw = 90; n.settled = false; }
       sim.player.teleport(SITE.pedGate.x + .05, floor(SITE.pedGate.x, SITE.pedGate.z + 3) + .05, SITE.pedGate.z + 3.1, 0, 0); sim.zones.update(0); ui.hud.lock(['use', 'inspect', 'tablet', 'jump', 'crouch', 'torch', 'kpi']); dress();
     }
     function finish(skipped) {
-      if (!run.on) return; run.on = false; const s = Math.round(sim.elapsed - run.t0); sim.state.set('onboarded', true); sim.state.set('ppe', true); ui.hud.highlight(null); ui.hud.lock(null); ui.hud.objective(null); ui.hud.tip(null); if (run.home) { const n = sim.npc.get('firstaid-omar'), H = run.home; run.home = null; if (n) sim.npc.impl?.walkTo(n.id, [H.at.x, H.at.y, H.at.z], n.anim, () => { n.path = H.path; }); }
-      if (skipped) { if (sim.player.pos.z > 71.5) sim.player.teleport(SITE.spawn.x, GRADE + .1, SITE.spawn.z, 0); } else { const o = 'You are good to go. The site offices are straight up the path. Ray will be waiting, he always is.'; speak(o); ui.hud.tip(o, { who: 'Omar', ms: 6500 }); } sim.bus.emit('onboarding:done', { skipped: !!skipped, seconds: s });
+      if (!run.on) return; run.on = false; const s = Math.round(sim.elapsed - run.t0); sim.state.set('onboarded', true); sim.state.set('ppe', true); ui.hud.highlight(null); ui.hud.lock(null); ui.hud.objective(run.prev); ui.hud.tip(null); if (run.home) { const n = sim.npc.get('firstaid-omar'), H = run.home; run.home = null; if (n) sim.npc.impl?.walkTo(n.id, [H.at.x, H.at.y, H.at.z], n.anim, () => { n.path = H.path; }); }
+      if (skipped) { if (sim.player.pos.z > 71.5) sim.player.teleport(SITE.spawn.x, GRADE + .1, SITE.spawn.z, 0); } const M = sim.missions?.impl, job = !M?.active && M?.next?.(), o = skipped ? 'Straight to work, then. Your tablet has everything I would have shown you.' : 'You are good to go. The site offices are straight up the path. Ray will be waiting, he always is.'; if (!skipped) speak(o); ui.hud.tip(o, { who: 'Omar', ms: job ? 14000 : 6500, action: job && { label: 'First job: ' + job.title, onClick: () => { ui.hud.tip(null); M.start(job.id); } } }); sim.bus.emit('onboarding:done', { skipped: !!skipped, seconds: s });
     }
 
     // Reporting works through the inspection system. Until that is installed, ask the question here
     const reported = (id) => { if (id !== 'gate-nails') return; run.found = true; if (boards) { const b = boards; boards = null; setTimeout(() => { sim.scene.remove(b); b.traverse((m) => m.geometry?.dispose()); }, run.on ? 9000 : 20000); } };
-    sim.bus.on('inspect:found', (e) => reported(e?.id)); sim.bus.on('app:open', () => { run.opened = true; });
+    sim.bus.on('inspect:found', (e) => reported(e?.id)); sim.bus.on('app:open', () => { run.opened = true; }); sim.bus.on('day:start', () => { signed = false; });
     sim.bus.on('input:inspect', async () => {
       if (sim.inspect.impl || !run.on || STEPS[run.i]?.id !== 'inspect' || ui.blocking) return; const d = DEFICIENCIES[0]; _d.set(...d.at); if (sim.player.pos.distanceTo(_d) > 4.5 || !facing(_d, 28)) { ui.toast('Get closer and look straight at it.', { icon: 'camera' }); return; }
       sim.audio.play('camera'); const a = await ui.choice({ title: 'What is wrong here?', text: d.look, options: [d.answers[1], d.answers[0], d.answers[2]].map((x) => ({ label: x.t, value: x })) }); if (!a) return; if (!a.ok) { ui.toast('Look again. What would hurt you if you walked straight over it?', { kind: 'warn' }); return; } await ui.modal({ title: d.title, body: [h('p', null, d.why), h('p', null, h('b', null, 'What to do: '), d.fix)], actions: [{ label: 'Report it', kind: 'go' }] }).promise; sim.state.update('found', (f) => ({ ...(f || {}), [d.id]: { t: Math.floor(sim.time.minutes), score: 100, correct: true, action: d.action, trade: d.trade } })); sim.bus.emit('inspect:found', { id: d.id, correct: true, score: 100 });
@@ -140,7 +140,7 @@ export default {
     sim.bus.on('boot:play', (e) => { build(); if (sim.params.get('onboard') || (e?.mode === 'new' && !sim.state.get('onboarded'))) start(); });
 
     me.tick = (dt) => {
-      if (set) { const far = sim.camera.position.distanceToSquared(set.children[0].position.set(0, 0, 0)) < 0; void far; const near = Math.abs(sim.camera.position.x - DESK[0]) < 60 && Math.abs(sim.camera.position.z - DESK[1]) < 60; set.visible = near; if (boards) boards.visible = near; }
+      if (set) { const near = Math.abs(sim.camera.position.x - DESK[0]) < 60 && Math.abs(sim.camera.position.z - DESK[1]) < 60; set.visible = near; if (boards) boards.visible = near; }
       if (!run.on || run.i < 0) return; if (run.wait > 0) { run.wait -= dt; if (run.wait <= 0) next(); return; } const s = STEPS[run.i]; if (!s) return; run.t += dt; if (s.check(dt)) passed(s);
     };
     sim.onboarding = { start, skip: () => finish(true), get active() { return run.on; }, get step() { return STEPS[run.i]?.id || (run.on ? 'dress' : null); }, steps: STEPS.map((s) => s.id), signIn, run };

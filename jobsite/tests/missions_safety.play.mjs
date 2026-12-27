@@ -1,0 +1,72 @@
+// Plays the 16 safety and quality missions through the real runner: walking by teleport, talking, choices and quizzes by tapping the buttons,
+// findings through the real report sheet, app tasks through completeTask (each app has its own test).
+//   node tools/play.mjs tests/missions_safety.play.mjs --out /tmp/x --query "skip=1&fresh=1&q=low"            checks and all missions
+//   MS=hse-5,qc-2 SHOTS=1 node tools/play.mjs ...                                                              some missions, with a screenshot of each step
+import { MISSIONS, TALKS } from '../src/content/missions_safety.js';
+const only = (process.env.MS || '').split(',').filter(Boolean), SHOTS = !!process.env.SHOTS, words = (s) => String(s).trim().split(/\s+/).length;
+
+export function texts() { // rules that need no browser
+  const bad = [], say = (id, t, max) => { if (words(t) > max) bad.push(`${id}: ${words(t)} words: ${t.slice(0, 60)}`); if (/[\u2013\u2014]|\p{Extended_Pictographic}/u.test(t)) bad.push(`${id}: dash or emoji: ${t.slice(0, 60)}`); };
+  for (const m of MISSIONS) {
+    say(m.id, m.title, 6); say(m.id, m.brief, 45); if (/[\u2013\u2014]/.test(m.debrief)) bad.push(m.id + ' dash in debrief'); if (m.learn.length < 2 || m.learn.length > 4) bad.push(m.id + ' teaches ' + m.learn.length);
+    if (!m.steps.some((s) => s.type === 'choice')) bad.push(m.id + ' has no judgement call');
+    for (const [i, s] of m.steps.entries()) {
+      const id = `${m.id} step ${i + 1}`; if (s.type !== 'choice') say(id, s.text, 11); else { say(id, s.text, 45); say(id, s.title || '', 11); if (!s.title) bad.push(id + ' no title'); if (s.options.filter((o) => o.best).length !== 1 || s.options.length < 3) bad.push(id + ' options'); for (const o of s.options) { say(id, o.t, 28); say(id, o.say, 45); } }
+      if (s.dialogue && !TALKS[s.dialogue]) bad.push(`${id}: no dialogue ${s.dialogue}`);
+    }
+  }
+  const used = new Set(MISSIONS.flatMap((m) => m.steps.map((s) => s.dialogue)));
+  for (const [id, d] of Object.entries(TALKS)) { if (!used.has(id)) bad.push('unused dialogue ' + id); const seen = new Set(['end']), walk = (n) => { if (seen.has(n)) return; seen.add(n); const q = d.nodes[n]; if (!q) return bad.push(`${id}: no node ${n}`); say(`${id}.${n}`, q.say, 45); for (const o of q.options) { say(`${id}.${n}`, o.t, 26); walk(o.to); } }; walk(d.start); for (const n in d.nodes) if (!seen.has(n)) bad.push(`${id}: node ${n} is never reached`); }
+  return bad;
+}
+
+export default async ({ page, sim, step, shot, log }) => {
+  const problems = texts(); log(`texts: ${MISSIONS.length} missions, ${Object.keys(TALKS).length} conversations, ${problems.length} problems`); problems.forEach((p) => log('  ' + p));
+  const plan = MISSIONS.filter((m) => !only.length || only.some((o) => m.id.startsWith(o)));
+  // ---- everything a mission points at exists, and a person can stand and get there
+  const ids = await sim(async (list) => {
+    const s = window.__sim, bad = [], { safeSpot } = await import('/src/apps/map_places.js'), { locate } = await import('/src/systems/inspect_rules.js'); for (const z of new Set(list.flatMap((m) => m.steps.map((q) => q.zone)).filter(Boolean))) s.zones.ensure(z); s.step(2);
+    for (const m of list) { if (!s.missions.get(m.id)) bad.push('not registered: ' + m.id); if (!s.npc.get(m.giver)) bad.push(m.id + ': no giver ' + m.giver); for (const t of m.learn) if (!s.knowledge.topics.has(t)) bad.push(m.id + ': no topic ' + t);
+      for (const [i, q] of m.steps.entries()) { const at = `${m.id} step ${i + 1}: `; if (q.type === 'talk' && !s.npc.get(q.npc)) bad.push(at + 'no person ' + q.npc); if (q.type === 'choice' && q.who && !s.missions.impl.who(q.who)) bad.push(at + 'no person ' + q.who);
+        if (q.type === 'use' && !s.interact.get(q.interact)) bad.push(at + 'nothing to use: ' + q.interact); if (q.type === 'app') { const a = s.ui.apps.get(q.app); if (!a || !(a.tasks || []).some((t) => t.id === q.task)) bad.push(at + `no app task ${q.app}/${q.task}`); }
+        if (q.type === 'quiz') for (const k of q.ids) if (!s.knowledge.quiz.has(k)) bad.push(at + 'no question ' + k); if (q.type === 'inspect') { for (const k of q.ids || []) { const d = s.inspect.get(k); if (!d) bad.push(at + 'no finding ' + k); else if (d.roles && !d.roles.includes(m.role)) bad.push(at + `${k} is not for ${m.role}: ${d.roles}`); } const lv = [...new Set((q.ids || []).map((k) => s.inspect.get(k)).filter(Boolean).map((d) => locate(...d.at).code))]; if (lv.length > 1) bad.push(at + 'spread over ' + lv.join(', ')); }
+        if (q.type === 'goto') { const g = safeSpot(s, q.at, 0, { reach: 2 }), off = g ? Math.hypot(g.at[0] - q.at[0], g.at[2] - q.at[2]) : 99; if (!g || off > .9 || Math.abs(g.at[1] - q.at[1]) > 1.2) bad.push(at + `cannot stand at ${q.at.map((v) => +v.toFixed(1))}, nearest ${g?.at?.map((v) => +v.toFixed(1))}`); } } }
+    return bad; }, plan.map((m) => JSON.parse(JSON.stringify(m)))); log(`ids: ${ids.length} problems`); ids.forEach((p) => log('  ' + p)); problems.push(...ids);
+
+  const get = () => sim(() => { const s = window.__sim, a = s.missions.impl.active, o = s.objective; return { id: a?.id, i: a?.index, step: a?.step && JSON.parse(JSON.stringify(a.step)), at: o?.at && [o.at.x, o.at.y, o.at.z], text: o?.text, hint: o?.hint }; });
+  const tap = async (css) => { const el = await page.$(css); if (!el) return false; await el.evaluate((b) => b.click()); return true; };
+  let done = 0;
+  for (const m of plan) {
+    const t0 = Date.now(); let guard = 0, last = -1, stuck = 0; const trail = [];
+    await sim((id) => { const s = window.__sim; s.missions.impl.abort(); s.missions.start(id, { force: true, restart: true, brief: false }); }, m.id); await step(3);
+    for (; guard < 160; guard++) {
+      const now = await get(); if (now.id !== m.id) break; const s = now.step, name = `${m.id}-${String(now.i + 1).padStart(2, '0')}-${s.type}`;
+      if (now.i !== last) { last = now.i; stuck = 0; trail.push(s.type); } else if (++stuck > 14) { problems.push(`${m.id} step ${now.i + 1} (${s.type}) does not finish: ${now.text} / ${now.hint}`); if (SHOTS) await shot('stuck-' + name); await sim(() => window.__sim.missions.impl.skip()); await step(3); continue; }
+      if (s.type === 'goto') { if (stuck === 0 && SHOTS) { await sim(([x, y, z, r]) => window.__sim.goto(x, y + .1, z + r + 1.5, 0, -6), [...s.at, s.r]); await step(4); await shot(name); } await sim(([x, y, z]) => window.__sim.goto(x, y + .1, z, 0), s.at); await step(16); }
+      else if (s.type === 'talk') {
+        const r = await sim((id) => { const s = window.__sim, n = s.npc.get(id); if (!n || n.hidden) return 'missing'; const p = n.pos, a = n.yaw * Math.PI / 180; // step up to them the way a player can: on the floor, within reach, tap the prompt
+          for (const d of [1.5, 1.2, 1.9, 2.2]) for (const t of [0, .5, -.5, 1, -1, 1.7, -1.7, 2.5, -2.5, 3.1]) { const x = p.x - Math.sin(a + t) * d, z = p.z - Math.cos(a + t) * d; s.goto(x, p.y + .1, z, Math.atan2(x - p.x, z - p.z) * 180 / Math.PI, -4); s.step(8); const y = s.player.pos.y; if (Math.abs(y - p.y) < .7 && s.interact.current?.id === 'npc:' + n.key) return 'ok'; } return 'no prompt, target ' + s.interact.current?.id + ' at ' + [p.x, p.y, p.z].map((v) => v.toFixed(1)); }, s.npc);
+        if (r !== 'ok') { if (stuck === 13) problems.push(`${name}: ${s.npc} ${r}`); await step(20); continue; }
+        await step(8); await sim(() => window.__sim.interact.use()); await step(6);
+        let first = true; for (let k = 0; k < 12; k++) { if (!await page.$('.npc-opts button')) break; if (SHOTS && first) { await step(20); await shot(name); first = false; } const pick = await page.$$eval('.npc-opts button', (b, d) => { const i = b.findIndex((x) => d.best.some((t) => x.textContent.includes(t))); b[i < 0 ? 0 : i].click(); return b.length; }, { best: Object.values(TALKS[s.dialogue].nodes).flatMap((n) => n.options.filter((o) => o.best).map((o) => o.t)) }); if (!pick) break; await step(5); }
+        await step(30);
+      }
+      else if (s.type === 'inspect') {
+        const r = await sim((q) => { const s = window.__sim, list = (q.ids ? q.ids.map((i) => s.inspect.get(i)) : s.inspect.list((d) => d.zone === q.zone)).filter((d) => d && !s.inspect.found(d.id)); const d = list[0]; if (!d) return 'none left'; s.player.teleport(d.pos.x, d.pos.y, d.pos.z, 0); s.inspect.open(d.id); s.step(4); return d.id; }, s);
+        await page.waitForTimeout(60); if (SHOTS && stuck === 0) { await page.waitForTimeout(250); await shot(name); }
+        const d = await sim((id) => { const d = window.__sim.inspect.get(id); return d && { action: d.action, trade: d.trade, sev: String(d.severity) }; }, r); if (!d) { await step(16); continue; }
+        for (const [q, v] of [['what', 'ok'], ['action', d.action], ['trade', d.trade], ['sev', d.sev]]) await tap(`.in-opt[data-q="${q}"][data-v="${v}"]`) || (q !== 'sev' && await tap(`.in-opt[data-q="${q}"]`));
+        if (!await tap('.in-send') && stuck === 0) problems.push(`${name}: could not send the report for ${r}`); await step(2); if (SHOTS && stuck === 0) { await page.waitForTimeout(200); await shot(name + '-after'); } await tap('.in-foot [data-go="on"]'); await step(16);
+      }
+      else if (s.type === 'use') { const r = await sim((id) => { const s = window.__sim, it = s.interact.get(id); if (!it) return 'missing'; const p = s.interact.pos(it); for (const d of [1.2, .8, 1.7, 2.2]) for (let t = 0; t < 6.2; t += .6) { const x = p.x + Math.sin(t) * d, z = p.z + Math.cos(t) * d, f = (s.levels?.floorAt?.(x, p.y, z)) ?? p.y - 1.4; s.goto(x, f + .1, z, Math.atan2(x - p.x, z - p.z) * 180 / Math.PI, 0); s.step(6); if (s.interact.current?.id === id) return 'ok'; } return 'no prompt'; }, s.interact); if (r !== 'ok' && stuck === 0) problems.push(`${name}: ${s.interact} ${r}`); await sim((id) => { window.__sim.interact.use(id); }, s.interact); await step(5); if (SHOTS) await shot(name); await sim(() => { for (let k = 0; k < 5 && window.__sim.ui.blocking; k++) { const b = [...document.querySelectorAll('.modal .btn, .sheet .btn')].pop(); if (b) b.click(); window.__sim.step(2); } }); await step(16); }
+      else if (s.type === 'app') { if (SHOTS) { await sim(() => window.__sim.objective.action?.run()); await step(4); await page.waitForTimeout(350); await shot(name); await sim(() => window.__sim.ui.apps.close?.()); await step(3); } await sim((q) => window.__sim.ui.apps.completeTask(q.app, q.task, 92, {}), s); await step(16); }
+      else if (s.type === 'choice') { if (await page.$('.ms-opts button')) { if (SHOTS) { await page.waitForTimeout(260); await shot(name); } await tap('.ms-opts button[data-best]'); await step(2); if (SHOTS) { await page.waitForTimeout(120); await shot(name + '-after'); } await tap('.ms-dlg .btn-primary'); } await step(12); }
+      else if (s.type === 'quiz') { for (let k = 0; k < 4 && await page.$('.ms-opts button[data-best]:not(:disabled)'); k++) { await tap('.ms-opts button[data-best]:not(:disabled)'); await step(2); if (SHOTS && !k) { await page.waitForTimeout(120); await shot(name); } await tap('.ms-dlg .btn-primary'); await step(2); } await step(12); }
+      else { await tap('.ms-dlg .btn-primary'); await step(12); }
+    }
+    await step(14); const end = await sim((id) => ({ ...window.__sim.state.get('missions')[id], sheet: !!document.querySelector('.ms-debrief') }), m.id); if (SHOTS) { await page.waitForTimeout(260); await shot(m.id + '-99-debrief'); } await sim(() => { document.querySelector('.ms-debrief .btn-primary')?.click(); }); await step(6);
+    if (end.status !== 'done') problems.push(m.id + ' did not finish'); else done++; log(`${m.id}: ${end.status}, score ${end.score}, ${end.stars} stars, debrief ${end.sheet}, ${guard} rounds, ${((Date.now() - t0) / 1000).toFixed(1)} s | ${trail.join(' ')}`);
+  }
+  const home = await sim(() => ['ms-theo', 'ms-priyanka', 'ms-devon'].filter((id) => !window.__sim.npc.get(id).hidden)); if (home.length) problems.push('still on stage: ' + home);
+  log(`${done} of ${plan.length} missions played to the end, ${problems.length} problems`); problems.forEach((p) => log('PROBLEM ' + p)); if (problems.length) process.exitCode = 1;
+};

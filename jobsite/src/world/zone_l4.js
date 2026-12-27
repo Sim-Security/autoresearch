@@ -22,7 +22,7 @@ export const DEFICIENCIES = [
   D('duct-low', 'Main supply duct is 90 mm low', 'clash', 'coordination', 2, 'hvac', ['vdc', 'project-coordinator', 'field-coordinator'], [26.6, 17.05, 11.75], .9,
     'Main supply duct in the north corridor near grid 4. Someone has taped a measured height to it.',
     ['It was hung from an old print: bottom at 3580 where the signed-off model has 3670', 'It is too close to the slab to be sealed on top', 'The duct should be round in a hospital corridor'],
-    'rfi', 'The ceiling space is planned to the millimetre. A main that sits 90 mm low takes the room the reheat pipes, lights and cable tray were given, and every trade after it has to guess.', 'Stop hanging, survey the installed height, and put the numbers in front of the coordination team and the engineer. Either the duct is lifted or the change is drawn and signed off. Nobody works around it on their own.', 'M-204 and coordination set Rev D'),
+    'rfi', 'The ceiling space is planned to the millimetre. A main that sits 90 mm low takes the room the reheat pipes, lights and cable tray were given, and every trade after it has to guess.', 'Stop hanging, survey the installed height, and put the numbers in front of the coordination team and the engineer. Either the duct is lifted or the change is drawn and signed off. Nobody works around it on their own.', 'M-104 and coordination set Rev D'),
   D('tray-drain', 'Cable tray runs into the sanitary drain', 'clash', 'coordination', 2, 'electrical', ['vdc', 'field-coordinator', 'project-coordinator'], [23.6, 17.26, 10.55], .7,
     'Cable tray in the north corridor, where it climbs beside the 200 mm drain.',
     ['The tray was lifted into the drain and its side rail was cut around the pipe', 'The tray is missing its cover', 'The drain needs to be painted red like the pipe below it'],
@@ -66,7 +66,7 @@ export const DEFICIENCIES = [
   D('damper-access', 'Fire damper cannot be reached', 'clash', 'coordination', 2, 'electrical', ['vdc', 'project-coordinator', 'field-coordinator'], [43.65, 16.95, 14.15], .7,
     'Damper where the duct meets the wall of stair B, seen from the north corridor.',
     ['Conduits run straight across the damper motor and its access panel', 'The damper is on the wrong side of the stair', 'The damper should be wrapped in insulation'],
-    'rfi', 'Fire and smoke dampers are tested for the life of the building. If the motor cannot be reached it cannot be tested, reset or replaced, and the stair is what people escape through.', 'Tie it to RFI-0422, which is already asking for access at this damper. Voltline drops the conduits below the panel once the clear zone is confirmed. Check the other dampers on the floor for the same thing.', 'M-204, fire damper schedule; RFI-0422'),
+    'rfi', 'Fire and smoke dampers are tested for the life of the building. If the motor cannot be reached it cannot be tested, reset or replaced, and the stair is what people escape through.', 'Tie it to RFI-0422, which is already asking for access at this damper. Voltline drops the conduits below the panel once the clear zone is confirmed. Check the other dampers on the floor for the same thing.', 'M-104, fire damper schedule; RFI-0422'),
   D('midrail', 'Standing on the mid rail of a lift', 'hazard', 'safety', 3, 'electrical', ['hse', 'superintendent', 'field-coordinator'], [33.2, 15.85, 29.35], 1.0,
     'Scissor lift in the south rooms, near the curtain wall crew.',
     ['He has climbed out over the platform to reach, so the guardrail protects nothing', 'The lift is parked too close to a column', 'The lift needs a second person on the ground'],
@@ -307,7 +307,7 @@ function northCorridor(k) {
   hangTag(k, 6.93, mm(1290), 10.452, 0, 'NORTH MAIN\nSTART 08:05\n1380 kPa\nDO NOT OPEN', { head: 'TEST', headBg: RED, bg: '#fff', w: .15, h: .2 });
   k.tube('rubber', [[6.93, mm(1050), 10.42], [6.93, mm(760), 10.42], [6.7, Y + .02, 10.7], [6.45, Y + .02, 10.2], [6.35, mm(260), 9.7]], .012, { seg: 6, bend: .2, cast: false }); k.box('paint', 6.35, Y, 9.55, .5, .18, .3, { color: '#c22a22', solid: true }); k.pipe('metal', [6.2, mm(250), 9.55], [6.5, mm(250), 9.55], .06, { seg: 10, caps: 1, color: '#33383c' }); k.pipe('metal', [6.55, mm(180), 9.55], [6.95, mm(560), 9.55], .014, { seg: 6, color: '#c9ced0' });
   // Tag and measured height taped to the low duct
-  tapeNote(k, 'BOD 3580  M-204 says 3670 ??  V.H.', 26.6, mm(U + low + 110), zs - .508, .82, .15, { ry: PI }); k.box('metal', 26.18, mm(U + low - 1500), zs - .47, .018, 1.5, .002, { color: '#f2d21b', cast: false }); k.box('plastic', 26.18, mm(U + low - 1580), zs - .47, .07, .08, .04, { color: '#e9b51c', cast: false }); // tape measure hanging from the duct
+  tapeNote(k, 'BOD 3580  M-104 says 3670 ??  V.H.', 26.6, mm(U + low + 110), zs - .508, .82, .15, { ry: PI }); k.box('metal', 26.18, mm(U + low - 1500), zs - .47, .018, 1.5, .002, { color: '#f2d21b', cast: false }); k.box('plastic', 26.18, mm(U + low - 1580), zs - .47, .07, .08, .04, { color: '#e9b51c', cast: false }); // tape measure hanging from the duct
   k.sign({ text: 'NEW BOD?', bg: 'none', fg: RED, px: 220 }, 19.7, mm(U + low + 200), zs - .506, .7, .2, { ry: PI });
 }
 

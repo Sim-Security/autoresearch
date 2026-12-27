@@ -9,7 +9,7 @@ export function createHoistTasks(sim, hoist) {
   const cameras = [
     { id: 'cab', label: 'Lever', get: (c) => view(c, CAR.x + .5, hoist.car.position.y + 1.62, CAR.z + .75, .62, -.12) },
     { id: 'sill', label: 'Sill', get: (c) => view(c, CAR.x - .1, hoist.car.position.y + 1.6, CAR.z + .5, 0, -.5) },
-    { id: 'out', label: 'Over the site', get: (c) => view(c, CAR.x - .1, hoist.car.position.y + 1.66, CAR.z + .75, Math.PI * .97, -.12) },
+    { id: 'out', label: 'Over the site', get: (c) => view(c, CAR.x + .2, hoist.car.position.y + 1.75, CAR.z + 1.75, Math.PI * .93, -.16) },
     { id: 'yard', label: 'From the yard', get: (c) => { const y = hoist.car.position.y; aim(c, 8.5, 2.2 + y * .8, 53 + y * .15, 16.5, y * .92 + 1.4, 37); } },
     { id: 'mast', label: 'Up the mast', get: (c) => aim(c, 13.4, .9, 45.6, 17.1, 13.4, 36.7) },
     { id: 'board', label: 'Run sheet', get: (c) => aim(c, 12.35, 1.45, 39.3, 12.35, 1.36, 37.1) },
@@ -65,7 +65,7 @@ export function createHoistTasks(sim, hoist) {
   return {
     id: 'material-hoist', name: 'Material hoist', kind: 'hoist', topic: 'machine-material-hoist', icon: 'up', foreman: 'Dolores', enterText: 'Dolores hands you the lever', r: 1.4, seatLabel: 'Take the lever',
     blurb: `Rack and pinion car on the south face. ${RATED.toLocaleString('en-CA')} kg or 20 persons, ${Math.round(Y('l6') - Y('l1'))} m of travel, and it does not move while any gate is open.`,
-    seat: () => (S.at ? V2.set(CAR.x + .7, S.y + 1.2, CAR.z + .5) : null), cameras, controls: { left: 'Lever', lift: 'Up / Down', hints: { left: { up: 'Up', down: 'Down' } } },
+    seat: () => (S.at ? V2.set(CAR.x + .7, S.y + 1.2, CAR.z + .5) : null), cameras, controls: { left: 'Lever', hints: { left: { up: 'Up', down: 'Down' } } },
     buttons: [{ id: 'gates', icon: 'hand', key: 'use', label: () => (S.phase === 'open' ? 'Shut the gates' : 'Open the gates'), press: gates, warn: () => S.phase === 'open' && Math.abs(S.lever) > .1 }, { id: 'sheet', icon: 'list', label: 'Open the run sheet', when: () => T?.kind === 'plan', press: sheet }, { id: 'meter', icon: 'gauge', label: 'Open the controller', when: () => T?.kind === 'fault' && T.stage === 1, press: meter }, { id: 'estop', icon: 'x', label: () => (S.estop ? 'Pull stop out' : 'Emergency stop'), active: () => S.estop, warn: () => S.estop, press: () => { S.estop = !S.estop; if (S.estop) S.v = 0; hoist.sound('clank'); } }],
     enter() { from = S.aboard ? 'car' : 'ground'; if (from === 'ground' && S.at !== 'l1') hoist.reset('l1'); start = S.at; S.manual = true; S.queue.length = 0; if (S.phase !== 'open') S.phase = S.at ? 'closed' : 'run'; },
     exit() { S.manual = false; S.lever = 0; S.estop = false; S.dead = ''; S.boarding = 0; const same = from === 'ground' && S.at === start; if (S.at && Math.abs(S.y - Y(S.at)) < .005) { S.phase = 'open'; S.v = 0; sim.facade?.setGate?.(S.at, true); } else hoist.reset(hoist.near()); return same ? null : [CAR.x - .5, S.y + .04, CAR.z - .1, 0]; },

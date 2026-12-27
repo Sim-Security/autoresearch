@@ -7,7 +7,7 @@ const G = GRADE, KPI = ['safety', 'quality', 'schedule', 'cost', 'team'];
 export const AT = {
   gate: [71.2, G, 67.2], crane: [60, G, 24.5], entrance: [43, G, 39.4], hoist: [21.6, G, 38.7], gateA: [-1.4, G, 69.6], laydown: [28.2, G, 57.5],
   b1: [27, -4.5, 11.55], b1South: [30, -4.5, 24.45],
-  l1: [30, 0, 11.55], l1Aisle: [23.2, 0, 7.6], l1South: [30, 0, 24.45], l1Lobby: [42.9, 0, 24.45],
+  l1: [30, 0, 11.55], l1Aisle: [21, 0, 4.9], l1South: [30, 0, 24.45], l1Lobby: [42.9, 0, 24.45],
   l2: [9, 4.5, 11.55], l2Rec: [40, 4.5, 24.45],
   l3: [20, 9, 11.55], l3West: [7.35, 9, 13], l3South: [36, 9, 24.45], l3East: [40, 9, 11.55],
   l4: [14, 13.5, 11.55], l4Clash: [30, 13.5, 11.55], l4South: [20, 13.5, 24.45], l4Glass: [29.4, 13.5, 31.5],
@@ -16,15 +16,20 @@ export const AT = {
 
 // ---- steps ----------------------------------------------------------------------------------------------------------------------------------
 export const go = (text, at, hint, o) => ({ type: 'goto', text, at, r: 3.5, hint, ...o });
-export const talk = (npc, dialogue, text, o) => ({ type: 'talk', npc, dialogue, text, ...o });
+// Everybody's own floor: a floor is only built when it is needed, and this says which one to build to find them.
+const FLOOR = { b1: 'cx-anya sched-grace', l1: 'qc-lena', l2: 'asuper-noor hvac-ben', l3: 'dry-tasha plumb-rosa fc-mateo insp-carl lv-kim l3-boarder-a', l4: 'super-ray spr-pete l4-tin-b me-coord-viktor', l5: 'fire-ola layout-bea struct-wes lab-queenie', l6: 'rig-tess form-luis rebar-kofi l6-plumb' };
+const floorOf = (npc) => Object.keys(FLOOR).find((z) => FLOOR[z].split(' ').includes(npc));
+export const talk = (npc, dialogue, text, o) => ({ type: 'talk', npc, dialogue, text, ...(floorOf(npc) ? { zone: floorOf(npc) } : {}), ...o });
 export const look = (text, ids, need = 1, o) => ({ type: 'inspect', text, ids, need, ...o });
 export const use = (interact, text, o) => ({ type: 'use', interact, text, ...o });
 export const app = (id, task, text, o) => ({ type: 'app', app: id, task, text, ...o });
 export const drive = (machine, task, text, o) => ({ type: 'machine', machine, task, text, ...o });
-export const note = (title, text, o) => ({ type: 'note', title, text, ...o });
+// who: an npc id, or 'npc-id|Title'. A time in a title moves the clock on to it.
+const from = (who) => { const [a, b] = who.includes('|') ? who.split('|') : [null, who], t = b.match(/\b\d\d:\d\d\b/); return { ...(a ? { who: a } : {}), title: b, ...(t ? { time: t[0] } : {}) }; };
+export const note = (who, text, o) => ({ type: 'note', ...from(who), text, ...o });
 export const quiz = (text, ...ids) => ({ type: 'quiz', text, ids });
 // options: ['what you do', 'what happens', { safety: 2, best: true }]
-export const choose = (text, who, ...options) => ({ type: 'choice', text, who, options: options.map(([t, say, o = {}]) => { const { best, ...fx } = o; return { t, say, fx, ...(best ? { best: true } : {}) }; }) });
+export const choose = (text, who, ...options) => ({ type: 'choice', ...from(who), text, options: options.map(([t, say, o = {}]) => { const { best, ...fx } = o; return { t, say, fx, ...(best ? { best: true } : {}) }; }) });
 
 // ---- conversations --------------------------------------------------------------------------------------------------------------------------
 export function dialogue(nodes) {
@@ -35,15 +40,14 @@ export function dialogue(nodes) {
   }), ...(options.length ? {} : { end: true }) };
   return { start: Object.keys(nodes)[0], nodes: out };
 }
-export const flagIs = (name, ...values) => (sim) => values.includes(sim.state.get('flags.mf_' + name));
 
 // Typewriter apostrophes are fine to write and ugly to read.
-export function tidy(v) { if (typeof v === 'string') return v.replace(/'/g, '\u2019'); if (Array.isArray(v)) return v.map(tidy); if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, ['say', 't', 'text', 'title', 'brief', 'debrief', 'hint', 'who', 'q', 'why', 'options', 'steps', 'nodes', 'summary', 'body', 'h', 'p', 'list', 'watchFor'].includes(k) || (typeof x === 'object' && x && !Array.isArray(x) && k !== 'stage') ? tidy(x) : x])); return v; }
+export function tidy(v) { if (typeof v === 'string') return v.replace(/'/g, '\u2019'); if (Array.isArray(v)) return v.map(tidy); if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, ['say', 't', 'text', 'title', 'brief', 'debrief', 'hint', 'q', 'why', 'options', 'steps', 'nodes', 'summary', 'body', 'h', 'p', 'list', 'watchFor'].includes(k) || (typeof x === 'object' && x && !Array.isArray(x) && k !== 'stage') ? tidy(x) : x])); return v; }
 
 // ---- people ---------------------------------------------------------------------------------------------------------------------------------
 // The leads belong to characters/crew.js. If that module is not there yet, these stand in so every mission can still be played.
 export const CAST = [
-  { id: 'firstaid-omar', name: 'Omar Reyes', trade: 'gc', role: 'First aid and gate', at: [72.9, G, 65.6], yaw: 150, anim: 'tablet', look: { hat: '#1e8f4e', vest: 'lime', gender: 'm' }, talkLine: 'Sign in first. I like to know who I am looking for.' },
+  { id: 'firstaid-omar', name: 'Omar Reyes', trade: 'gc', role: 'First aid and gate', at: [72.6, G, 68.9], yaw: 90, anim: 'idle', look: { hat: '#1e8f4e', vest: 'lime', gender: 'm' }, talkLine: 'Sign in first. I like to know who I am looking for.' },
   { id: 'owner-ruth', name: 'Ruth Calloway', trade: 'owner', role: 'Project director', company: 'Riverbend Health Authority', at: [45.6, G, 40.3], yaw: 160, anim: 'idle', look: { hat: '#1d1f21', vest: 'lime', gender: 'f', age: 57 }, talkLine: 'I read every page. People keep forgetting that.' },
   { id: 'pm-dana', name: 'Dana Whitlock', trade: 'gc', role: 'Project manager', at: [47.4, G, 40.1], yaw: 190, anim: 'tablet', look: { hat: '#ffffff', vest: 'lime', gender: 'f', age: 46 }, talkLine: 'Give me the number first. Then the story.' },
   { id: 'glaze-ana', name: 'Ana Duarte', trade: 'curtain-wall', role: 'Glazing foreperson', at: [28.4, 13.5, 32.8], yaw: 200, anim: 'tablet', look: { hat: '#8b9095', vest: 'orange', gender: 'f', age: 39 }, talkLine: 'Eleven glaziers, four anchors, no glass. Ask me how my week is.' },
@@ -51,27 +55,30 @@ export const CAST = [
 export function fillCast(sim) { for (const p of CAST) if (!sim.npc.get(p.id)) sim.npc.spawn({ ...p, standIn: true }); }
 
 // ---- staging --------------------------------------------------------------------------------------------------------------------------------
-// A step may carry stage: { npcId: [x, y, z, yaw, anim] }. People walk there when the player could see them, otherwise they are simply there. Everybody goes back afterwards.
+// A step may carry stage: { npcId: [x, y, z, yaw, anim] } or { npcId: null } for somebody who has left. Stages add up from step to step.
+// Nobody pops in or out while the player is looking: a short way is walked, a long way waits until the player turns or moves on. Afterwards everybody goes back.
 export function createStage(sim, missions) {
-  const home = new Map(), set = new Map(); let key = '', wait = 0;
-  const near = (n, at) => Math.abs(n.pos.y - at[1]) < 1 && Math.hypot(n.pos.x - at[0], n.pos.z - at[2]) < 14 && sim.player.pos.distanceTo(n.pos) < 30;
-  function put(id, spot) {
-    const n = sim.npc.get(id); if (!n) return false; const [x, y, z, yaw = n.yaw, anim = 'idle'] = spot;
-    if (!home.has(id)) home.set(id, { spot: [n.pos.x, n.pos.y, n.pos.z, n.yaw, n.anim], path: n.path });
-    n.path = null; const land = () => { n.yaw = yaw; n.anim = anim; };
-    if (near(n, spot) && sim.npc.impl?.walkTo) sim.npc.impl.walkTo(id, [x, y, z], anim, land); else { n.dest = null; n.pos.set(x, y, z); n.settled = false; n.zoneOf = undefined; if (n.person) n.person.speed = 0; land(); }
-    return true;
+  const home = new Map(), want = new Map(); let key = '', wait = 0;
+  const seen = (at) => { const p = sim.player.pos, dx = at.x - p.x, dz = at.z - p.z, d = Math.hypot(dx, dz), f = sim.player.forward; return Math.abs(at.y - p.y) < 3 && d < 30 && (d < 2.5 || (dx * f.x + dz * f.z) / d > .3); };
+  function put(id, spot) { // true when it is done
+    const n = sim.npc.get(id); if (!n) return false; // on a floor that is not built yet
+    const from = seen(n.pos) && !n.hidden; if (!home.has(id)) home.set(id, { spot: [n.pos.x, n.pos.y, n.pos.z, n.yaw, n.anim], path: n.path || null });
+    if (!spot) { if (from) return false; n.hidden = true; return true; }
+    const [x, y, z, yaw = n.yaw, anim = 'idle'] = spot, land = () => { n.yaw = yaw; n.anim = anim; }, far = Math.hypot(n.pos.x - x, n.pos.z - z);
+    if (from && far < 14 && Math.abs(n.pos.y - y) < 1 && sim.npc.impl?.walkTo) { n.path = null; sim.npc.impl.walkTo(id, [x, y, z], anim, land); return true; }
+    if ((from || seen({ x, y, z })) && far > .5) return false;
+    n.path = null; n.dest = null; n.hidden = false; n.pos.set(x, y, z); n.settled = false; n.zoneOf = undefined; if (n.person) n.person.speed = 0; land(); return true;
   }
-  function restore(id) { const h = home.get(id), n = sim.npc.get(id); home.delete(id); set.delete(id); if (!h || !n) return; n.dest = null; n.pos.set(...h.spot.slice(0, 3)); n.yaw = h.spot[3]; n.anim = h.spot[4]; n.path = h.path; n.settled = false; n.zoneOf = undefined; }
+  function back(id) { const h = home.get(id), n = sim.npc.get(id); if (!h || !n || !put(id, h.spot)) return false; if (h.path) n.path = h.path; home.delete(id); return true; }
   return {
-    get size() { return home.size; },
+    get size() { return home.size; }, get pending() { return want.size; },
     update(dt) {
-      wait -= dt; if (wait > 0) return; wait = .3; const all = sim.state.get('missions') || {}; let m = null, step = 0;
-      for (const q of missions) if (all[q.id]?.status === 'active') { m = q; step = all[q.id].step | 0; break; }
-      const k = m ? m.id + ':' + step : ''; if (k === key && !set.size) return; const want = {};
-      if (m) for (let i = 0; i <= Math.min(step, m.steps.length - 1); i++) Object.assign(want, m.steps[i].stage || {});
-      if (k !== key) { key = k; for (const id of [...home.keys()]) if (!want[id]) restore(id); for (const id in want) { const s = String(want[id]); if (set.get(id) !== s && home.get(id)?.now !== s) set.set(id, s); } }
-      for (const [id, s] of set) if (put(id, want[id] || [])) { home.get(id).now = s; set.delete(id); } // someone on a floor that is not built yet arrives when it is
+      wait -= dt; if (wait > 0) return; wait = .3; const run = sim.missions.impl?.active; const m = (run && missions.find((q) => q.id === run.id)) || null, step = run?.index | 0;
+      const k = m ? m.id + ':' + step : ''; if (k !== key) {
+        key = k; const now = {}; if (m) for (let i = 0; i <= Math.min(step, m.steps.length - 1); i++) Object.assign(now, m.steps[i].stage || {});
+        want.clear(); for (const id of home.keys()) if (!(id in now)) want.set(id, 'home'); for (const id in now) if (home.get(id)?.now !== String(now[id])) want.set(id, now[id]);
+      }
+      for (const [id, w] of want) if (w === 'home' ? back(id) : put(id, w)) { if (w !== 'home') home.get(id).now = String(w); want.delete(id); }
     },
   };
 }

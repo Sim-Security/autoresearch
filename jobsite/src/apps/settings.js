@@ -17,7 +17,8 @@ const CSS = `
 .app-settings .ui-range input{touch-action:pan-y}
 .app-settings .st-btns{display:flex;flex-wrap:wrap;gap:8px}.app-settings .st-btns .btn{flex:1 1 130px;border-radius:4px;padding:10px 12px}
 .app-settings .st-red{box-shadow:inset 0 0 0 2px var(--red);background:var(--paper);color:var(--red)}
-.app-settings .st-spec{border:1px solid var(--line);padding:10px 12px;display:grid;gap:4px;max-height:132px;overflow:hidden}
+.app-settings .ui-seg button{padding:6px 4px}
+.app-settings .st-spec{border:1px solid var(--line);padding:10px 12px;display:grid;gap:4px;font-size:16px}
 .app-settings .st-spec b{font:700 1.45em/1.05 var(--head)}
 .app-settings .st-tab{border-collapse:collapse;width:100%;font-size:15px}.app-settings .st-tab td,.app-settings .st-tab th{padding:7px 8px 7px 0;border-top:1px solid var(--line);text-align:left;vertical-align:top;line-height:1.3}.app-settings .st-tab tr:first-child>*{border-top:0}.app-settings .st-tab th{font-weight:500;color:var(--ink-2);width:38%}.app-settings .st-tab td{font-weight:600}
 .app-settings .st-phone{display:block;width:100%;max-width:330px;height:auto;margin:0 auto}
@@ -31,7 +32,7 @@ const CSS = `
 `;
 const pct = (v) => Math.round(v * 100) + '%';
 const QUAL = { auto: 'Picks a level that suits this device', low: 'Softest picture, coolest phone, longest battery', medium: 'Sharper edges and closer shadows', high: 'For recent phones and computers. Uses the most battery' };
-const RULES = { ca: [['Duct size', '900 x 450 mm'], ['Wind', '32 km/h, 6 °C'], ['Money kept back', 'Holdback, 10%'], ['Contracts', 'CCDC forms'], ['Safety law', 'Provincial OHS rules']], us: [['Duct size', '36 x 18 in'], ['Wind', '20 mph, 43 °F'], ['Money kept back', 'Retainage, 10%'], ['Contracts', 'AIA forms'], ['Safety law', 'OSHA rules']] };
+const RULES = { ca: [['Duct size', '1000 x 400 mm'], ['Wind', '32 km/h, 6 °C'], ['Money kept back', 'Holdback, 10%'], ['Contracts', 'CCDC forms'], ['Safety law', 'Provincial OHS rules']], us: [['Duct size', '40 x 16 in'], ['Wind', '20 mph, 43 °F'], ['Money kept back', 'Retainage, 10%'], ['Contracts', 'AIA forms'], ['Safety law', 'OSHA rules']] };
 
 function mount(el, { sim, tools }) {
   const { h, icon } = sim.ui, S = (k, d) => sim.state.get('settings.' + k, d), put = (k, v) => sim.state.set('settings.' + k, v), offs = []; let timer = 0;
@@ -72,8 +73,8 @@ function mount(el, { sim, tools }) {
   const region = sec('Where you build', null, block('Units, contracts and rules', 'Screens that are already open change the next time you open them', seg('Region', [['ca', 'Canada'], ['us', 'United States']], S('region', 'ca'), (v) => { put('region', v); drawRules(); }), rules));
 
   // ---- reading
-  const spec = h('div', { class: 'st-spec' }, h('b', null, 'Level 4 corridor ceiling'), h('span', null, 'The main supply duct, the sanitary drain and the cable tray all want the same 1.2 m.')); const drawSpec = () => { spec.style.fontSize = Math.round(16 * S('textSize', 1) / (document.body.classList.contains('ts-zoom') ? S('textSize', 1) : 1)) + 'px'; };
-  const reading = sec('Text', null, block('Text size', null, seg('Text size', [['0.9', 'Small'], ['1', 'Normal'], ['1.15', 'Large'], ['1.3', 'Largest']], String(S('textSize', 1)), (v) => { put('textSize', +v); drawSpec(); }), spec));
+  const spec = h('div', { class: 'st-spec' }, h('b', null, 'Level 4 corridor ceiling'), h('span', null, 'The main supply duct, the sanitary drain and the cable tray all want the same 1.2 m.'));
+  const reading = sec('Text', null, block('Text size', null, seg('Text size', [['0.9', 'Small'], ['1', 'Normal'], ['1.15', 'Large'], ['1.3', 'Largest']], String(S('textSize', 1)), (v) => { put('textSize', +v); }), spec));
 
   // ---- save
   const where = h('div', { class: 'st-where' }), undoBox = h('div'); const row = (ok, t) => h('div', null, h('span', { class: ok ? 'yes' : 'no' }, icon(ok ? 'check' : 'minus', 24)), h('span', null, t));
@@ -84,7 +85,8 @@ function mount(el, { sim, tools }) {
     where.replaceChildren(row(canStore, canStore ? 'Saved on this device as you play.' : 'This browser does not let the page save. Copy a save code before you leave.'), row(st === 'on' && !!c?.lastSync, text));
     const b = c?.readBackup?.(); undoBox.replaceChildren(b ? block('Go back to the save you had', `${{ import: 'Replaced by a save code', reset: 'Cleared', cloud: 'Merged with your account' }[b.why] || 'Replaced'} ${ago(b.at)}. ${sum(b.save)}`, h('div', { class: 'st-btns' }, btn('Bring it back', async () => { if (await sim.ui.confirm('Bring back the earlier save?', 'It replaces the save you have now.', 'Bring it back')) { sim.cloud.dropBackup(); swap(b.save); } }))) : '');
   }
-  const sum = (s) => `${s.role ? ROLES[s.role]?.name || 'Career' : 'No role yet'}, day ${s.time?.day || 1}, ${jobsDone(s)} jobs done, ${Object.keys(s.found || {}).length} finds, ${s.xp?.total || 0} XP.`;
+  const many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const sum = (s) => `${s.role ? ROLES[s.role]?.name || 'Career' : 'No role yet'}, day ${s.time?.day || 1}, ${many(jobsDone(s), 'job')} done, ${many(Object.keys(s.found || {}).length, 'find')}, ${s.xp?.total || 0} XP.`;
   const swap = (save) => { sim.state.load(save); sim.state.flush(); location.reload(); };
   async function exportCode() {
     sim.state.flush(); const code = await packSave(sim.state.data); const ta = h('textarea', { class: 'st-code', readonly: true, 'aria-label': 'Save code', onFocus: (e) => e.target.select() }); ta.value = code; const msg = h('div', { class: 'st-msg', role: 'status' });
@@ -106,7 +108,7 @@ function mount(el, { sim, tools }) {
   const about = sec('About', null, title, h('div', { class: 'st-row' }, h('p', null, 'A training game. Riverbend General Hospital, its companies and its people are invented, and so are the figures.'), h('p', null, 'Use it to learn how a site works, then follow your own project documents and the rules where you build.')));
 
   el.append(h('div', { class: 'st' }, h('div', { class: 'st-col' }, controls, picture, sound), h('div', { class: 'st-col' }, region, reading, save, about)));
-  drawLive(); drawFs(); drawPhone(); drawRules(); drawSpec(); drawWhere(); timer = setInterval(() => { drawLive(); drawWhere(); }, 5000); if (sim.cloud) offs.push(sim.cloud.on(drawWhere)); const onFs = () => drawFs(); document.addEventListener('fullscreenchange', onFs); offs.push(() => document.removeEventListener('fullscreenchange', onFs));
+  drawLive(); drawFs(); drawPhone(); drawRules(); drawWhere(); timer = setInterval(() => { drawLive(); drawWhere(); }, 5000); if (sim.cloud) offs.push(sim.cloud.on(drawWhere)); const onFs = () => drawFs(); document.addEventListener('fullscreenchange', onFs); offs.push(() => document.removeEventListener('fullscreenchange', onFs));
   tools?.replaceChildren(); return { exportCode, importCode, unmount() { clearInterval(timer); offs.forEach((f) => f()); } };
 }
 

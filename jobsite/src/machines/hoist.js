@@ -93,7 +93,7 @@ function createHoist(sim) {
   const sound = (name, o) => sim.audio.play(name === 'bell' ? 'hoist-bell' : name, { at: P.set(CAR.x, S.y + 1.2, CAR.z), ...o });
   function service() { // between calls the operator keeps working: people up, empties down
     if (S.manual || S.fault || S.queue.length || S.phase !== 'open' || S.aboard || sim.machines.active) { return; } const q = pl.pos, close = Math.abs(q.y - S.y) < 1 && Math.hypot(q.x - 16.4, q.z - (S.at === 'l1' ? 38.4 : 35.8)) < 6.5; if (close) { S.idle = Math.min(S.idle, wait - 7); return; }
-    if (S.idle < wait) return; wait = 13 + rand() * 12; const up = ['l6', 'l4', 'l5', 'l3', 'l6', 'l4']; call(S.at === 'l1' ? up[rand() * up.length | 0] : rand() < .72 ? 'l1' : up[rand() * up.length | 0], { auto: true }); S.byPlayer = false;
+    if (S.idle < wait) return; wait = 13 + rand() * 12; const up = ['l6', 'l4', 'l5', 'l3', 'l6', 'l4']; call(S.at === 'l1' ? (rand() < .4 && api.fetch?.()) || up[rand() * up.length | 0] : rand() < .72 ? 'l1' : (rand() < .6 && api.fetch?.()) || up[rand() * up.length | 0], { auto: true }); S.byPlayer = false;
   }
   const gateFix = () => { const gates = F()?.gates; if (!gates) return; for (const [id, g] of gates) { if (S.fault?.at === id) { if (Math.abs(g.want - FAULT_LIFT) > .01) g.want = FAULT_LIFT; } else if (g.want > 0 && !(S.at === id && S.phase === 'open') && g.car) g.want = 0; } };
   const lang = (id) => (id ? id.toUpperCase() : '');
@@ -122,7 +122,7 @@ function createHoist(sim) {
   }
   function startFault(at = 'l4') { S.fault = { at, t0: sim.elapsed }; S.queue.length = 0; prop.visible = at === 'l4'; if (S.phase === 'open' && S.at === at) reset('l1'); return S.fault; }
   function clearFault() { const f = S.fault; if (!f) return; S.fault = null; prop.visible = false; S.dead = ''; const g = F()?.gates?.get(f.at); if (g) g.want = S.at === f.at && S.phase === 'open' ? 1 : 0; sound('gate'); }
-  function reset(id = 'l1', o = {}) { const rider = S.aboard ? pl.pos.clone().sub(P2.set(0, S.y, 0)) : null; if (S.at) setGate(S.at, false); S.y = Y(id); S.v = 0; S.queue.length = 0; S.at = id; S.phase = o.shut ? 'closed' : 'open'; S.open = o.shut ? 0 : 1; S.base = id === 'l1' ? S.open : 0; S.idle = 0; S.dead = ''; if (!o.shut) setGate(id, true); shownY = shownO = shownB = null; place(); if (rider) pl.teleport(rider.x, S.y + .04, rider.z, pl.yaw, pl.pitch); }
+  function reset(id = 'l1', o = {}) { const rider = S.aboard ? pl.pos.clone().sub(P2.set(0, S.y, 0)) : null; if (S.at) setGate(S.at, false); S.y = Y(id); S.v = 0; S.queue.length = 0; S.at = id; S.phase = o.shut ? 'closed' : 'open'; S.open = o.shut ? 0 : 1; S.base = id === 'l1' ? S.open : 0; S.idle = 0; S.dead = ''; if (!o.shut) { setGate(id, true); sim.bus.emit('hoist:arrive', { level: id, aboard: !!rider, reset: true }); } shownY = shownO = shownB = null; place(); if (rider) pl.teleport(rider.x, S.y + .04, rider.z, pl.yaw, pl.pitch); }
 
   const api = { S, zone: null, parts, car, call, press, reset, startFault, clearFault, broken, near, riders, weigh, CAR, FLOORS, get y() { return S.y; }, get level() { return S.at; }, get aboard() { return S.aboard; }, get moving() { return S.v !== 0; }, fixed, update, sound };
   const ui = createHoistUi(sim, api); api.ui = ui; api.machine = createHoistTasks(sim, api); place(); return api;

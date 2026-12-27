@@ -108,6 +108,7 @@ test('both modules register everything they hold', () => Promise.all(['glossary'
 // Everything below grows stricter by itself as the other content files arrive.
 const files = readdirSync(SRC + 'content').filter((f) => f.endsWith('.js')), has = (f) => files.includes(f + '.js');
 const walk = (dir) => readdirSync(dir).flatMap((f) => (statSync(dir + f).isDirectory() ? walk(dir + f + '/') : f.endsWith('.js') ? [dir + f] : []));
+globalThis.document ??= quiet(); // some content files add their style sheet when they start
 async function allContent() {
   const sim = fakeSim(), broken = [];
   // Topics that live in the apps: read from the source, because the apps themselves need a browser.
@@ -139,11 +140,16 @@ test('chosen topic ids are spelled like the project spells them', () => {
   for (const [id, chain] of Object.entries(TOPIC_FALLBACK)) assert.match(chain.at(-1), /^(trade|role)-/, `${id} must end on a trade or role page`);
 });
 
-test('question ids used elsewhere exist', () => {
-  const known = new Set(QUIZZES.map((q) => q.id)), src = walk(SRC).map((f) => [f.slice(SRC.length), readFileSync(f, 'utf8')]);
-  const own = new Set(src.flatMap(([, s]) => [...s.matchAll(/id:\s*'(q-[a-z0-9-]+)'/g)].map((m) => m[1])));
+test('question ids used elsewhere exist', async (t) => {
+  const known = new Set(QUIZZES.map((q) => q.id)), src = walk(SRC).filter((f) => !/content\/quizzes\.js$/.test(f)).map((f) => [f.slice(SRC.length), readFileSync(f, 'utf8')]);
+  // A definition is an id followed by its topic. A plain list of ids is a reference.
+  const own = new Set(src.flatMap(([, s]) => [...s.matchAll(/(?:id:\s*|\[)'(q-[a-z0-9-]+)'\s*,\s*(?:topic:|'(?:trade|role|machine|process|doc|system|safety|quality|schedule|cost|contract)-)/g)].map((m) => m[1])));
   for (const id of own) assert.ok(!known.has(id), `${id} is defined twice`);
-  // Other files use q-something for buttons as well, so only missions, dialogues and systems are read as references.
-  const lost = src.filter(([f]) => /^(content|systems|characters)\//.test(f)).flatMap(([f, s]) => [...s.matchAll(/'(q-[a-z0-9-]+)'/g)].filter((m) => !known.has(m[1]) && !own.has(m[1])).map((m) => `${f}: ${m[1]}`));
+  const { sim } = await allContent(); for (const id of sim.knowledge.quiz.keys()) known.add(id);
+  // Apps use q-something for buttons as well, so only missions, dialogues and systems are read as references.
+  // missions_safety_hse.js waits for missions_safety.js, which registers its questions.
+  const early = (f) => { const parent = f.match(/^content\/(missions_[a-z]+)_/)?.[1]; return parent && !has(parent); }, skipped = src.filter(([f]) => early(f)).map(([f]) => f);
+  if (skipped.length) t.diagnostic(`not checked yet: ${skipped.join(', ')}`);
+  const lost = src.filter(([f]) => /^(content|systems|characters)\//.test(f) && !early(f)).flatMap(([f, s]) => [...s.matchAll(/'(q-[a-z0-9-]*[a-z0-9])'/g)].filter((m) => !known.has(m[1]) && !own.has(m[1])).map((m) => `${f}: ${m[1]}`));
   assert.deepEqual(lost, []);
 });

@@ -1,27 +1,37 @@
-// Office missions: Project Coordinator (8) and Project Manager (8). The stories live in missions_office_pc.js and missions_office_pm.js.
-// This file registers them, together with their conversations, a few quiz questions, and safety nets for things another module may not have loaded.
+// Office missions: Project Coordinator (8) and Project Manager (8). The stories and their conversations live in missions_office_pc.js and missions_office_pm.js.
+import { SITE } from '../config.js';
 import PC from './missions_office_pc.js';
 import PM from './missions_office_pm.js';
-import { QUIZ, TOPICS } from './missions_office_learn.js';
+import { QUIZ } from './missions_office_learn.js';
 
 export const MISSIONS = [...PC.missions, ...PM.missions];
-export const TALKS = [...PC.talks, ...PM.talks];
+export const TALKS = [...PC.talks, ...PM.talks]; // [id, dialogue]
 
-// People these stories need who are not built into a floor. characters/crew.js normally places them; if it did not load, a mission would have nobody to talk to.
-const CAST = [
-  { id: 'pm-dana', name: 'Dana Whitlock', trade: 'gc', role: 'Project manager', at: [79.5, .45, 50.4], yaw: 200, anim: 'tablet', look: { hat: '#ffffff', gender: 'f' } },
-  { id: 'pc-jun', name: 'Jun Park', trade: 'gc', role: 'Project coordinator', at: [84.6, .45, 50.6], yaw: 160, anim: 'tablet', look: { hat: '#ffffff' } },
-];
-function ensureCast(sim) { for (const c of CAST) if (!sim.npc.get(c.id)) sim.npc.spawn({ ...c, look: { ...c.look } }); }
+// Dana and Jun have a desk in the site office. A mission that meets them there lists them in `desk`. Whoever is somewhere else on site comes in for it and goes back afterwards,
+// but never while the player is looking. Someone who is in the office already stays where they are.
+const DESK = { 'pm-dana': [79.5, .45, 50.4, 200], 'pc-jun': [84.6, .45, 50.6, 170] };
+export function createDesks(sim) {
+  const away = new Map(); let ids = [], t = 0; const [x0, z0, x1, z1] = SITE.trailers;
+  const seen = (x, y, z) => { const p = sim.player.pos, f = sim.player.forward, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); return Math.abs(y - p.y) < 4 && d < 40 && (d < 3 || (dx * f.x + dz * f.z) / d > .3); };
+  const put = (n, [x, y, z, yaw], path = null) => { if (seen(n.pos.x, n.pos.y, n.pos.z) || seen(x, y, z)) return false; n.path = path; n.dest = null; n.pos.set(x, y, z); n.yaw = yaw; n.settled = false; n.zoneOf = undefined; return true; };
+  return {
+    want(list = []) { ids = list.filter((id) => DESK[id]); }, get away() { return [...away.keys()]; },
+    update(dt) {
+      if ((t -= dt) > 0) return; t = .3;
+      for (const id of ids) { const n = sim.npc.get(id); if (!n || n.hidden || away.has(id)) continue; const { x, y, z } = n.pos; if (x > x0 && x < x1 && z > z0 && z < z1) continue; const home = { at: [x, y, z, n.yaw], path: n.path }; if (put(n, DESK[id])) away.set(id, home); }
+      for (const [id, h] of away) if (!ids.includes(id)) { const n = sim.npc.get(id); if (!n || put(n, h.at, h.path)) away.delete(id); }
+    },
+  };
+}
 
+let desks = null;
 export default {
   id: 'missions-office',
   init(sim) {
-    const { knowledge } = sim;
-    for (const t of TOPICS) if (!knowledge.topics.has(t.id)) knowledge.addTopic(t);
-    for (const q of QUIZ) if (!knowledge.quiz.has(q.id)) knowledge.addQuiz(q);
+    for (const q of QUIZ) if (!sim.knowledge.quiz.has(q.id)) sim.knowledge.addQuiz(q);
     for (const [id, d] of TALKS) sim.npc.addDialogue(id, d);
     for (const m of MISSIONS) sim.missions.add(m);
-    sim.bus.on('boot:ready', () => ensureCast(sim)); // by now every module has had its chance
+    desks = createDesks(sim); const ours = new Set(MISSIONS); sim.bus.on('mission:step', (p) => desks.want(ours.has(p.mission) ? p.mission.desk : [])); for (const e of ['mission:done', 'mission:leave']) sim.bus.on(e, () => desks.want());
   },
+  update(dt) { desks?.update(dt); },
 };

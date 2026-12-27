@@ -62,6 +62,9 @@ export function crewTree(trade, c = CREW[trade]) {
 // Kestrel Vale's own team, the owner and the designers: their words belong to dialogues_leads.js
 const LEAD = /^(pm|super|asuper|fc|pc|hse|qc|vdc|sched|me-coord|layout|firstaid|owner|icp|arch|eng|struct|insp|cx)-/;
 
+// A mission borrows a person by putting its own conversation in n.dialogue for a while (systems/missions.js). That one is not ours to add to; the person is looked at again once it is over.
+const lent = (sim, id) => !!id && (/^m[a-z]-/.test(id) || !!sim.missions?.active?.step?.dialogue && sim.missions.active.step.dialogue === id);
+
 /** A zone may give a foreperson a conversation about the thing in front of them. Keep it, and open the way to the rest from there. */
 function join(own, tree) {
   const nodes = {}, to = (o) => ({ ...o, to: o.to && 't:' + o.to }); for (const [k, v] of Object.entries(own.nodes)) nodes[k] = v;
@@ -75,18 +78,19 @@ export default {
   init(sim) {
     this.trees = {}; for (const [id, p] of Object.entries(PEOPLE)) { const t = treeOf(id, p); this.trees[id] = t; sim.npc.addDialogue(id, t); }
     for (const t of Object.keys(CREW)) sim.npc.addDialogue('crew-' + t, crewTree(t));
-    const met = new Map(), voice = new WeakMap(), count = {}; let T = 0;
+    const met = new WeakSet(), voice = new WeakMap(), count = {}; let T = 0;
     // Somebody new on site: zones are built when the player first gets close, so people keep arriving
     const arrive = (n) => {
-      const p = PEOPLE[n.id], crew = CREW[n.trade], given = n.dialogue; met.set(n, 1);
-      if (p && given && given !== n.id) { const own = sim.npc.dialogues.get(given); if (own?.nodes && !own.joined) sim.npc.addDialogue(given, join(own, this.trees[n.id])); }
-      else if (!p && crew && !given && n.id && !LEAD.test(n.id) && !sim.npc.dialogues.has(n.id)) { const i = count[n.trade] = (count[n.trade] ?? -1) + 1; if (i % 2 === 0) sim.npc.addDialogue(n.id, sim.npc.dialogues.get('crew-' + n.trade)); } // every other worker keeps the small talk in npc.js, so two neighbours do not say the same thing
+      const p = PEOPLE[n.id], crew = CREW[n.trade], given = n.dialogue; if (lent(sim, given)) return; met.add(n);
+      if (p && given && given !== n.id) { const own = sim.npc.dialogues.get(given); if (own?.nodes && !own.joined) sim.npc.dialogues.set(given, join(own, this.trees[n.id])); }
+      else if (!p && crew && !given && n.id && !LEAD.test(n.id) && !sim.npc.dialogues.has(n.id)) { const i = count[n.trade] = (count[n.trade] ?? -1) + 1; if (i % 2 === 0) sim.npc.dialogues.set(n.id, sim.npc.dialogues.get('crew-' + n.trade)); } // every other worker keeps the small talk in npc.js, so two neighbours do not say the same thing
       const more = p?.bark || (LEAD.test(n.id || '') ? null : crew?.bark); if (more) { const o = [...n.id || n.trade].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7); voice.set(n, { list: more, i: o % more.length, own: n.talkLine, now: n.talkLine, at: n.barkAt || 0 }); if (!n.talkLine) this.next(n, voice.get(n)); }
     };
     // Their own line first, then the others in turn. A line set by somebody else (a mission, an event) is respected and becomes the new first line.
     this.next = (n, v) => { v.i = (v.i + 1) % (v.list.length + (v.own ? 1 : 0)); n.talkLine = v.now = v.i < v.list.length ? v.list[v.i] : v.own; };
     this.update = (dt) => {
-      if ((T -= dt) > 0) return; T = 1; const list = sim.npc.list; if (list.length !== met.size) for (const n of list) if (!met.has(n)) arrive(n);
+      const list = sim.npc.list; for (const n of list) if (!met.has(n)) arrive(n); // every frame, so that a new person is greeted before a mission borrows them
+      if ((T -= dt) > 0) return; T = 1;
       for (const n of list) { const v = voice.get(n); if (!v) continue; if (n.talkLine !== v.now) { v.own = v.now = n.talkLine; v.at = n.barkAt; } else if (n.barkAt !== v.at) { v.at = n.barkAt; this.next(n, v); } }
     };
     this.arrive = arrive; for (const n of sim.npc.list) arrive(n);

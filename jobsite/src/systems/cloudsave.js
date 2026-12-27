@@ -123,7 +123,7 @@ export default {
     const quiet = () => new Promise((r) => { const t = setInterval(() => { if (!sim.ui.blocking && sim.ready && sim.input?.mode !== 'machine') { clearInterval(t); r(); } }, 700); });
     async function offer(cloud, fresh) {
       await quiet(); const s = cloud.data; setStatus('paused');
-      const yes = await sim.ui.confirm('Your earlier career is here', `It took a while to arrive. It has ${jobsDone(s)} finished jobs, ${Object.keys(s.found || {}).length} finds and ${s.xp?.total || 0} XP. What you did just now is added to it.`, 'Load it', 'Not now');
+      const yes = await sim.ui.confirm('Your earlier career is here', `It took a while to arrive. Finished jobs: ${jobsDone(s)}. Finds: ${Object.keys(s.found || {}).length}. Experience: ${s.xp?.total || 0}. What you did just now is added to it.`, 'Load it', 'Not now');
       if (!yes) return; api.backup('cloud'); state.load(fresh); state.flush(); remember(cloud.rev, 0); location.reload();
     }
     const later = async (snap) => {

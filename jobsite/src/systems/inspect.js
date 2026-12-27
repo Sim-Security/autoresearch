@@ -6,6 +6,7 @@
 //   report(id) backcheck(id)               one sheet directly
 //   progress(zoneId?, role?)               {found, total, known}. zoneId null = whole site. known false = that floor has not been loaded yet and has no list
 //   log()                                  found items, newest first: [{id, d, f, no, at, crew}]
+//   areas() here()                         counts per area, and the area the player is standing in
 //   photo(id) track(id|null) status(id) isNear(id)
 // An item may carry repaired(sim): called once when the trade has really fixed it, so a zone can change the model.
 import * as THREE from '../../vendor/three.js';
@@ -33,6 +34,8 @@ const homes = new Map();
 function home(d) { let z = homes.get(d.id); if (z) return z; z = d.zone; if (!LEVELS[z]) { const at = locate(...d.at); if (at.code !== 'site' && (z === 'structure' || z === 'facade' || !z)) z = at.code; } homes.set(d.id, z); return z; }
 function* everything() { for (const d of S.inspect.items.values()) yield d; for (const d of catalog.values()) if (!S.inspect.items.has(d.id)) yield d; }
 function progress(zone, role) { let f = 0, n = 0; const F = found(); for (const d of everything()) { if (zone && home(d) !== zone) continue; if (role && d.roles?.length && !d.roles.includes(role)) continue; n++; if (F[d.id]) f++; } return { found: f, total: n, known: n > 0 }; }
+// Counts per area for the walk sheets: Map area -> {found, total, cats: {category: [found, total]}}
+function areas() { const m = new Map(), F = found(); for (const d of everything()) { const z = home(d); let o = m.get(z); if (!o) m.set(z, o = { found: 0, total: 0, cats: {} }); const c = o.cats[d.category] ||= [0, 0]; o.total++; c[1]++; if (F[d.id]) { o.found++; c[0]++; } } return m; }
 // Floors are built only when somebody walks onto them, so read the finding lists of loaded world modules up front. The app can then show honest totals.
 async function readCatalog() { for (const m of MODULES) if (m.path.startsWith('./world/') && S.modules.has(m.id)) { try { const mod = await import('.' + m.path); for (const d of mod.DEFICIENCIES || []) if (!catalog.has(d.id)) catalog.set(d.id, { zone: m.id, ...d }); } catch { /* the module already failed at boot and was reported there */ } } S.bus.emit('inspect:catalog'); }
 
@@ -231,9 +234,9 @@ export default {
   id: 'inspect',
   init(sim) {
     S = sim; shotCam = new THREE.PerspectiveCamera(40, 4 / 3, .06, 400); build(); tags = createTags();
-    const api = { raise, lower, toggle, get up() { return up; }, shoot, find: (x, y) => find(x, y)?.id || null, open: openItem, report: (id) => { const d = S.inspect.items.get(id); return d ? reportSheet(d, takePhoto(d)) : null; }, backcheck: (id) => { const d = item(id); return d && found()[id] ? backSheet(d) : null; }, progress, photo, track, isNear, item, home, status: (id) => found()[id]?.st || null, hint: startHint,
+    const api = { raise, lower, toggle, get up() { return up; }, shoot, find: (x, y) => find(x, y)?.id || null, open: openItem, report: (id) => { const d = S.inspect.items.get(id); return d ? reportSheet(d, takePhoto(d)) : null; }, backcheck: (id) => { const d = item(id); return d && found()[id] ? backSheet(d) : null; }, progress, photo, track, isNear, item, home, status: (id) => found()[id]?.st || null, hint: startHint, areas, here: () => zoneHere(),
       log: () => { const F = found(); return Object.keys(F).map((id) => ({ id, d: item(id), f: F[id], no: noOf(F[id]) })).filter((o) => o.d).map((o) => ({ ...o, at: locate(...o.d.at), crew: crewOf(o.d.trade) })).sort((a, b) => b.no - a.no); } };
-    sim.inspect.impl = api; for (const k of ['raise', 'lower', 'toggle', 'shoot', 'report', 'backcheck', 'progress', 'photo', 'track', 'isNear', 'log', 'status', 'home']) sim.inspect[k] = api[k]; sim.inspect.lookup = item; sim.inspect.open = openItem;
+    sim.inspect.impl = api; for (const k of ['raise', 'lower', 'toggle', 'shoot', 'report', 'backcheck', 'progress', 'photo', 'track', 'isNear', 'log', 'status', 'home', 'areas', 'here']) sim.inspect[k] = api[k]; sim.inspect.lookup = item; sim.inspect.open = openItem;
     sim.bus.on('input:inspect', () => { if (!sim.ui.blocking) toggle(); }); sim.bus.on('input:back', () => { if (up && !blockedLast && !sim.ui.blocking) lower(); }); sim.bus.on('app:open', lower); sim.bus.on('machine:enter', lower); sim.bus.on('input:mode', ({ mode }) => { if (mode !== 'walk') lower(); });
     sim.input.onTap((p) => { if (!up || sim.ui.blocking) return false; shoot(p.x, p.y); return true; }); sim.bus.on('zone:enter', () => { offered.t = 0; if (up) where(); }); sim.bus.on('boot:ready', readCatalog);
     sim.interact.add({ id: 'insp-back', at: nearReady, r: 4.2, fov: .8, priority: -.4, label: 'Check the repair', icon: 'check', when: () => !!nearest && !up, use: () => backSheet(item(nearest)) });

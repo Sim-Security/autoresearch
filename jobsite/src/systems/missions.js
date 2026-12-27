@@ -36,7 +36,7 @@ function createRunner(sim) {
     const v = look(); if (v) return v; if (st.gone) return null; const list = sim.zones.list.filter((z) => !z.built && z.build); if (!list.length) { st.gone = true; return null; }
     const want = st.step.zone || (hint && list.find((z) => hint.startsWith(z.id + '-'))?.id) || cur.m.zone, z = list.find((q) => q.id === want) || list[0]; sim.zones.ensure(z); return look() || null;
   }
-  const auto = (why) => { note(why + ' Ticked off.'); if (!cur.daily) ui.toast('That step is not possible today, so it was ticked off.', { icon: 'check' }); finish(null, 'Not possible today', { auto: true }); };
+  const auto = (why) => { note(why + ' Ticked off.'); if (!cur.daily && !cur.told) { cur.told = true; ui.toast('That step is not possible today, so it was ticked off.', { icon: 'check' }); } finish(null, 'Not possible today', { auto: true }); };
 
   // ---- step types --------------------------------------------------------------------------------------
   const itemsOf = (s) => (s.ids ? s.ids.map((id) => sim.inspect.get(id)).filter(Boolean) : sim.inspect.list((d) => (!s.zone || d.zone === s.zone || locate(...d.at).code === s.zone) && (!s.category || d.category === s.category) && (!s.kind || d.kind === s.kind) && (!s.roles || s.roles.some((r) => d.roles?.includes(r)))));
@@ -152,7 +152,7 @@ function createRunner(sim) {
     const mine = st; publish(); bus.emit('mission:step', payload()); if (st !== mine) return; d.begin?.(); if (st === mine && !st.done) publish();
   }
   function finish(sc = null, text = '', extra = {}) {
-    if (!cur || !st || st.done) return; st.done = true; H[st.step.type]?.end?.(); const s = st.step, d = H[s.type]; cur.res[cur.i] = { t: s.text || (typeof d?.text === 'function' ? d.text(s) : d?.text) || '', type: s.type, score: sc == null ? null : Math.round(Math.max(0, Math.min(100, sc))), note: text || '', ...(extra || {}) };
+    if (!cur || !st || st.done) return; st.done = true; H[st.step.type]?.end?.(); const s = st.step, d = H[s.type]; cur.res[cur.i] = { t: (d?.dialog && s.title) || s.text || (typeof d?.text === 'function' ? d.text(s) : d?.text) || '', type: s.type, score: sc == null ? null : Math.round(Math.max(0, Math.min(100, sc))), note: text || '', ...(extra || {}) };
     const m = open; if (m && st.shown) { open = null; m.close(null); } if (!d?.dialog && !extra?.auto) sim.audio.play('good'); if (cur.i + 1 < cur.m.steps.length) begin(cur.i + 1); else { st = null; publish(); cur.daily ? endBeat() : whenFree(debrief); }
   }
   function skip() { if (!cur || !st) return false; note('skipped by the player.'); waiting = null; finish(0, 'Skipped', { skipped: true }); return true; }
@@ -199,7 +199,7 @@ function createRunner(sim) {
     const k0 = cur.kpi0, log = (score()?.log || []).slice(0, Math.max(0, (score()?.log.length || 0) - (cur.seenLog < 80 ? cur.seenLog : 0))).filter((e) => e.t >= cur.logAt), kpis = (score()?.KPIS || []).map((k) => { const to = state.get('kpi.' + k.id), from = k0[k.id] ?? to, d = Math.round((to - from) * 10) / 10, mine = log.filter((e) => e.key === k.id && Math.sign(e.delta) === Math.sign(d)).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))[0]; return { ...k, from, to, delta: d, why: mine?.reason }; }).filter((k) => k.delta);
     const d = m.debrief, words = typeof d === 'function' ? d({ score: sc, stars, steps: res }) : d && typeof d === 'object' ? d[stars] ?? (sc >= 70 ? d.good : d.poor ?? d.mixed) ?? d.good ?? '' : d || '', verdict = ['Get help', 'It holds', 'Solid work', 'By the book'][stars], done = { id: m.id, title: m.title, role: m.role, score: sc, stars, first, daily: false };
     const todo = [...topics(m)].sort((a, b) => !!state.get('learned')?.[a.id] - !!state.get('learned')?.[b.id]).slice(0, 3), up = next(m.role), nxt = up && up !== m ? up : null, tips = res.filter((r) => r.better).slice(0, 3); cur = st = null; publish(); bus.emit('mission:done', done); sim.audio.play(stars ? 'mission-done' : 'fail');
-    ui.sheet({ class: 'ms-dlg ms-debrief', wide: true, body: [block(m, [{ k: 'Score', v: String(sc) }, { k: 'Best', v: String(Math.max(was, sc)) }, { k: 'Experience', v: '+' + xp }]), h('div', { class: 'ms-result' }, score()?.ui.stars(stars, 38), ui.stamp(verdict, stars >= 2 ? 'green' : stars ? 'blue' : 'red')), words && h('p', { class: 'ms-say' }, words),
+    ui.layers.toast.replaceChildren(); ui.sheet({ class: 'ms-dlg ms-debrief', wide: true, body: [block(m, [{ k: 'Score', v: String(sc) }, { k: 'Best', v: String(Math.max(was, sc)) }, { k: 'Experience', v: '+' + xp }]), h('div', { class: 'ms-result' }, score()?.ui.stars(stars, 38), ui.stamp(verdict, stars >= 2 ? 'green' : stars ? 'blue' : 'red')), words && h('p', { class: 'ms-say' }, words),
       h('div', { class: 'sc-sec' }, h('h3', null, 'What you did'), h('ol', { class: 'ms-done' }, res.map((r) => r && h('li', { class: r.skipped ? 'skip' : r.score != null && r.score < 60 ? 'weak' : null }, h('span', null, r.t, r.note && r.note !== r.t && h('small', null, r.note)), h('em', null, r.skipped ? 'Skipped' : r.auto ? 'Not needed' : r.score ?? ''))))),
       tips.length > 0 && h('div', { class: 'sc-sec' }, h('h3', null, 'What would have been stronger'), h('ul', null, tips.map((r) => h('li', null, r.better)))), h('div', { class: 'sc-sec' }, h('h3', null, 'What it did to the job'), kpis.length ? score().ui.kpiTable(kpis) : h('p', null, 'The five numbers did not move. The next crew noticed all the same.')),
       todo.length > 0 && h('div', { class: 'sc-sec' }, h('h3', null, 'What to learn next'), h('div', { class: 'choices' }, todo.map((t) => h('button', { class: 'choice', type: 'button', onClick: (e) => { score()?.learn(t.id); if (ui.apps.get('academy')) ui.apps.open('academy', { topic: t.id }); else e.currentTarget.classList.add('read'); } }, icon('book'), h('span', null, h('b', null, t.title), h('small', null, t.summary || '')))))), skipped > 0 && h('p', { class: 'ms-hint' }, 'You skipped a step. Play it again for the third star.')].filter(Boolean),
@@ -241,9 +241,9 @@ function createRunner(sim) {
 }
 
 const CSS = `
-.ms-dlg h2{font:700 28px/1.06 var(--head);margin:0}.ms-dlg .modal-body{padding-top:16px}
+.ms-dlg h2{font:700 28px/1.06 var(--head);margin:0}.ms-dlg .modal-body{padding-top:16px}.ms-dlg .ui-tb{margin-bottom:12px}
 .ms-who{display:flex;gap:12px;align-items:center;margin:0 0 10px}.ms-who b{font:700 20px/1.1 var(--head);margin-right:8px}.ms-who small{font-size:14px;color:var(--ink-2)}.ms-who h2{margin-top:4px}.ms-hat{flex:none}
-.ms-say{margin:0 0 12px;font-size:17px;line-height:1.45;text-wrap:pretty}.ms-you{margin:0 0 10px;padding-left:12px;border-left:0;color:var(--blue);font-weight:600}.ms-you::before{content:'You: '}
+.ms-say{margin:0 0 12px;font-size:17px;line-height:1.45;text-wrap:pretty}.ms-you{margin:0 0 10px;color:var(--blue);font-weight:600}.ms-you::before{content:'You: '}
 .ms-opts{display:grid;gap:8px}.ms-opts button{display:grid;grid-template-columns:30px 1fr;align-items:center;text-align:left;min-height:52px;padding:9px 12px 10px 8px;border:2px solid var(--ink);border-radius:4px;background:var(--paper);font:600 16px/1.32 var(--body)}
 .ms-opts button::before{content:attr(data-n);font:700 21px/1 var(--head);text-align:center;color:var(--ink-3)}.ms-opts button:active{background:var(--hl)}.ms-opts button:disabled{color:var(--ink-2);border-color:var(--line);cursor:default}
 .ms-opts .ok,.ms-opts .ok:disabled{border-color:var(--green);color:var(--ink);background:#e8f5ec}.ms-opts .no,.ms-opts .no:disabled{border-color:var(--red);text-decoration:line-through;text-decoration-color:var(--red)}

@@ -158,7 +158,7 @@ function lines(k) {
   for (let i = 0; i < 5; i++) for (const s of [0, 1]) { const x = 7.55 + i * 1.23, z = 37.72 + s * 1.0; k.boxMM('ply', x + .01, G - .01, z + .01 * i, x + 1.21, G + .035 + s * .004, z + .98, { ...N, color: ['#a68f70', '#b59c7c', '#8f7b62', '#a08a6d'][(i * 3 + s) % 4], shade: [1, 1] }); }
   k.collider(10.7, G - .02, 38.72, 6.2, .055, 2.0, { surface: 'wood' }); const p = (t, x, z, w, h, o) => k.decal({ text: t, fg: C.orange, px: 130, weight: 800, ...o }, x, G + .046, z, w, h, { ry: -HP });
   p('PEOPLE', 13.3, 38.72, 1.5, .4); p('WAIT HERE', 10.2, 38.72, 1.7, .36); for (const z of [37.8, 39.62]) for (let i = 0; i < 6; i++) k.boxMM('paint', 7.6 + i * 1.02, G + .04, z, 8.3 + i * 1.02, G + .046, z + .07, { ...N, color: C.orange });
-  for (let i = 0; i < 5; i++) { const x = 13.6 + i * 1.75; k.prop('cone', x, G, 41.35 + (i % 2) * .06, { ry: i }); } k.prop('sign-post', 20.6, G, 40.55, { ry: 0, head: 'WALK THIS SIDE', headBg: '#1f7a3d', text: 'Trucks pass on the south. Stay inside the cones.' }); k.prop('sign-post', 12.9, G, 40.75, { ry: -HP, head: 'WALK THIS SIDE', headBg: '#1f7a3d', text: 'Round the hoist, inside the cones.' });
+  for (let i = 0; i < 5; i++) { const x = 13.6 + i * 1.75; k.prop('cone', x, G, 41.35 + (i % 2) * .06, { ry: i }); } k.prop('sign-post', 21.5, G, 41.45, { ry: HP * .8, head: 'WALK THIS SIDE', headBg: '#1f7a3d', text: 'Trucks pass on the south. Stay inside the cones.' }); k.prop('sign-post', 12.7, G, 41.4, { ry: -HP, head: 'WALK THIS SIDE', headBg: '#1f7a3d', text: 'Round the hoist, inside the cones.' });
   board(k);
 }
 // The run sheet: the most argued-over sheet of plywood on site

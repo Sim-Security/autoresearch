@@ -27,19 +27,19 @@ function createBank(sim) {
   function trim() { if (bytes <= budget()) return; for (const [k, e] of [...has].sort((a, b) => a[1].used - b[1].used)) { if (e.def.bus === 'ui' || tick - e.used < 12) continue; has.delete(k); bytes -= e.size; stats.evicted++; if (bytes <= budget() * .85) break; } }
   async function run() {
     let best = null; for (const j of jobs.values()) if (!best || j.pri > best.pri) best = j; if (!best) { busy = false; clearTimeout(quiet); quiet = setTimeout(() => { if (!jobs.size) dropCaches(); }, 25000); return; }
-    jobs.delete(best.key); const t0 = performance.now(); let cost = 0;
-    try { const p = render(best.name, SOUNDS[best.name], best.v, low() ? 32000 : 44100, best.pri >= 3); cost = performance.now() - t0; const b = await p, size = b.length * 4; has.set(best.key, { b, size, used: ++tick, def: SOUNDS[best.name] }); bytes += size; stats.rendered++; stats.ms += performance.now() - t0; stats.longest = +Math.max(stats.longest, cost, slices.longest).toFixed(1); trim(); for (const fn of best.then) fn(b); }
+    jobs.delete(best.key); const t0 = performance.now();
+    try { const p = render(best.name, SOUNDS[best.name], best.v, low() ? 32000 : 44100, best.pri >= 3); const b = await p, size = b.length * 4; has.set(best.key, { b, size, used: ++tick, def: SOUNDS[best.name] }); bytes += size; stats.rendered++; stats.ms += performance.now() - t0; stats.longest = +slices.longest.toFixed(1); trim(); for (const fn of best.then) fn(b); }
     catch (e) { broken.add(best.key); console.warn('[audio] could not make', best.key, e); }
-    next(cost); // give the frame loop room to breathe after a heavy one
+    next();
   }
-  function next(cost = 0) { let hot = false; for (const j of jobs.values()) if (j.pri >= 3) { hot = true; break; } setTimeout(() => idle(run, hot), hot ? 0 : Math.min(250, 20 + cost * 2)); }
+  function next() { let hot = false; for (const j of jobs.values()) if (j.pri >= 3) { hot = true; break; } setTimeout(() => idle(run, hot), hot ? 0 : 30); }
   return {
     stats, able, get mb() { return bytes / 1048576; }, get size() { return has.size; }, get pending() { return jobs.size; },
     get(name, v) { const e = has.get(name + '#' + v); if (e) { e.used = ++tick; return e.b; } return null; },
     // a take that is ready, not the same as last time when there is a choice; -1 if there is none yet
-    pick(name, last) { const n = SOUNDS[name].v; let got = -1, seen = 0; for (let v = 0; v < n; v++) if (has.has(name + '#' + v) && (v !== last || n === 1)) { if (Math.random() * ++seen < 1) got = v; } return got < 0 && last != null && has.has(name + '#' + last) ? last : got; },
+    pick(name, last, odd) { const n = SOUNDS[name].v; let got = -1, seen = 0; for (let v = 0; v < n; v++) if (has.has(name + '#' + v) && (v !== last || n === 1) && (odd == null || v % 2 === odd)) { if (Math.random() * ++seen < 1) got = v; } return got < 0 && last != null && has.has(name + '#' + last) && (odd == null || last % 2 === odd) ? last : got; },
     // ask for the next take not rendered yet. then(buffer) runs when it is ready
-    want(name, pri, then) { if (!able) return false; const n = SOUNDS[name].v; for (let v = 0; v < n; v++) { const key = name + '#' + v; if (has.has(key) || broken.has(key)) continue; let j = jobs.get(key); if (!j) { j = { key, name, v, pri, then: [] }; jobs.set(key, j); } j.pri = Math.max(j.pri, pri); if (then) j.then.push(then); if (!busy) { busy = true; next(); } return true; } return false; },
+    want(name, pri, then, odd) { if (!able) return false; const n = SOUNDS[name].v; for (let v = 0; v < n; v++) { const key = name + '#' + v; if (has.has(key) || broken.has(key) || (odd != null && v % 2 !== odd)) continue; let j = jobs.get(key); if (!j) { j = { key, name, v, pri, then: [] }; jobs.set(key, j); } j.pri = Math.max(j.pri, pri); if (then) j.then.push(then); if (!busy) { busy = true; next(); } return true; } return false; },
   };
 }
 
@@ -122,14 +122,17 @@ export default {
       const loose = def.bus === 'ui' || def.pri >= 5 ? 0 : 1; v.strip = desk.start(s, v, buffer, { delay: o.delay || 0, rate: (o.rate || 1) * (1 + loose * rnd(-.035, .035)), level: v.now * (1 + loose * rnd(-.16, .12)), cut: h.cut, pan: h.pan, wet: h.wet }); voices.add(v); recent[turn++ % 48] = name; return v;
     }
     const norm = (o) => ({ pos: o.pos ?? o.at ?? o.position ?? null, vol: clamp(+(o.volume ?? o.vol ?? o.gain ?? 1) || 0, 0, 3), rate: clamp(+(o.rate ?? 1) || 1, .25, 4), load: o.load, delay: o.delay || 0, pan: o.pan, cut: o.cut, wait: o.wait, og: o.og, oc: o.oc, hold: o.hold });
+    // the person standing at P, so that a voice suits its owner
+    const speaker = () => { let got = null, best = 1; for (const n of sim.npc?.list || []) { const q = n.person?.pos || n.pos; if (!q) continue; const d = Math.abs(q.x - P.x) + Math.abs(q.z - P.z); if (d < best && Math.abs(q.y - P.y) < 2.4) { best = d; got = n; } } return got?.person?.look; };
     function play(raw, opt) {
       try {
         const name = resolve(raw); if (!name || !running()) return null; const def = SOUNDS[name], o = norm(opt || {}); if (!def || def.loop) return hold(name, o); const now = desk.now(), rank = STING[name];
         if (now - (last.get(name) ?? -9) < def.gap) return null; if (rank != null && now - lastSting < (stingRank > 2 ? .9 : .22)) { if (rank <= stingRank) return null; if (stingV?.strip) desk.stop(stingV.strip, .04); } if (o.vol <= 0) return null; // one verdict at a time: the bigger one wins
         if (o.pos && def.bus !== 'ui') { if (!read(o.pos, 0)) o.pos = null; else { const d = Math.hypot(P.x - ear.x, P.y - ear.y, P.z - ear.z); if (typeof o.pos !== 'function' && (d > def.max || def.vol * o.vol * def.ref / Math.max(def.ref, d) < FLOOR)) return null; if (typeof o.pos !== 'function') o.pos = [P.x, P.y, P.z]; } } // copy it: callers reuse their vectors
+        let odd = null; if (name === 'voice' && o.pos) { const l = speaker(); if (l) { odd = l.woman ? 1 : 0; o.rate *= .92 + (l.voice ?? .5) * .16; } }
         last.set(name, now); if (def.bus === 'ui') lastUi = performance.now(); if (name === 'stamp') lastStamp = now; if (rank != null) { lastSting = now; stingRank = rank; }
-        const v = bank.pick(name, take.get(name)); if (v >= 0) { take.set(name, v); if (def.v > 1) bank.want(name, 0); const f = fire(name, def, o, bank.get(name, v)); if (rank != null) stingV = f; return f; }
-        const late = o.wait ?? (def.bus === 'ui' ? .4 : /^step|^land|^jump/.test(name) ? .16 : .7); bank.want(name, def.bus === 'ui' || late < .3 ? 4 : 3, (b) => { if (desk.now() - now <= late) { take.set(name, 0); fire(name, def, o, b); } }); return null;
+        const v = bank.pick(name, take.get(name), odd); if (v >= 0) { take.set(name, v); if (def.v > 1) bank.want(name, 0); const f = fire(name, def, o, bank.get(name, v)); if (rank != null) stingV = f; return f; }
+        const late = o.wait ?? (def.bus === 'ui' ? .4 : /^step|^land|^jump/.test(name) ? .16 : .7); bank.want(name, def.bus === 'ui' || late < .3 ? 4 : 3, (b) => { if (desk.now() - now <= late) { take.set(name, 0); fire(name, def, o, b); } }, odd); return null;
       } catch (e) { sim.fault?.('audio play ' + raw, e); return null; }
     }
 
@@ -179,8 +182,8 @@ export default {
     const setAir = (n, v, cut) => { const L = air[n].L; L.vol += (v - L.vol) * .25; if (L.vol < .001 && v < .001) L.vol = 0; for (const p of L.parts) p.cut = cut; };
     function weather() {
       const w = sim.weather, kph = w ? (ear.y > 6 && w.windAt ? w.windAt(clamp(ear.y, 2, 70)) : w.windKph ?? 12) : 13 + 5 * Math.sin(clock * .31) + 3 * Math.sin(clock * .83), k = leakAt(space, ear.x, ear.z) * (ear.cab ? .3 : 1), cut = clamp(420 * Math.pow(40, k), 300, 17000), high = clamp((ear.y - 3) / 28), rain = w && !w.isSnow ? clamp(w.precip ?? 0) : 0, snow = w?.snowCover > .35 ? .6 : 1;
-      setAir('wind', Math.pow(clamp(kph / 52, 0, 1.4), 1.5) * (.12 + .88 * k) * (1 + .5 * high), cut); setAir('wind-high', clamp((kph - 19) / 38) * k * k * clamp(.12 + high * 1.1), cut);
-      const roof = space === 20 ? .95 : ear.cab ? .8 : space === 5 ? .5 : space < 0 && ear.y > 4 ? .75 : space >= 3 ? .25 * k : 0; setAir('rain-ground', Math.pow(rain, .7) * (space < 0 ? 1 : k * .85), cut); setAir('rain-deck', Math.pow(rain, .7) * roof, space === 20 || ear.cab ? 4200 : Math.max(cut, 1400)); setAir('city', .42 * (.3 + .7 * k) * (.85 + .35 * high) * snow * (workNow < .3 ? .8 : 1), cut * .8 * snow);
+      setAir('wind', Math.pow(clamp(kph / 60, 0, 1.15), 1.5) * (.12 + .88 * k) * (1 + .5 * high), cut); setAir('wind-high', clamp((kph - 19) / 38) * k * k * clamp(.12 + high * 1.1), cut);
+      const roof = space === 20 ? .95 : ear.cab ? .8 : space === 5 ? .5 : space < 0 && ear.y > 4 ? .75 : space >= 3 ? .25 * k : 0; setAir('rain-ground', Math.pow(rain, .7) * (space < 0 ? 1 : k * .85), cut); setAir('rain-deck', Math.pow(rain, .7) * roof, space === 20 || ear.cab ? 4200 : Math.max(cut, 1400)); setAir('city', .5 * (.3 + .7 * k) * (.85 + .35 * high) * snow * (workNow < .3 ? .8 : 1), cut * .8 * snow);
     }
 
     // ---- other people's noise --------------------------------------------------------------------------------------------------
@@ -223,11 +226,11 @@ export default {
     function theirSteps(dt) { for (const n of walkers) if (n?.person) { const s = (strideOf.get(n) || 0) + n.person.speed * dt; if (s > .74) { strideOf.set(n, 0); const p = n.person.pos, sp = spaceOf(p.x, p.y + 1, p.z), surf = sp >= 0 && sp < 20 ? 'concrete' : sp === -1 && p.y < 1 && sim.terrain?.surface ? sim.terrain.surface(p.x, p.z) : 'concrete'; play(FOOT[surf] || 'step-concrete', { pos: [p.x, p.y, p.z], volume: .8 }); } else strideOf.set(n, s); } }
 
     // ---- loose things landing ------------------------------------------------------------------------------------------------------
-    const lastV = new WeakMap();
+    const lastV = new WeakMap(), landing = (it) => resolve(it.def?.sound || DROP[it.name] || DROP_BY[it.def?.surface]) || (it.body?.mass?.() > 25 ? 'thud' : 'clank');
     this.fixed = (h) => {
       if (!running() || !sim.props?.active) return; for (const it of sim.props.active) {
         const t = it.track; if (!t || !t.awake || !t.dirty) continue; const c = t.cur.p, p = t.prev.p, dx = c.x - ear.x, dz = c.z - ear.z; if (dx * dx + dz * dz > 900) continue; const vx = (c.x - p.x) / h, vy = (c.y - p.y) / h, vz = (c.z - p.z) / h; let v = lastV.get(it); if (!v) { lastV.set(it, v = { x: vx, y: vy, z: vz, at: -9 }); continue; }
-        const j = Math.hypot(vx - v.x, vy - v.y, vz - v.z); v.x = vx; v.y = vy; v.z = vz; if (j < (it.carried ? 6 : 1.1) || j > 60 || clock - v.at < .11) continue; v.at = clock; const name = it.def?.sound || DROP[it.name] || DROP_BY[it.def?.surface] || (it.body.mass() > 25 ? 'thud' : 'clank'); play(name, { pos: [c.x, c.y, c.z], volume: clamp((j - .6) / 5, .08, 1.1), rate: rnd(.94, 1.07) });
+        const j = Math.hypot(vx - v.x, vy - v.y, vz - v.z); v.x = vx; v.y = vy; v.z = vz; if (j < (it.carried ? 6 : 1.1) || j > 60 || clock - v.at < .11) continue; v.at = clock; play(landing(it), { pos: [c.x, c.y, c.z], volume: clamp((j - .6) / 5, .08, 1.1), rate: rnd(.94, 1.07) });
       }
     };
 
@@ -239,7 +242,7 @@ export default {
       if (space < 0 && w && !w.isSnow && w.wet > .6 && !ladder && Math.random() < .5) play('step-water', { volume: .32 * w.wet, pan: side * .12 }); // puddles
     }
     const on = (ev, fn) => bus.on(ev, (p) => { try { fn(p || {}); } catch (e) { sim.fault?.('audio ' + ev, e); } });
-    on('player:step', step); on('player:jump', () => play('jump')); on('player:land', (e) => { play('land', { volume: clamp(.35 + (e.height || .5) * .3, .4, 1.4) }); if (e.height > 1.6) play('hat-clunk', { volume: .5, delay: .06 }); }); on('player:ladder', () => play('step-ladder')); on('player:grab', () => play('grab')); on('player:fall', () => play('thud', { volume: .9 })); on('player:teleport', () => { snap = true; });
+    on('player:step', step); on('player:jump', () => play('jump')); on('player:land', (e) => { play('land', { volume: clamp(.35 + (e.height || .5) * .3, .4, 1.4) }); if (e.height > 1.6) play('hat-clunk', { volume: .5, delay: .06 }); }); on('player:ladder', () => play('step-ladder')); on('player:grab', (it) => { play('grab'); bank.want(landing(it), 1); }); on('player:fall', () => play('thud', { volume: .9 })); on('player:teleport', () => { snap = true; });
     on('inspect:found', (e) => { const t = desk.now(); setTimeout(() => { if (lastSting < t - .05 && lastStamp < t - .05) play(e.correct === false ? 'ui-bad' : 'ui-good'); }, 340); }); // the field report has its own stamp and verdict: only speak up if it did not on('app:open', () => play('tablet-open')); on('app:close', () => play('tablet-close')); on('app:task', () => { /* the app plays its own result */ });
     on('mission:start', () => play('ui-done')); on('mission:step', () => play('ui-good', { delay: .05 })); on('mission:done', (e) => { if (e.daily) play((e.score ?? 100) >= 50 ? 'success' : 'ui-done'); else if (e.stars !== 0) play('mission-done'); }); on('rank:up', () => play('mission-done')); on('incident', () => play('alert'));
     on('kpi:change', (e) => { const d = +e.delta || 0; if (Math.abs(d) >= 1) play(d > 0 ? 'kpi-up' : 'kpi-down', { delay: .42 }); });
@@ -253,7 +256,7 @@ export default {
 
     // ---- on, off, hidden ---------------------------------------------------------------------------------------------------------
     function wake() { const c = desk.ctx; if (!c || c.state === 'closed') return; const go = open && level > 0 && !document.hidden; try { const p = go ? (c.state !== 'running' ? c.resume() : null) : c.state === 'running' ? c.suspend() : null; p?.catch?.(() => {}); } catch { /* the browser said not yet */ } }
-    function setLevel(v) { v = clamp(+v || 0); const was = level; level = v; const D = desk.d; if (!D) return; if (v > 0) wake(); D.master.gain.cancelScheduledValues(0); D.master.gain.setTargetAtTime(v > 0 ? Math.pow(v, 1.5) * 1.35 : 0, desk.now(), was ? .05 : .25); if (!v) setTimeout(() => { if (!level) wake(); }, 350); }
+    function setLevel(v) { v = clamp(+v || 0); const was = level; level = v; const D = desk.d; if (!D) return; if (v > 0) wake(); D.master.gain.cancelScheduledValues(0); D.master.gain.setTargetAtTime(v > 0 ? Math.pow(v, 1.5) * 1.6 : 0, desk.now(), was ? .05 : .25); if (!v) setTimeout(() => { if (!level) wake(); }, 350); }
     function unlock() { if (!desk.able) return false; if (!desk.ctx) { if (!desk.build()) return false; open = true; setLevel(level); duck.k = null; duck(); setBed(bedName); const b = desk.ctx.createBuffer(1, 1, 22050), s = desk.ctx.createBufferSource(); s.buffer = b; s.connect(desk.ctx.destination); s.start(0); } open = true; wake(); return true; } // the one silent sample is what older iPhones need to believe the tap
     level = clamp(+(state?.get('settings.sound', .7) ?? .7) || 0); state?.on('settings.sound', (v) => setLevel(v ?? .7));
     for (const ev of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click']) addEventListener(ev, () => { if (!open || (desk.ctx && desk.ctx.state !== 'running' && level > 0)) unlock(); }, { capture: true, passive: true });
@@ -264,7 +267,7 @@ export default {
     on('sky:lights', (e) => { for (const h of hums) if (h.name === 'light-tower') h.h.set({ volume: e.on ? h.v : 0 }); });
 
     // Have the everyday sounds ready before the first tap
-    const warm = () => { for (const n of ['ui-tap', 'ui-tick', 'tablet-open', 'tablet-close', 'ui-good', 'ui-bad', 'step-gravel', 'step-dirt', 'step-concrete', 'camera', 'success']) bank.want(n, 1); for (const n of ['city', 'wind', 'step-gravel', 'step-concrete', 'step-dirt', 'paper', 'stamp', 'pen', 'hat-clunk', 'fail', 'land']) bank.want(n, 0); }; if (level > 0) bus.once('boot:ready', () => setTimeout(warm, 300));
+    const warm = () => { for (const n of ['ui-tap', 'ui-tick', 'tablet-open', 'tablet-close', 'ui-good', 'ui-bad', 'step-gravel', 'step-dirt', 'step-concrete', 'camera', 'success']) bank.want(n, 1); for (const n of ['city', 'wind', 'step-gravel', 'step-concrete', 'step-dirt', 'paper', 'stamp', 'pen', 'hat-clunk', 'fail', 'land', 'grab', 'plastic', 'clank', 'thud', 'voice']) bank.want(n, 0); }; if (level > 0) bus.once('boot:ready', () => setTimeout(warm, 300));
 
     // ---- every frame ------------------------------------------------------------------------------------------------------------
     this.update = (dt) => {

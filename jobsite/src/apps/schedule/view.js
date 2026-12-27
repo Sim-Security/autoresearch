@@ -21,7 +21,7 @@ export function createGantt(host, on, { still = () => false } = {}) {
 
   // ---------------------------------------------------------------- geometry
   const X = (d) => v.split + (d - v.left) * v.px, D = (x) => v.left + (x - v.split) / v.px, bodyH = () => v.h - HEAD, ganttW = () => v.w - v.split;
-  const maxTop = () => Math.max(0, v.total - bodyH() + 70), frozenW = () => (v.stacked ? v.split : Math.min(v.split, m.cols.filter((c) => c.frozen).reduce((t, c) => t + c.w, 0)));
+  const maxTop = () => Math.max(0, v.total - bodyH() + 70), frozenW = () => (v.stacked ? Math.min(v.split, 150) : Math.min(v.split, m.cols.filter((c) => c.frozen).reduce((t, c) => t + c.w, 0)));
   const colsW = () => m.cols.reduce((t, c) => t + (c.frozen ? 0 : c.w), 0), maxCol = () => Math.max(0, colsW() - (v.split - frozenW()));
   const rowAt = (y) => { const t = y - HEAD + v.top; if (y < HEAD || t < 0 || t >= v.total) return null; let a = 0, b = m.rows.length - 1; while (a < b) { const c = (a + b + 1) >> 1; if (m.rows[c].y <= t) a = c; else b = c - 1; } return m.rows[a] || null; };
   const pin = () => { v.top = clamp(v.top, 0, maxTop()); v.colX = clamp(v.colX, 0, maxCol()); const span = ganttW() / v.px, pad = Math.min(span * .5, 200); v.left = clamp(v.left, v.t0 - pad, Math.max(v.t0 - pad, v.t1 + pad - span)); };
@@ -30,6 +30,7 @@ export function createGantt(host, on, { still = () => false } = {}) {
 
   // ---------------------------------------------------------------- text
   const fit = (str, font, w) => { if (w < 8) return ''; const key = font + w + '|' + str; let t = wrote.get(key); if (t !== undefined) return t; if (wrote.size > 4000) wrote = new Map(); g.font = font; t = str; if (g.measureText(str).width > w) { let a = 0, b = str.length; while (a < b) { const c = (a + b + 1) >> 1; if (g.measureText(str.slice(0, c).trimEnd() + '…').width <= w) a = c; else b = c - 1; } t = a ? str.slice(0, a).trimEnd() + '…' : ''; } wrote.set(key, t); return t; };
+  const plate = (t, x, y, sel, align = 'left') => { g.font = F.tag; const w = g.measureText(t).width; g.fillStyle = sel ? '#fff9c4' : '#fff'; g.fillRect(align === 'right' ? x - w - 2 : x - 2, y - 8, w + 4, 17); say(t, x, y + 1, F.tag, INK.ink2, 0, align); };
   const say = (str, x, y, font, color, w, align = 'left') => { const t = w ? fit(String(str), font, w) : String(str); g.font = font; g.fillStyle = color; g.textAlign = align; g.fillText(t, x, y); };
   const line = (x1, y1, x2, y2, color, w = 1, dash) => { g.strokeStyle = color; g.lineWidth = w; g.setLineDash(dash || []); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); if (dash) g.setLineDash([]); };
   const box = (x, y, w, h, fill, stroke, lw = 1.5) => { if (fill) { g.fillStyle = fill; g.fillRect(x, y, w, h); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw; g.strokeRect(x + lw / 2, y + lw / 2, Math.max(0, w - lw), h - lw); } };
@@ -37,7 +38,7 @@ export function createGantt(host, on, { still = () => false } = {}) {
 
   // ---------------------------------------------------------------- painting
   function paint() {
-    raf = 0; if (dead || !v.w) return; const now = performance.now(); let again = false;
+    raf = 0; if (dead || !v.w || m.dataDate == null) return; const now = performance.now(); let again = false;
     if (tween) { const k = Math.min(1, (now - tween.t) / tween.ms), e = 1 - (1 - k) ** 3; for (const p in tween.to) v[p] = p === 'px' ? tween.from.px * (tween.to.px / tween.from.px) ** e : tween.from[p] + (tween.to[p] - tween.from[p]) * e; if (tween.keep) v.left = tween.keep.d - (tween.keep.x - v.split) / v.px; if (k >= 1) tween = null; else again = true; }
     if (fling) { const dt = Math.min(40, now - fling.t); fling.t = now; const a = v.left, b = v.top, c = v.colX; v.left -= fling.x * dt / v.px; v.top -= fling.y * dt; v.colX -= fling.c * dt; pin(); const k = Math.exp(-dt / 325); fling.x *= k; fling.y *= k; fling.c *= k; if (Math.hypot(fling.x, fling.y, fling.c) < .03 || (a === v.left && b === v.top && c === v.colX)) fling = null; else again = true; }
     if (morph) { morph.k = Math.min(1, (now - morph.t) / 420); morph.k = 1 - (1 - morph.k) ** 3; if (now - morph.t >= 420) morph = null; else again = true; }
@@ -100,9 +101,9 @@ export function createGantt(host, on, { still = () => false } = {}) {
     for (const c of [a.constraint, a.constraint2]) if (c?.date && r.status !== 'complete') { const d = dayNum(c.date) + (/F/.test(c.type) && c.type !== 'FNET' || c.type === 'FNET' ? 1 : 0), x = X(d), col = HARD_CONSTRAINTS.includes(c.type) ? INK.red : INK.blue; line(x, ty - 4, x, ty + bh + 2, col, 2); g.fillStyle = col; g.beginPath(); g.arc(x, ty - 5, 3.5, 0, 7); g.fill(); }
     // off-screen bars leave a signpost at the edge that jumps to them
     const right = Math.max(x2, X(r.lf ?? r.ef) * (m.show.float !== false && r.tf > 0 ? 1 : 0)); row.jump = null;
-    if (x2 < v.split + 2 && !ms || ms && x1 < v.split - 6) { row.jump = 'left'; g.fillStyle = INK.ink2; g.beginPath(); g.moveTo(v.split + 6, cy); g.lineTo(v.split + 13, cy - 6); g.lineTo(v.split + 13, cy + 6); g.fill(); say(formatDate(r.finish, 'p6'), v.split + 18, cy + 1, F.tag, INK.ink2); }
-    else if (x1 > v.w - 2) { row.jump = 'right'; g.fillStyle = INK.ink2; g.beginPath(); g.moveTo(v.w - 6, cy); g.lineTo(v.w - 13, cy - 6); g.lineTo(v.w - 13, cy + 6); g.fill(); say(formatDate(r.start, 'p6'), v.w - 18, cy + 1, F.tag, INK.ink2, 0, 'right'); }
-    else { const t = m.label?.(row); if (t) { const lx = right + (ms ? bh * .55 + 6 : 7); if (v.w - lx > 24) { g.font = F.tag; const tw = Math.min(g.measureText(t).width, v.w - lx - 4); g.fillStyle = row.id === m.sel ? '#fff9c4' : '#ffffffd8'; g.fillRect(lx - 2, cy - 8, tw + 4, 17); say(t, lx, cy + 1, F.tag, r.critical ? INK.red : INK.ink2, v.w - lx - 4); } } }
+    if (x2 < v.split + 2 && !ms || ms && x1 < v.split - 6) { row.jump = 'left'; g.fillStyle = INK.ink2; g.beginPath(); g.moveTo(v.split + 6, cy); g.lineTo(v.split + 13, cy - 6); g.lineTo(v.split + 13, cy + 6); g.fill(); plate(formatDate(r.finish, 'p6'), v.split + 18, cy, row.id === m.sel); }
+    else if (x1 > v.w - 2) { row.jump = 'right'; g.fillStyle = INK.ink2; g.beginPath(); g.moveTo(v.w - 6, cy); g.lineTo(v.w - 13, cy - 6); g.lineTo(v.w - 13, cy + 6); g.fill(); plate(formatDate(r.start, 'p6'), v.w - 18, cy, row.id === m.sel, 'right'); }
+    else { const t = m.label?.(row); if (t) { const lx = Math.max(right, row.id === m.sel && !drag && on.canLink?.(row.id) ? x2 + (ms ? 32 : 24) : 0) + (ms ? bh * .55 + 6 : 7); g.font = F.tag; const full = g.measureText(t).width, long = m.longLabels && v.w - lx > 90; if (full <= v.w - lx - 4 || long) { const tw = Math.min(full, v.w - lx - 4); g.fillStyle = row.id === m.sel ? '#fff9c4' : '#ffffffd8'; g.fillRect(lx - 2, cy - 8, tw + 4, 17); say(t, lx, cy + 1, F.tag, r.critical ? INK.red : INK.ink2, v.w - lx - 4); } } }
   }
   const ends = (row) => { const q = geo(row), y = HEAD - v.top + row.y, { by, bh } = shape(row.h), ms = isMilestone(row.a) ? bh * .55 + 1 : 0; return { s: X(q.s) - ms, f: X(q.f) + ms, y: y + by + bh / 2 }; };
   function route(l) {
@@ -151,7 +152,7 @@ export function createGantt(host, on, { still = () => false } = {}) {
   // ---------------------------------------------------------------- what is under the finger
   const nearLine = (x, y, p, q) => { const dx = q[0] - p[0], dy = q[1] - p[1], L = dx * dx + dy * dy || 1, t = clamp(((x - p[0]) * dx + (y - p[1]) * dy) / L, 0, 1); return Math.hypot(x - p[0] - t * dx, y - p[1] - t * dy); };
   function hit(x, y) {
-    if (y < HEAD) { if (x >= v.split) return { kind: 'timescale', day: Math.floor(D(x)) }; let cx = v.stacked ? 0 : 0; const fw = frozenW(); if (v.stacked && x < fw) return { kind: 'corner' }; for (const c of m.cols) { if (!c.frozen) continue; if (!v.stacked && x < cx + c.w) return { kind: 'head', col: c.id }; cx += c.w; } cx = fw - v.colX; for (const c of m.cols) if (!c.frozen) { if (x < cx + c.w) return { kind: 'head', col: c.id }; cx += c.w; } return { kind: 'corner' }; }
+    if (y < HEAD) { if (x >= v.split) return { kind: 'timescale', day: Math.floor(D(x)) }; let cx = 0; const fw = frozenW(); if (v.stacked && x < fw) return { kind: 'corner' }; for (const c of m.cols) { if (!c.frozen) continue; if (!v.stacked && x < cx + c.w) return { kind: 'head', col: c.id }; cx += c.w; } cx = fw - v.colX; for (const c of m.cols) if (!c.frozen) { if (x < cx + c.w) return { kind: 'head', col: c.id }; cx += c.w; } return { kind: 'corner' }; }
     for (const f of v.flags || []) if (x > f.x && x < f.x + f.w && y > f.y - 6) return { kind: f.kind };
     const row = rowAt(y); if (!row) return { kind: 'blank' }; if (row.kind === 'band') return { kind: 'band', row }; const o = { kind: 'row', id: row.id, row }; if (x < v.split) { const fw = frozenW(); if (x > fw) { let cx = fw - v.colX; for (const c of m.cols) if (!c.frozen) { if (x < cx + c.w) return { ...o, col: c.id }; cx += c.w; } } return o; }
     if (row.jump === 'left' && x < v.split + 96 || row.jump === 'right' && x > v.w - 96) return { ...o, kind: 'jump' };
@@ -188,14 +189,14 @@ export function createGantt(host, on, { still = () => false } = {}) {
   cv.addEventListener('wheel', (e) => { e.preventDefault(); fling = tween = null; const [x] = local(e); if (e.ctrlKey || e.metaKey) { const d = D(Math.max(x, v.split)); v.px = clamp(v.px * Math.exp(-e.deltaY * .01), MIN_PX, MAX_PX); v.left = d - (Math.max(x, v.split) - v.split) / v.px; on.zoom?.(v.px); } else { const dx = e.shiftKey ? e.deltaY : e.deltaX; if (x < v.split) v.colX += dx; else v.left += dx / v.px; if (!e.shiftKey) v.top += e.deltaY; } draw(); }, { passive: false });
   cv.addEventListener('keydown', (e) => { const acts = m.rows.filter((r) => r.kind === 'act'), i = acts.findIndex((r) => r.id === m.sel); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const r = acts[clamp(i + (e.key === 'ArrowDown' ? 1 : -1), 0, acts.length - 1)]; if (r) on.select?.(r.id); } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); api.pan((e.key === 'ArrowRight' ? .3 : -.3) * ganttW() / v.px); } else if (e.key === 'Enter' && m.sel) { e.preventDefault(); on.tap?.({ kind: 'bar', id: m.sel, row: m.byId.get(m.sel) }); } else if (e.key === '+' || e.key === '=') api.zoomBy(1.5); else if (e.key === '-') api.zoomBy(1 / 1.5); });
   // splitter
-  let gx = null; const setGrip = () => { grip.style.transform = `translateX(${v.split}px)`; grip.setAttribute('aria-valuenow', Math.round(v.split)); };
+  let gx = null; const setGrip = () => { grip.style.transform = `translateX(${v.split}px)`; grip.classList.toggle('flip', v.split < 34); grip.setAttribute('aria-valuenow', Math.round(v.split)); };
   grip.addEventListener('pointerdown', (e) => { e.preventDefault(); grip.setPointerCapture?.(e.pointerId); gx = { x: e.clientX, split: v.split, moved: false }; grip.classList.add('on'); });
   grip.addEventListener('pointermove', (e) => { if (!gx) return; const dx = e.clientX - gx.x; if (Math.abs(dx) > 4) gx.moved = true; if (gx.moved) { api.setSplit(gx.split + dx, true); } });
   for (const t of ['pointerup', 'pointercancel']) grip.addEventListener(t, () => { if (!gx) return; const tap = !gx.moved; gx = null; grip.classList.remove('on'); if (tap) on.gripTap?.(); else { if (v.split < 60) api.setSplit(0, true); on.split?.(v.split); } });
   grip.addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 
   // ---------------------------------------------------------------- public
-  const go = (to, ms = 260, keep) => { fling = null; if (still()) { Object.assign(v, to); if (keep) v.left = keep.d - (keep.x - v.split) / v.px; tween = null; pin(); } else { const from = {}; for (const k in to) from[k] = v[k]; tween = { t: performance.now(), ms, from, to, keep }; } draw(); };
+  const go = (to, ms = 260, keep) => { fling = null; if (still() || !ms) { Object.assign(v, to); if (keep) v.left = keep.d - (keep.x - v.split) / v.px; tween = null; pin(); } else { const from = {}; for (const k in to) from[k] = v[k]; tween = { t: performance.now(), ms, from, to, keep }; } draw(); };
   const api = {
     el: cv, v, m, hit, draw,
     /** Replace any part of the model. rows get their y offsets here. */
@@ -212,7 +213,7 @@ export function createGantt(host, on, { still = () => false } = {}) {
     /** Bring an activity into view, both ways. */
     goto(id, { x = true, ms = 260 } = {}) { const row = m.byId.get(id); if (!row) return false; const to = {}, y = row.y - v.top; if (y < row.h || y > bodyH() - row.h * 2) to.top = clamp(row.y - bodyH() * .35, 0, maxTop()); if (x) { const a = row.r.es, b = row.r.ef, l = D(v.split), r = D(v.w); if (a < l || a > r - 30 / v.px || (b > r && b - a < r - l)) to.left = a - ganttW() * .22 / v.px; } if (Object.keys(to).length) go(to, ms); else draw(); return true; },
     top(y) { v.top = y; pin(); draw(); }, clientOf(id, where = 'mid') { const row = m.byId.get(id); if (!row) return null; const b = cv.getBoundingClientRect(), e = ends(row), k = knobs(row); const x = where === 'start' ? k.start[0] : where === 'finish' ? k.finish[0] : where === 'name' ? v.split / 2 : where === 'left' ? e.s + 2 : where === 'right' ? e.f - 2 : (e.s + e.f) / 2; return { x: b.left + x, y: b.top + e.y }; },
-    settle() { tween = fling = morph = null; if (raf) cancelAnimationFrame(raf); raf = 0; paint(); }, time(n = 60) { const t = performance.now(), y = v.top; for (let i = 0; i < n; i++) { v.top = (i * 37) % Math.max(1, maxTop()); paint(); } const ms = (performance.now() - t) / n; v.top = y; paint(); return ms; },
+    settle() { if (tween) { Object.assign(v, tween.to); if (tween.keep) v.left = tween.keep.d - (tween.keep.x - v.split) / v.px; } tween = fling = morph = null; if (raf) cancelAnimationFrame(raf); raf = 0; paint(); }, time(n = 60) { const t = performance.now(), y = v.top; for (let i = 0; i < n; i++) { v.top = (i * 37) % Math.max(1, maxTop()); paint(); } const ms = (performance.now() - t) / n; v.top = y; paint(); return ms; },
     x: X, day: D, destroy() { dead = true; if (raf) cancelAnimationFrame(raf); cv.remove(); grip.remove(); },
   };
   return api;

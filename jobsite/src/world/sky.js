@@ -64,7 +64,7 @@ const W = Object.fromEntries([...NUM.map((n, i) => [n, i]), ...COL.map((c, i) =>
 // Day 1 is Tuesday 6 October 2026. Each day: high, low, plan of [from minute, kind]. Hand written for the first week because the story leans on it
 // (a crane wind day, and a Level 6 pour on Thursday with rain arriving after lunch), generated from a seed after that.
 const WEEK = {
-  1: { hi: 14, lo: 6, plan: [[0, 'clear'], [690, 'wind'], [850, 'rain'], [890, 'wind'], [950, 'clear']], text: 'Clear and calm at 07:00. Wind building through the morning, gusts to 61 km/h at the crane about 13:40, a short shower after 14:00, clearing by 16:00.',
+  1: { hi: 14, lo: 1, plan: [[0, 'clear'], [690, 'wind'], [850, 'rain'], [890, 'wind'], [950, 'clear']], text: 'Clear, calm and 1 C at 07:00, frost on the decks. Wind building through the morning, gusts to 61 km/h at the crane about 13:40, a short shower after 14:00, clearing by 16:00.',
     // the anemometer strip on the crane that day: minute, wind, gust at jib height
     strip: [[420, 14, 22], [540, 20, 31], [660, 28, 42], [780, 36, 47], [820, 48, 61], [870, 44, 58], [930, 30, 43], [1020, 18, 29], [1200, 10, 18]] },
   2: { hi: 11, lo: 4, plan: [[0, 'cloud'], [540, 'wind'], [1020, 'cloud']], text: 'Strong west wind from 09:00. Expect crane hold points most of the day.' },

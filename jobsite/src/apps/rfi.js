@@ -169,7 +169,7 @@ const mark = (b, ok) => { b.querySelector('.bx').innerHTML = ok ? TICK : CROSS; 
 const wide = () => matchMedia('(min-width:760px)').matches;
 
 /* ---------- RFI-0412: the Level 4 corridor section, to scale, reused by the log and the chase task ---------- */
-export const DUCTS = [{ w: 900, h: 450 }, { w: 1050, h: 400 }, { w: 1200, h: 350 }, { w: 1700, h: 250 }];
+export const DUCTS = [{ w: 1000, h: 400 }, { w: 900, h: 450 }, { w: 1200, h: 350 }, { w: 1700, h: 250 }];
 export const DRAIN_INVERT = 3480, SERVICE_LIMIT = 3000;
 export const ductFit = (d) => ({ area: d.w * d.h / 1e6, ratio: Math.max(d.w, d.h) / Math.min(d.w, d.h), bottom: DRAIN_INVERT - 20 - (d.h + 100), fits: DRAIN_INVERT - 120 - d.h >= SERVICE_LIMIT });
 export function plenum(d = DUCTS[0], beside = false) {
