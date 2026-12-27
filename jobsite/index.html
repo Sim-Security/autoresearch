@@ -6,8 +6,11 @@
 <meta name="claude:search" content="First-person 3D construction site simulator for phones. Walk a hospital being built floor by floor, spot deficiencies as a project coordinator, field coordinator, superintendent, project manager, safety, quality, BIM or scheduling lead, operate cranes and excavators with real physics, resolve BIM clashes, and practise critical path scheduling in a P6-style Gantt app. A construction management training game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#14171a">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<link rel="preload" href="./vendor/fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="./vendor/fonts/barlow-600.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Barlow by Jeremy Tribby, SIL Open Font License (vendor/fonts/OFL.txt). Served with the game: nothing outside this folder is needed to start. */
+@font-face{font-family:'Barlow';font-weight:400;font-display:swap;src:url(./vendor/fonts/barlow-400.woff2) format('woff2')}@font-face{font-family:'Barlow';font-weight:500;font-display:swap;src:url(./vendor/fonts/barlow-500.woff2) format('woff2')}@font-face{font-family:'Barlow';font-weight:600;font-display:swap;src:url(./vendor/fonts/barlow-600.woff2) format('woff2')}@font-face{font-family:'Barlow';font-weight:700;font-display:swap;src:url(./vendor/fonts/barlow-700.woff2) format('woff2')}@font-face{font-family:'Barlow';font-weight:800;font-display:swap;src:url(./vendor/fonts/barlow-800.woff2) format('woff2')}@font-face{font-family:'Barlow Condensed';font-weight:500;font-display:swap;src:url(./vendor/fonts/barlow-condensed-500.woff2) format('woff2')}@font-face{font-family:'Barlow Condensed';font-weight:600;font-display:swap;src:url(./vendor/fonts/barlow-condensed-600.woff2) format('woff2')}@font-face{font-family:'Barlow Condensed';font-weight:700;font-display:swap;src:url(./vendor/fonts/barlow-condensed-700.woff2) format('woff2')}
+</style>
 <link rel="stylesheet" href="./src/ui/styles.css">
 <style>
 /* Boot sheet: the building is drawn floor by floor while the site loads. Same border and title block as the title screen, so the picture simply comes alive. */

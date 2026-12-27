@@ -39,3 +39,23 @@ Everyone: hard hat, hi-vis vest, safety glasses, gloves at task, CSA/ASTM safety
 7. **Level 6 pour 14:** scheduled Thursday 8 October 05:00, 210 m3, needs pre-pour sign-offs, pump, weather window.
 8. **Change CO-041:** owner wants one more operating room equipped for hybrid imaging: structural, power and air impacts.
 Region: settings.region is 'ca' (Canada, metric first, provincial OHS, CCDC contracts, holdback) or 'us' (OSHA, AIA contracts, retainage). Write region-neutral text where possible and put specifics in ref.ca/ref.us.
+
+## Settled facts (27 Dec review: when two files disagree, these win)
+- **Dates and float:** `src/apps/schedule/hospital.js`, run through the engine for today (6 October 2026), is the only source. Every date, float and "late by" in missions, mail, cost, submittals, dialogues and quizzes is read off it, never invented. Where the engine and an older text differ, change the text.
+- **Why the job is eleven working days late:** pour 14, then the roof slab, then the roofing, then building enclosed, then permanent power, then commissioning. That is the longest path. The curtain wall is three weeks late but still has about 22 days of float; the Level 4 corridor and the temporary enclosure on Levels 3 to 5 have float too. They are worth doing because they protect the interiors from becoming the next longest path; they do not move the finish date.
+- **Switchgear PO-0117:** follows the schedule activity PC-120: released 28 October 2025, first promise on site 9 November 2026, now 14 December 2026, slipped twice, five weeks in all. Slightly late against the contract date, but not on the longest path.
+- **RFI-0412 (Level 4 corridor):** the drain stays because it needs its slope. The duct flattens to 1,200 x 350 mm for 6 m either side of grid 4 and the cable tray moves north. `src/apps/rfi.js` is the reference for its dates.
+- **RFI or non-conformance:** an RFI is a question to the designer. Work installed off the signed drawing or model when the right position is already known is a non-conformance (`ncr`), not an RFI. RFI is at most part right there.
+- **Hoist car:** 1.5 m wide, 4.0 m long inside, 2,700 kg. **Board:** 16 mm Type X, 1.22 x 3.05 m, about 40 kg a sheet; 78 sheets are about 3,150 kg.
+- **Rated walls:** frame, services through, board both faces, firestop the penetrations and the head of wall, inspect, label and photograph, and only then cover it with bulkhead or ceiling.
+- **Level 1 on 9 December 2026** is our own pre-final walk with the owner's project manager, not a handover. Nobody takes over anything before substantial performance.
+- **The concrete pump** stands at `SITE.pump` in `src/config.js`.
+- **Stopping work:** anyone may stop work for immediate danger, always, and it is never marked down when somebody could be killed or badly hurt. Over-reacting to a small quality item may be.
+- **An injured or collapsed person:** first call first aid and the ambulance (911), then make the area safe, then everything else.
+- **Working at height:** Canada (Ontario): fall protection from 3 m, and a harness tied off in a scissor or boom lift whenever it moves while raised. United States: from 6 ft (1.8 m) in general construction, and a harness in a boom lift. Everything the player reads follows the region setting.
+- **Excavation:** keep spoil back 1 m in Canada (Ontario) and 2 ft (0.6 m) in the United States.
+- **Hot work:** fire watch for 60 minutes after the work stops. That is this site's rule in both regions.
+- **Crane signals:** stop is one arm straight out, palm down, swinging back and forth; emergency stop is both arms. Clenched fists clasped in front of the waist mean "dog everything". A raised fist alone means nothing. **Critical lift** on this site: 75 percent of the chart or more, two cranes, over the public or the hospital, or anything that cannot be replaced. Loads never pass over people, and no permit changes that.
+- **Wind:** glass and panels stop at 30 km/h on this site.
+- **Names and titles:** one person has one name, one title, one company and one face everywhere. `src/characters/crew.js` is the source.
+- **Browser history:** the game does not touch it (`history.pushState`, `popstate`). It runs inside another app's page.
