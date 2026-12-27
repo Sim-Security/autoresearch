@@ -58,7 +58,7 @@ export const SITE = {
   existingHospital: [-12, -60, 66, -27],  // occupied hospital to the north (outside the fence)
   linkBridge: { x: [24, 30], y: 4.5, z: [-27, -0.5] },
   street: [-90, 74, 140, 88],
-  spawn: { x: 71, z: 67, yaw: 0 },        // yaw 0 looks north (-Z)
+  spawn: { x: 71, z: 67, yaw: 35 },       // degrees; 0 looks north (-Z), 35 shows the arch, the tower and the crane together
 };
 export const ROLES = {
   'project-coordinator': { name: 'Project Coordinator', short: 'PC', color: '#1f5fd6' },

@@ -86,13 +86,13 @@ export function createHaul(E, trucks) {
   const { sim } = E, L = {
     back: new Line([[-43.2, 5.3], [-40.5, 5.4], [-37.9, 5.0], [-35.9, 3.6], [-35.05, 1.2], [-35, -2.5]]), up: new Line([[-35, -2.5], [-35, 1.2], [-34.8, 5], [-34.2, 11], [-34, 20], [-34, 31], [-34, 41], [-34.7, 46.5], [-35.2, 50.5], [-33.6, 55], [-30.4, 57.2], [-27.4, 57.4]]),
     tip: new Line([[-27.4, 57.4], [-30.2, 57.5], [-32.8, 58.9], [-33.9, 61.6], [-34, 66]]), down: new Line([[-34, 66], [-34, 62], [-34.6, 57.5], [-35.3, 52.5], [-35, 47], [-34.2, 42], [-34, 31], [-34, 20], [-34.4, 13], [-36.2, 8], [-39.6, 5.7], [-43.2, 5.3]]) }; // sampled lines: the reversing ones start one wheelbase early
-  const api = { trucks, lines: L, bay: null, manual: false, called: false, loads: 0, onArrive: null, onLeave: null, top: 0 }; let s0 = 0; const A = {}; for (s0 = 0; s0 < L.down.len; s0 += .4) if (L.down.at(s0, A).z < 44 && s0 > 8) break; api.top = s0; let up0 = 0; for (; up0 < L.up.len; up0 += .4) if (L.up.at(up0, A).z > 47) break;
+  const api = { trucks, lines: L, bay: null, closed: false, called: false, loads: 0, onArrive: null, onLeave: null, top: 0 }; let s0 = 0; const A = {}; for (s0 = 0; s0 < L.down.len; s0 += .4) if (L.down.at(s0, A).z < 44 && s0 > 8) break; api.top = s0; let up0 = 0; for (; up0 < L.up.len; up0 += .4) if (L.up.at(up0, A).z > 47) break;
   const other = (t) => trucks[0] === t ? trucks[1] : trucks[0], say = (n, t, v = .8) => sim.audio.play(n, { pos: [t.S.x, t.S.y + 1.5, t.S.z], volume: v });
   api.reset = (load = 0) => { const [a, b] = trucks; a.S.bed = b.S.bed = 0; a.S.load = load; b.S.load = 0; a.park(L.back, true, L.back.len, 'load'); b.park(L.down, false, WB, 'hold'); api.bay = a; };
   api.step = (dt) => {
     for (const t of trucks) {
       t.begin(); t.clock += dt; const S = t.S, o = other(t), rev = t.state === 'back' || t.state === 'reverse';
-      if (t.state === 'hold') { if (o.state === 'top' || (api.called && api.bay === null)) { if (o.state === 'top' || o.state === 'hold') t.go(L.down, false, 'down'); } }
+      if (t.state === 'hold') { if (api.closed) { /* nobody comes down while the pad is dug up */ } else if (o.state === 'top' || (api.called && api.bay === null)) { if (o.state === 'top' || o.state === 'hold') t.go(L.down, false, 'down'); } }
       else if (t.state === 'down') { if (t.drive(dt, L.down.len, 4.2)) { if (t.clock > .5) { t.wait += dt; if (t.wait > .9) { t.wait = 0; t.go(L.back, true, 'back'); t.s = WB + .3; } } } }
       else if (t.state === 'back') { if (t.drive(dt, L.back.len, 1.5)) { t.state = 'load'; t.clock = 0; api.bay = t; api.called = false; say('truck-horn', t, .5); api.onArrive?.(t); } }
       else if (t.state === 'load') { if (S.load >= TRUCK.capacity * .94 || t.send) { t.wait += dt; if (t.wait > 1.6) { t.wait = 0; t.send = false; say('truck-horn', t, .5); t.go(L.up, false, 'up'); api.bay = null; api.loads++; api.onLeave?.(t); } } }

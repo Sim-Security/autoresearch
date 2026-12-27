@@ -2,11 +2,11 @@
 // the soldier pile wall beside the tower, a block of ground still standing in the north-east corner with the storm trench in it,
 // caissons, footings, dewatering, wheel wash, stockpiles, and everybody who works there. Machines belong to machines/earthworks.js.
 //
-// Plan (x west to east, z north to south). Pit floor -5.0, grade -0.15, trench bottom -2.6. The middle of the floor belongs to machines/earthworks.js.
+// Plan (x west to east, z north to south). Pit floor -5.0, grade -0.15, trench bottom -2.6. The middle and the west of the floor belong to machines/earthworks.js.
 //   north rim   block of old ground behind a pile wall, with the storm trench, two boxes and the gas main in it
 //   east        soldier piles, lagging and tiebacks, a walkway at the foot of the wall      south-east  timber stair
 //   north-west  sump, wells along the west bench, undercut bank                              south-west  drill rig, caissons, cages
-//   by the ramp footings            south rim  stone pad with plate tamper and density test, foundation wall mock-up
+//   south-east  footings              south rim  stone pad with plate tamper and density test, foundation wall mock-up
 import * as THREE from '../../vendor/three.js';
 import { SITE, GRADE as G, inRect } from '../config.js';
 import { fbm, noise, smooth, clamp } from './terrain.js';
@@ -49,8 +49,8 @@ export const DEFICIENCIES = [
     ['He should be wearing a harness in the trench', 'He is using the wrong wrench for that pipe', '*He is outside the trench box with 2.4 m of bare wall on both sides'], 'stop-work',
     'The box protects the people who are in it. Two steps outside it he is in an unsupported trench, deeper than he is tall, just to make up one joint. Most people killed in trenches were there "just for a minute".',
     'Stop, and get him out by the ladder. The box moves along with the work: drag it over the joint, then make the joint. Say it at the toolbox talk tomorrow, without his name.', { us: 'OSHA 1926.652: protective system from 5 ft', ca: 'Provincial OHS: commonly from 1.2 m' }),
-  D('water', 'Footing form standing in water', 'deficiency', 'quality', 2, 'earthworks', ['qaqc', 'field-coordinator', 'superintendent'], [-29.6, -4.65, 14.4], 1.1,
-    'Beside the truck road at the foot of the ramp. Look at what is inside the form.',
+  D('water', 'Footing form standing in water', 'deficiency', 'quality', 2, 'earthworks', ['qaqc', 'field-coordinator', 'superintendent'], [-20.8, -4.65, 17.3], 1.1,
+    'Pit floor, at the foot of the stair. Look at what is inside the form.',
     ['*Water covers the bottom of the footing and nobody is pumping it', 'The form boards are too thin for a footing', 'The rebar mat is upside down'], 'hold',
     'The soil under a footing was tested when it was dry. A night under water turns the top of it to soup, and concrete poured into it floats mud up around the steel.',
     'Hold the pour. Pump it from a corner sump, take out the soft soil down to firm ground, put back what the geotechnical engineer asks for and have the base looked at again. Then clean the bars.', { spec: '31 23 00, protection of bearing surfaces' }),
@@ -58,9 +58,9 @@ export const DEFICIENCIES = [
     'Follow the black fabric along the foot of the long stockpile.',
     ['The fabric should be orange so that drivers see it', 'A silt fence belongs on top of the pile', '*One section is flat and muddy water has run over it'], 'observation',
     'The fence works by making water stop and drop its dirt. One flat metre and everything goes through that metre, down the ditch and into the storm drain.',
-    'Shovel the silt away, drive new stakes and dig the bottom of the fabric back into the ground. Put a stop log where trucks back up to the pile, or it is flat again tomorrow. Walk the line after every rain.', { spec: 'Erosion and sediment control plan' }),
+    'Shovel the silt away, drive new stakes and dig the bottom of the fabric back into the ground. Walk the whole line after every rain and write it down.', { spec: 'Erosion and sediment control plan' }),
   D('gas-locate', 'Dug by machine on top of a marked gas line', 'hazard', 'safety', 3, 'site-utilities', ['hse', 'superintendent', 'project-coordinator'], [-30.4, -.6, -12.92], .8,
-    'West end of the block, south of the trench, on the yellow line. Look at the walls of the hole and at the pipe.',
+    'West end of the trench, on the yellow line south of it. Look at the walls of the hole and at the pipe.',
     ['The yellow paint should be blue for gas', '*Bucket teeth marks right across a marked gas main, and the pipe is scratched', 'The hole is too small to inspect the pipe'], 'stop-work',
     'The marks tell you a line is near, not exactly where. A scratch in the coating is a leak a few years from now. A bit deeper and it would be a leak this morning, next to a hospital.',
     'Machines off, no engines or sparks nearby, everybody back. Call the gas company: only they decide if this pipe can be covered. From now on this line gets exposed by hand or vacuum before any bucket comes within the marked zone.', { us: 'State one-call rules, tolerance zone', ca: 'Provincial one-call and gas safety rules' }),
@@ -117,8 +117,8 @@ class Soil {
     for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < xs.length - 1; i++) if (!skip?.((xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2, xs[i], zs[j], xs[i + 1], zs[j + 1])) this.quad(id[j][i], id[j + 1][i], id[j + 1][i + 1], id[j][i + 1]);
   }
   // rows of points; front = which way it should face, so callers never think about winding
-  sheet(rows, wf, front) {
-    const id = rows.map((r) => r.map(([x, y, z]) => this.v(x, y, z, wf(x, y, z)))), m = rows.length >> 1, n = rows[0].length >> 1, a = rows[m - 1][n - 1] || rows[0][0], b = rows[m][n - 1] || rows[1][0], c = rows[m - 1][n] || rows[0][1];
+  sheet(rows, wf, front, m = rows.length >> 1) {
+    const id = rows.map((r) => r.map(([x, y, z]) => this.v(x, y, z, wf(x, y, z)))), n = rows[0].length >> 1, a = rows[m - 1][n - 1] || rows[0][0], b = rows[m][n - 1] || rows[1][0], c = rows[m - 1][n] || rows[0][1];
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], k = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], flip = k[0] * front[0] + k[1] * front[1] + k[2] * front[2] < 0;
     for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < rows[0].length - 1; i++) flip ? this.quad(id[j][i], id[j][i + 1], id[j + 1][i + 1], id[j + 1][i]) : this.quad(id[j][i], id[j + 1][i], id[j + 1][i + 1], id[j][i + 1]);
   }
@@ -183,7 +183,7 @@ function ground() {
   const tight = { ...HIT }; pit(tight, xw, zw, .2, (u, y, t) => .05 * abs(sin(u * 12)) * t, (x, z) => W0(x, z, { mud: .8 }));
   // undercut: the bank stands out from the slope, its foot has been dug away, and both ends run back into the slope
   const P = [[-52.4, -2.42], [-51.2, -2.38], [-49.9, -2.34], [-49.25, -2.4], [-49.12, -2.62], [-49.3, -2.84], [-49.95, -3.02], [-50.3, -3.45], [-50.35, -3.95], [-50.1, -4.5], [-49.6, -4.95], [-48.9, -5.03], [-47.9, -5.12]], cz = lines(CUT.z0, CUT.z1, .4);
-  s.sheet(P.map(([px, py], j) => cz.map((z) => { const u = j / (P.length - 1), e = smooth(CUT.z0, CUT.z0 + 2, z) * smooth(CUT.z1, CUT.z1 - 2, z), end = z === cz[0] || z === cz[cz.length - 1], nx = -52.4 + u * 4.5, ny = H(nx, z) + (end || !j || u === 1 ? -.07 : .03), w = (fbm(z * .9, j * .8) - .5) * sin(u * PI); return [nx + (px - nx) * e + w * .55 * e, ny + (py - ny) * e + w * .25 * e, z]; })), (x, y, z) => { const w = W0(x, z, { mud: y < -4.85 ? .7 : 0 }); w[2] = 0; return w; }, [1, .3, 0]);
+  s.sheet(P.map(([px, py], j) => cz.map((z) => { const u = j / (P.length - 1), e = smooth(CUT.z0, CUT.z0 + 2, z) * smooth(CUT.z1, CUT.z1 - 2, z), end = z === cz[0] || z === cz[cz.length - 1], nx = -52.4 + u * 4.5, ny = H(nx, z) + (end || !j || u === 1 ? -.07 : .03), w = (fbm(z * .9, j * .8) - .5) * sin(u * PI); return [nx + (px - nx) * e + w * .55 * e, ny + (py - ny) * e + w * .25 * e, z]; })), (x, y, z) => { const w = W0(x, z, { mud: y < -4.85 ? .7 : 0 }); w[2] = 0; return w; }, [1, .3, 0], 9);
   // compacted stone pad where the density test is
   s.grid(lines(PAD[0], PAD[2], .5), lines(PAD[1], PAD[3], .5), (x, z) => { const f = clamp(min(x - PAD[0], PAD[2] - x, z - PAD[1], PAD[3] - z) / .7); return [H(x, z) + (f <= 0 ? -.04 : .16 * f), [.06, 0, 1, 0, 0, 0, 0, 0]]; });
   return s.mesh(S, 'excavation');
@@ -285,7 +285,7 @@ function trench() {
   K.sign({ text: 'GAS  150 PE  LIVE', bg: '#fff', fg: RED, border: RED, px: 380 }, gx, G + .28, TR.z + 1.805, .5, .12); K.at(gx - 1.3, 0, TR.z1 + 1.0, HP - .2, () => K.prop('sign-post', 0, G - .02, 0, { head: 'GAS MAIN', headBg: '#111', text: 'Hand dig or vacuum only within 1 m of the paint', bg: '#ffe14a', fg: '#111' }));
   const gas = (pts) => stripe('paint', pts, .07, GAS, { dash: [.9, .45], rag: .25, lift: .03 }); gas([[gx, -19.4], [gx, -17.4]]); gas([[gx, -14], [gx, GZ], [HIT.x0 - .1, GZ]]); gas([[HIT.x1 + .1, GZ], [-8.6, GZ]]); paint('GAS 150', -26.4, GZ + .4, 1.3, .34, GAS); paint('GAS 150', -17.0, GZ + .4, 1.3, .34, GAS); for (const [x, q] of [[gx, -18.3], [-28.6, GZ], [-24.4, GZ - .05], [-18.0, GZ + .05], [-14.6, GZ], [-10.4, GZ - .05]]) flag(x, q, GAS);
   // the hole on top of it: teeth marks, scratched pipe, a flag in the spoil
-  K.pipe('paint', [HIT.x0 - .2, HIT.y + .2, GZ], [HIT.x1 + .2, HIT.y + .2, GZ], .085, { color: GAS, seg: 12 }); for (let i = 0; i < 3; i++) K.box('paint', -30.45 + i * .07, HIT.y + .272 + i * .002, GZ + .03 + i * .03, .32 - i * .06, .012, .012, { ry: .5 + i * .1, color: '#4c4f52', cast: false }); for (let i = 0; i < 5; i++) for (const [z, s] of [[HIT.z0, 1], [HIT.z1, -1]]) K.box('mud', HIT.x0 + .22 + i * .24, HIT.y + .12, z + s * .055, .07, .8, .035, { rx: s * -.05, color: '#6b5a49', cast: false });
+  K.pipe('paint', [HIT.x0 - .2, HIT.y + .2, GZ], [HIT.x1 + .2, HIT.y + .2, GZ], .085, { color: GAS, seg: 12 }); for (let i = 0; i < 3; i++) K.box('paint', -30.45 + i * .07, HIT.y + .272 + i * .002, GZ + .03 + i * .03, .32 - i * .06, .012, .012, { ry: .5 + i * .1, color: '#4c4f52', cast: false }); for (let i = 0; i < 5; i++) for (const [z, s] of [[HIT.z0, 1], [HIT.z1, -1]]) K.box('mud', HIT.x0 + .22 + i * .24, HIT.y + .1, z + s * .035, .075, .82, .03, { rx: s * -.03, color: '#a8957f', cast: false });
   K.push(-28.75, G - .04, GZ); K.prop('dirt-pile', 0, 0, 0, { r: .7, h: .45, solid: false }); K.pipe('galv', [-.15, .3, .05], [.25, .54, .2], .003, { seg: 3 }); K.quad('tarp', [.25, .52, .2], [.35, .56, .25], [.33, .64, .25], [.23, .6, .2], { color: GAS, cast: false }); K.pop();
   K.prop('ladder', -26.6, G + .03, -13.72, { rx: -HP, ry: HP, h: 3.6, color: YEL, solid: false }); // the ladder that should be in the second box
   // edges
@@ -318,7 +318,7 @@ function dewatering() {
 // ---- drilled caissons ---------------------------------------------------------------------------------------------------------------------------
 function cage(L, r, o = {}) { // along +Y from the origin
   const n = o.n || 8; for (let i = 0; i < n; i++) { const a = i / n * TAU, x = cos(a) * r, z = sin(a) * r; K.pipe('rebar', [x, 0, z], [x, L - R() * .06, z], .014, { seg: 5, caps: true, cast: true }); if (o.caps) { K.cyl('plastic', x, L - .05, z, .02, .05, { seg: 8, color: ORANGE }); K.cyl('plastic', x, L, z, .042, .014, { seg: 8, color: ORANGE }); } }
-  const g = K._cached('hoop' + r, () => new THREE.TorusGeometry(r + .016, .007, 4, 18)); for (let y = .08; y < L - (o.free || .1); y += o.s || .24) K.geo('rebar', g, 0, y, 0, { rx: HP, ry: R(), cast: false, color: '#d8c8be' });
+  const g = K._cached('hoop' + r, () => new THREE.TorusGeometry(r + .016, .008, 3, 13)); for (let y = .08; y < L - (o.free || .1); y += o.s || .24) K.geo('rebar', g, 0, y, 0, { rx: HP, ry: R(), cast: false, color: '#d8c8be' });
 }
 function caissons() {
   const y = FLOOR; for (const [x, z, st] of [[HOLE[0], HOLE[1], 'drill'], [-48.7, 19.4, 'bare'], [-46.4, 18.0, 'capped'], [-48.9, 10.8, 'cover'], [-49.0, 16.2, 'cover']]) {
@@ -352,24 +352,24 @@ function rig() { // drawn facing +Z, set down facing west
   K.pop(); K.push(RIG[0], FLOOR, RIG[1], -HP); K.collider(0, 0, 0, 3.3, 1.1, 4.7, { surface: 'metal' }); K.collider(0, 1.1, -.9, 2.9, 1.8, 4.6, { surface: 'metal' }); K.collider(0, .75, mz, .6, 5, .7, { surface: 'metal' }); K.collider(0, 2.9, 4.1, .9, 1.4, 1.0, { surface: 'metal' }); K.pop();
   // moving parts, own group
   const a = new S.Kit(S, { noPhysics: true, rand: S.rng('auger') }); a.pipe('paint', [0, 1.6, 0], [0, 11.8, 0], .13, { seg: 12, color: '#9aa1a4' }); for (const x of [0, HP, PI, HP * 3]) a.box('paint', cos(x) * .13, 1.6, sin(x) * .13, .04, 10, .04, { ry: -x, color: '#7f878a' }); a.pipe('rust', [0, -.2, 0], [0, 1.6, 0], .09, { seg: 10 });
-  const hel = (r0, r1, y0, y1, turns) => { const p = [], ix = [], n = round(turns * 20); for (let i = 0; i <= n; i++) { const t = i / n, q = t * turns * TAU, y = y0 + (y1 - y0) * t; p.push(cos(q) * r0, y, sin(q) * r0, cos(q) * r1, y, sin(q) * r1); if (i) { const b = i * 2; ix.push(b - 2, b, b - 1, b, b + 1, b - 1, b - 2, b - 1, b, b, b - 1, b + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(p.filter((_, i) => i % 3 !== 1), 2)); const nn = []; for (let i = 0; i < p.length / 3; i++) nn.push(0, 1, 0); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); g.setIndex(ix); return g; }; a.geo('rust', hel(.08, .44, -.15, 1.3, 3), 0, 0, 0, { cast: true }); for (let i = 0; i < 34; i++) { const t = R(), q = t * 3 * TAU, r = .15 + R() * .24; a.sphere('mud', cos(q) * r, -.12 + t * 1.4, sin(q) * r, .07 + R() * .08, { scale: [1.3, .7, 1.2], seg: 6, color: '#a39a8c', cast: false }); }
+  const hel = (r0, r1, y0, y1, turns) => { const p = [], ix = [], n = round(turns * 20); for (let i = 0; i <= n; i++) { const t = i / n, q = t * turns * TAU, y = y0 + (y1 - y0) * t; p.push(cos(q) * r0, y, sin(q) * r0, cos(q) * r1, y, sin(q) * r1); if (i) { const b = i * 2; ix.push(b - 2, b, b - 1, b, b + 1, b - 1, b - 2, b - 1, b, b, b - 1, b + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(p.filter((_, i) => i % 3 !== 1), 2)); const nn = []; for (let i = 0; i < p.length / 3; i++) nn.push(0, 1, 0); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); g.setIndex(ix); return g; }; a.geo('rust', hel(.08, .44, -.15, 1.3, 3), 0, 0, 0, { cast: true }); for (let i = 0; i < 46; i++) { const t = R(), q = t * 3 * TAU, r = .15 + R() * .24; a.sphere('dirt', cos(q) * r, -.13 + t * 1.42, sin(q) * r, .05 + R() * .08, { scale: [1.4, .55, 1.2], ry: R() * 3, seg: 5, color: tint('#d9d6cf', .25), cast: false }); }
   turning = a.group(); turning.name = 'exc-auger'; turning.position.set(HOLE[0], FLOOR + .5, HOLE[1]);
 }
 
 // ---- footings, foundation wall, stair, stone pad ---------------------------------------------------------------------------------------------------
-function footing(x, z, stage, name, side = 1) {
+function footing(x, z, stage, name) {
   const y = H(x, z) + .02, w = 2.0, h = .55; K.push(x, y, z, (R() - .5) * .02); if (stage !== 'open') K.box('concrete', 0, -.03, 0, w + .6, .05, w + .6, { color: '#bdb9b0', cast: false });
   if (stage === 'poured') { K.box('concrete', 0, .02, 0, w, h - .06, w, { solid: true, color: '#c9c6bf' }); K.box('concreteRaw', 0, h - .042, 0, w - .02, .004, w - .02, { cast: false }); K.prop('rebar-column', 0, .1, 0, { h: 1.55, chairs: false }); K.box('tarp', .5, h - .035, .1, .95, .01, 1.7, { color: '#dfe6e6', cast: false }); }
   else if (stage !== 'open') {
     for (const [dx, dz, r] of [[0, w / 2 + .02, 0], [0, -w / 2 - .02, 0], [w / 2 + .02, 0, HP], [-w / 2 - .02, 0, HP]]) { K.push(dx, 0, dz, r); K.box('ply', 0, 0, 0, w + .1, h, .02, { color: '#c08a55', solid: true, cast: true }); const s = dx > 0 || dz > 0 ? 1 : -1, o = r ? s : s; for (const yy of [.06, h - .1]) K.box('lumber', 0, yy, o * .055, w + .1, .09, .09, { color: WOOD, cast: false }); for (const q of [-.85, 0, .85]) { K.box('lumber', q, -.05, o * .125, .05, h + .12, .05, { color: tint(WOOD) }); K.bar('lumber', [q + .03, h - .1, o * .13], [q + .03, .02, o * .55], .04, .09, { color: tint(WOOD), cast: false }); K.box('lumber', q + .03, -.05, o * .57, .05, .22, .05, { color: WOOD }); } K.pop(); }
     K.at(0, .02, 0, 0, () => K.prop('rebar-mat', 0, .06, 0, { w: 1.85, d: 1.85, spacing: .26, single: true, r: .01 })); K.prop('rebar-column', 0, .1, 0, { h: 1.7, chairs: false }); if (stage === 'wet') { pool(0, .285, 0, w, w); for (let i = 0; i < 9; i++) K.box('lumber', (R() - .5) * 2, .278, (R() - .5) * 2, .1 + R() * .2, .012, .04, { ry: R() * 3, color: '#c9ad7d', cast: false }); }
   } else { K.box('concreteRaw', 0, -.02, 0, w + .5, .06, w + .5, { color: '#c6c2b8', cast: false }); for (const [a, b] of [[[-1.1, 0], [1.1, 0]], [[0, -1.1], [0, 1.1]]]) K.bar('paint', [a[0], .043, a[1]], [b[0], .043, b[1]], .012, .002, { color: BLUE, cast: false }); for (const s of [-1, 1]) for (const q of [-1, 1]) K.pipe('rebar', [s * 1.0, 0, q * 1.0], [s * 1.0, .35, q * 1.0], .008, { seg: 4 }); }
-  K.pop(); if (name) stake(x + 1.85 * side, z - 1.3, name, PINK, { ry: .3 });
+  K.pop(); if (name) stake(x + 1.85, z - 1.3, name, PINK, { ry: .3 });
 }
 function footings() {
-  footing(-29.6, 10.9, 'ready', 'F-12'); footing(-29.6, 14.4, 'wet', 'F-14'); footing(-32.6, -9.6, 'poured', 'F-13'); footing(-35.7, -7.6, 'open', 'F-11', -1);
+  footing(-25.4, 13.0, 'ready', 'F-12'); footing(-20.8, 17.3, 'wet', 'F-14'); footing(-25.4, 17.3, 'poured', 'F-13'); footing(-20.8, 12.8, 'open', 'F-11');
   wallMockup(); stair();
-  K.prop('bucket', -27.45, H(-27.4, 13.4) + .01, 13.4, {}); K.prop('tool-bag', -27.4, H(-27.4, 9.6) + .01, 9.5, { ry: .7 }); K.at(-27.5, H(-27.5, 12.1) + .02, 12.1, .3, () => { K.cyl('paint', 0, 0, 0, .09, .05, { seg: 12, color: '#3a3f42' }); for (const s of [-1, 1]) K.bar('paint', [0, .06, 0], [.34, .06, s * .05], .02, .02, { color: RED, cast: false }); }); for (let i = 0; i < 10; i++) K.box('concrete', -27.7 + R() * .5, H(-27.5, 10.6) + .01, 10.4 + R() * .5, .055, .07, .055, { ry: R() * 3, cast: false });  // tie wire, snips, bar chairs
+  K.prop('bucket', -23.1, H(-23.1, 14.9) + .01, 14.9, {}); K.prop('tool-bag', -23.3, H(-23.3, 11.4) + .01, 11.4, { ry: .7 }); K.at(-23.2, H(-23.2, 13.2) + .02, 13.2, .3, () => { K.cyl('paint', 0, 0, 0, .09, .05, { seg: 12, color: '#3a3f42' }); for (const s of [-1, 1]) K.bar('paint', [0, .06, 0], [.34, .06, s * .05], .02, .02, { color: RED, cast: false }); }); for (let i = 0; i < 10; i++) K.box('concrete', -24.9 + R() * .5, H(-24.6, 10.9) + .01, 10.6 + R() * .5, .055, .07, .055, { ry: R() * 3, cast: false });  // tie wire, snips, bar chairs
   // carpenters' corner on the rim: they build the next forms up here, where it is dry
   const g = (x, z) => Y(x, z) + .01; K.prop('table-saw', -11.9, g(-11.9, 36.4), 36.4, { ry: HP - .3 }); K.prop('lumber-stack', -11.0, g(-11, 33.8), 33.8, { ry: HP + .05, len: 3 }); K.prop('form-panel', -12.2, g(-12.2, 39), 39.0, { ry: PI + .2, w: 2.4, h: 1.2 }); for (let i = 0; i < 46; i++) K.box('dirt', -11.8 + (R() - .5) * 1.5, g(-11.8, 36.4), 36.4 + (R() - .5) * 1.4, .03 + R() * .16, .006, .03 + R() * .05, { ry: R() * 3, color: '#ffe9bd', cast: false });   // sawdust and offcuts
 }
@@ -388,7 +388,7 @@ function stair() {
   K.box('ply', x, y1 - .06, z1 + .95, 1.35, .06, 1.9, { solid: true, color: '#c8b189' }); for (let i = 0; i < 3; i++) K.box('lumber', x, y1 - .16 * (i + 1) - .1, z1 + 2.05 + i * .3, 1.25, .1, .32, { solid: true, color: tint('#c9ae82', .2) }); for (const s of [-1, 1]) { K.box('lumber', x + s * .5, G - .1, z1 + 1.85, .09, .7, .09, { color: WOOD }); for (const q of [.1, 1.8]) K.box('lumber', x + s * .66, G - .1, z1 + q, .07, 1.9, .07, { color: WOOD }); for (const h of [.55, 1.02]) K.box('lumber', x + s * .66, y1 + h - .05, z1 + .95, .04, .09, 1.9, { color: '#e0c896', cast: false }); K.collider(x + s * .66, y1 - .4, z1 + .95, .06, 1.45, 1.8, { surface: 'lumber' }); }
   K.at(x - 1.5, 0, z1 + 3.2, .25, () => K.prop('sign-post', 0, Y(x - 1.5, z1 + 3.2), 0, { head: 'PIT ACCESS', headBg: '#1c6b3a', text: 'People take the stair. Trucks take the ramp. Tell the spotter you are in.', bg: '#fff', fg: INK }));
 }
-const LATHS = [[-27.6, 8.6, 'BOE -5.000'], [-36.9, -5.4, 'BOE -5.000'], [-45.2, -6.2, 'BOE -4.980 CUT 20'], [-29.4, -11.0, 'BOE -5.000'], [-39.9, 9.6, 'BOE -5.000'], [-44.6, 1.6, 'BOE -5.010 FILL 10'], [-28.0, 21.2, 'TOE OF SLOPE']];
+const LATHS = [[-27.9, 9.4, 'BOE -5.000'], [-33.0, -7.8, 'BOE -5.000'], [-41.2, -9.2, 'BOE -4.980 CUT 20'], [-25.4, -9.6, 'BOE -5.000'], [-39.6, 8.9, 'BOE -5.000'], [-17.6, 6.6, 'BOE -5.010 FILL 10'], [-28.0, 21.2, 'TOE OF SLOPE']];
 function survey() {
   for (const [x, z, t] of LATHS) { stake(x, z, t, PINK, { h: .95, ry: R() * .8 }); K.cyl('paint', x + .1, H(x, z) + .0, z + .1, .02, .03, { seg: 6, color: PINK }); }
   // instrument on the south rim, looking along the wall at its targets
@@ -421,7 +421,7 @@ function haulRoad() {
 function spotter(x, z, ry) { const y = Y(x, z); K.push(x, y + .03, z, ry); for (const s of [-1, 1]) { K.box('paint', s * .5, 0, 0, .07, .004, 1.07, { color: YEL, cast: false }); K.box('paint', 0, 0, s * .5, 1.07, .004, .07, { color: YEL, cast: false }); } K.sign({ text: 'SPOTTER', bg: 'none', fg: YEL, px: 200 }, 0, .008, .3, .85, .2, { rx: -HP }); K.pop(); }
 function rim() {
   // stay-back line along the natural crest
-  rope([[-40.6, 31.2], [-44.6, 30.6], [-48.4, 30.4]]); rope([[-27.6, 31.4], [-24.6, 30.5], [-20.4, 30.4], [-16.15, 30.3]]); rope([[-14.25, 30.3], [-11.9, 30.1], [-9.6, 29.4], [-6.4, 27.6]]);
+  rope([[-40.6, 30.6], [-44.6, 29.8], [-48.6, 29.7]]); rope([[-27.6, 31.4], [-24.6, 30.5], [-20.4, 30.4], [-16.15, 30.3]]); rope([[-14.25, 30.3], [-11.9, 30.1], [-9.6, 29.4], [-6.4, 27.6]]);
   K.at(-11.2, 0, 2.6, 0, () => { const y = own(-11.2, 2.4); for (const s of [-.75, .75]) { K.box('lumber', s, y, 0, .09, 2.15, .09, { color: WOOD }); K.box('lumber', s, y, 0, .09, .05, .8, { color: WOOD }); K.bar('lumber', [s, y + .05, -.35], [s, y + .9, -.03], .04, .09, { color: WOOD }); } K.box('ply', 0, y + .75, .05, 1.75, 1.3, .02, { color: '#d7c6a4', cast: true }); K.box('ply', 0, y + 2.1, .15, 1.95, .03, .5, { rx: .2, color: '#d7c6a4' }); K.collider(0, y, 0, 1.75, 2.1, .2, { surface: 'ply' });
     K.sign({ custom: permit, key: 'exc-permit', px: 420 }, -.5, y + 1.42, .064, .58, .86); K.sign({ custom: daily, key: 'exc-daily', px: 420 }, .16, y + 1.45, .064, .52, .74); K.sign({ custom: section, key: 'exc-section', px: 420 }, .64, y + 1.62, .064, .38, .42); K.sign({ text: 'Emergency 555-0142\nChannel 4', bg: '#fff', fg: RED, border: RED, px: 380 }, .64, y + 1.2, .064, .36, .18); });
   // monitoring point, and the crack over the gap
@@ -443,7 +443,7 @@ function stockpiles() {
 }
 // ---- papers on the board ----------------------------------------------------------------------------------------------------------------------------------
 const FNT = (px, w = 600) => `${w} ${px}px "Barlow Condensed", Barlow, Arial, sans-serif`, HND = (px) => `${px}px "Segoe Print","Chalkboard SE","Comic Sans MS",Barlow,sans-serif`;
-function sheet(g, w, h, title, rows, no) { g.fillStyle = '#fbfaf4'; g.fillRect(0, 0, w, h); g.strokeStyle = '#1a1c1e'; g.lineWidth = 2; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#1a1c1e'; g.textBaseline = 'middle'; g.font = FNT(h * .062, 800); g.textAlign = 'left'; g.fillText(title, w * .05, h * .06); g.font = FNT(h * .04); g.textAlign = 'right'; g.fillText(no, w * .95, h * .06); g.fillRect(4, h * .1, w - 8, 2); const dy = h * .85 / rows.length; rows.forEach(([a, b, c], i) => { const y = h * .115 + dy * (i + .5); g.textAlign = 'left'; g.fillStyle = '#1a1c1e'; g.font = FNT(min(dy * .52, h * .042)); g.fillText(a, w * .05, y, w * .46); g.fillStyle = c || '#1f3f9c'; g.font = HND(min(dy * .5, h * .038)); if (b) g.fillText(b, w * .53, y, w * .42); g.fillStyle = '#c9c6ba'; g.fillRect(4, y + dy / 2, w - 8, 1); }); }
+function sheet(g, w, h, title, rows, no) { g.fillStyle = '#fbfaf4'; g.fillRect(0, 0, w, h); g.strokeStyle = '#1a1c1e'; g.lineWidth = 2; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#1a1c1e'; g.textBaseline = 'middle'; g.font = FNT(h * .062, 800); g.textAlign = 'left'; g.fillText(title, w * .05, h * .06, w * .66); g.font = FNT(h * .04); g.textAlign = 'right'; g.fillText(no, w * .95, h * .06, w * .2); g.fillRect(4, h * .1, w - 8, 2); const dy = h * .85 / rows.length; rows.forEach(([a, b, c], i) => { const y = h * .115 + dy * (i + .5); g.textAlign = 'left'; g.fillStyle = '#1a1c1e'; g.font = FNT(min(dy * .52, h * .042)); g.fillText(a, w * .05, y, w * .46); g.fillStyle = c || '#1f3f9c'; g.font = HND(min(dy * .5, h * .038)); if (b) g.fillText(b, w * .53, y, w * .42); g.fillStyle = '#c9c6ba'; g.fillRect(4, y + dy / 2, w - 8, 1); }); }
 const permit = (g, w, h) => sheet(g, w, h, 'Excavation entry permit', [['Work', 'Storm line, west yard'], ['Depth', '2.4 m / 8 ft'], ['Soil', 'Sandy silt over clay'], ['Protection', 'Trench boxes, 2'], ['Locates on site', 'yes, exp. 14 Oct'], ['Way out', 'ladder in box'], ['Water', 'some, see note'], ['Rescue plan', 'posted'], ['Competent person', 'H. Moreau'], ['Site office', '', RED]], 'EX-0042');
 const daily = (g, w, h) => sheet(g, w, h, 'Daily inspection', [['Thu 1 Oct 06:35', 'OK  HM'], ['Fri 2 Oct 06:30', 'OK  HM'], ['Sat 3 Oct', 'no entry'], ['Mon 5 Oct 06:30', 'OK dry  HM'], ['Tue 6 Oct', ''], ['Wed 7 Oct', ''], ['Thu 8 Oct', '']], 'EX-0042');
 const section = (g, w, h) => { g.fillStyle = '#fbfaf4'; g.fillRect(0, 0, w, h); g.strokeStyle = '#1a1c1e'; g.lineWidth = 2; g.strokeRect(3, 3, w - 6, h - 6); g.beginPath(); g.moveTo(w * .06, h * .3); g.lineTo(w * .25, h * .3); g.lineTo(w * .42, h * .52); g.lineTo(w * .5, h * .52); g.lineTo(w * .67, h * .74); g.lineTo(w * .95, h * .74); g.stroke(); g.fillStyle = '#1a1c1e'; g.font = FNT(h * .085, 800); g.textAlign = 'left'; g.fillText('Slope 1:1, bench at 2.4', w * .07, h * .13, w * .86); g.font = FNT(h * .07); g.fillText('EL -5.0', w * .7, h * .67); g.fillText('2 m clear', w * .06, h * .24); g.fillStyle = RED; g.fillText('no spoil here', w * .07, h * .9); };
@@ -521,7 +521,7 @@ export default {
       bounds: { min: [-58, -8, -22], max: [-1.2, 12, 71.5] },
       build(k) {
         K = k; R = k.rand; S = sim; H = sim.terrain ? (x, z) => sim.terrain.raw?.(x, z) ?? sim.terrain.height(x, z) : () => G; const base = k._buf; k._buf = function (mat, x, z, cast, shell) { mat = SAME[mat] || mat; return base.call(this, mat, 1, 1, CAST.has(mat), shell); };
-        const extra = []; WATER = []; for (const f of [ground, shoring, trench, dewatering, caissons, footings, survey, haulRoad, rim, stockpiles, people, overlays, waterMesh]) { const depth = k.stack.length, t0 = performance.now(); try { const o = f(); (sim._ms ||= {})[f.name] = Math.round(performance.now() - t0); if (o?.isObject3D) extra.push(o); } catch (e) { sim.fault('excavation ' + f.name, e); while (k.stack.length > depth) k.pop(); } }
+        const extra = []; WATER = []; for (const f of [ground, shoring, trench, dewatering, caissons, footings, survey, haulRoad, rim, stockpiles, people, overlays, waterMesh]) { const depth = k.stack.length; try { const o = f(); if (o?.isObject3D) extra.push(o); } catch (e) { sim.fault('excavation ' + f.name, e); while (k.stack.length > depth) k.pop(); } }
         for (const o of [turning, plate]) if (o) extra.push(o); this.extra = extra; for (const d of DEFICIENCIES) k.deficiency({ ...d });
         for (const n of READ) k.interact({ id: n.id, at: n.at, r: n.r, label: n.label, icon: n.icon, use: (s) => { for (const q of n.learn) s.score?.learn?.(q); if (n.run) return n.run(s); s.ui.modal({ title: n.title, kicker: n.kicker, body: n.body }); } });
         K = R = null;

@@ -223,7 +223,7 @@ function createRunner(sim) {
     S.showDay(S.dayReport(), { dismiss: !must, lines: [{ title: 'Tomorrow', text: tomorrow(sim.time.day) }], actions: [!must && { label: 'Stay a little longer' }, { label: 'Sign and go home', kind: 'primary', onClick: () => { go = true; setTimeout(() => nextDay(n), 0); } }].filter(Boolean) }).promise.then(() => { if (!go && must) nextDay(n); }); return true;
   }
   async function nextDay(n = nextWorkday(sim.time.day, state.get('settings.region'))) {
-    const from = sim.time.day; await ui.fade(() => { const report = score()?.closeDay(n); sim.time.day = n; sim.time.minutes = 6 * 60 + 52; asked = 0; seen.clear(); state.set('time', { day: n, minutes: sim.time.minutes }); if (sim.machines.active) sim.machines.exit(); const p = SITE.spawn; sim.player.teleport(p.x, sim.cfg.GRADE + .1, p.z, 0); sim.zones.update(0); bus.emit('day:end', { day: from, report }); }, longDate(n));
+    const from = sim.time.day; await ui.fade(() => { const report = score()?.closeDay(n); sim.time.day = n; sim.time.minutes = 6 * 60 + 52; asked = 0; seen.clear(); state.set('time', { day: n, minutes: sim.time.minutes }); if (sim.machines.active) sim.machines.exit(); const p = SITE.spawn; sim.player.teleport(p.x, sim.cfg.GRADE + .1, p.z, p.yaw * Math.PI / 180); sim.zones.update(0); bus.emit('day:end', { day: from, report }); }, longDate(n));
     bus.emit('day:start', { day: n, date: longDate(n) }); ui.toast('The gate opens at seven. ' + (sim.weather?.describe?.() ?? ''), { title: longDate(n), icon: 'calendar', ms: 6000 }); state.flush();
   }
 

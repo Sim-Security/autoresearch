@@ -40,11 +40,14 @@ function create(sim, k) {
   for (const d of DEFICIENCIES) k.deficiency({ ...d });
   // the other way to the remote: on the deck itself
   sim.interact.add({ id: 'concrete-deck-remote', at: [32.4, LEVELS.l6.y + 1.05, 31.6], r: 2.4, label: 'Try the pump remote for Thursday', icon: 'crane', when: () => !sim.machines.active, use: () => sim.machines.impl?.open?.('concrete-pump') });
-  return { rig, fixed(dt) { active = jobs.find((j) => j.machine === sim.machines.active); active?.fixed?.(dt); }, update(dt) { rig.update(dt); active?.update?.(dt); if (active && active !== test) { const z = sim.zones.get('l6'); if (z?.built) z.detail.visible = active === pour; } api.station?.update?.(dt); rig.mud.flush(); } };
+  // what you hear in the corner: the drum turning, and water when he rinses
+  let hum = null, rinse = null; const at = [-20, 1.6, 62.9];
+  function noise() { const p = sim.player.pos, near = api.stage === 'tuesday' && Math.hypot(p.x - at[0], p.z - at[2]) < 48; if (near && !hum) { hum = sim.audio?.loop?.('mixer-truck', { pos: at, volume: .3 }); rinse = sim.audio?.loop?.('spray', { pos: at, volume: 0 }); } else if (!near && hum) { hum.stop?.(); rinse?.stop?.(); hum = rinse = null; } rinse?.set?.({ volume: rig.wet ? .3 : 0 }); }
+  return { rig, fixed(dt) { active = jobs.find((j) => j.machine === sim.machines.active); active?.fixed?.(dt); }, update(dt) { rig.update(dt); active?.update?.(dt); if (active && active !== test) { const z = sim.zones.get('l6'); if (z?.built) z.detail.visible = active === pour; } noise(); rig.mud.flush(); } };
 }
 const CSS = `
 .con-plan{background:#fffdf6;border:2px solid var(--ink);border-radius:4px;display:block;width:118px;height:206px}
-.con-key{background:var(--paper);border:2px solid var(--ink);border-radius:4px;padding:3px 7px;font:600 13px/1.25 var(--body);max-width:150px}
-@media (orientation:landscape){.con-plan{width:96px;height:168px}}
-.con-sheet{position:absolute;left:0;right:0;bottom:0;max-height:62vh;overflow:auto;pointer-events:auto;background:var(--paper);border-top:3px solid var(--ink);padding:12px 14px calc(14px + var(--sb));font:500 16px/1.35 var(--body);color:var(--ink)}
+.con-key{background:var(--paper);border:2px solid var(--ink);border-radius:4px;padding:3px 7px;font:600 13px/1.25 var(--body);max-width:118px}
+.con-fin{height:118px}
+@media (orientation:landscape){.con-plan{width:96px;height:168px}.con-fin{height:96px}}
 `;

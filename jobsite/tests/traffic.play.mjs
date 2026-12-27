@@ -1,6 +1,6 @@
 // Site traffic: trucks come in, unload, wait for the crossing and leave; they stop for the player; the papers open; every finding on the
 // street can be seen from the sidewalk. The flagger task is in traffic_flagger.play.mjs, the people in crew.play.mjs.
-//   node tools/play.mjs tests/traffic.play.mjs --query "skip=1&fresh=1&q=low&only=structure,materials,sky,terrain,city,props-site,npc,score,inspect,machines,hoist,yard,trailers,traffic,crew"
+//   node tools/play.mjs tests/traffic.play.mjs --query "skip=1&fresh=1&q=low&only=structure,materials,sky,terrain,city,props-site,npc,score,inspect,machines,hoist,yard,trailers,excavation,earthworks,traffic,crew"
 export default async ({ sim, step, log }) => {
   let bad = 0; const ok = (name, c, v = '') => { log((c ? 'PASS ' : 'FAIL ') + name, typeof v === 'string' ? v : JSON.stringify(v)); if (!c) bad++; };
   await sim(() => { const S = window.__sim; window.EV = []; for (const e of ['traffic:arrive', 'traffic:unload', 'near-miss', 'ambulance:inbound', 'helicopter:inbound', 'helicopter:landed', 'helicopter:clear', 'crew:phase', 'machine:task']) S.bus.on(e, (p) => EV.push({ e, ...p })); });

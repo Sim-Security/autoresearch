@@ -10,7 +10,7 @@ export const clamp = (v, a = 0, b = 1) => max(a, min(b, v)), lerp = (a, b, t) =>
 
 // One rigid part. Shadow casters and small bits share a mesh: fewer draw calls beats a perfect shadow list.
 export function part(sim, seed, fn) {
-  const k = new sim.Kit(sim, { noPhysics: true, rand: sim.rng('concrete-' + seed) }), buf = k._buf.bind(k); k._buf = (mat, x, z, cast, shell) => buf(FLAT[mat] || mat, x, z, true, shell); fn(k);
+  const k = new sim.Kit(sim, { noPhysics: true, chunk: [Infinity, Infinity], rand: sim.rng('concrete-' + seed) }), buf = k._buf.bind(k); k._buf = (mat, x, z, cast, shell) => buf(FLAT[mat] || mat, x, z, true, shell); fn(k);
   const g = k.group(); g.name = 'concrete-' + seed; g.userData.tris = Math.round(k.tris); for (const m of g.children) m.matrixAutoUpdate = false; return g;
 }
 const profile = (k, mat, pts, z0, z1, o = {}) => { const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), { depth: z1 - z0, bevelEnabled: false }); k.geo(mat, g, 0, 0, z0, o); };

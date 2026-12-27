@@ -23,12 +23,15 @@ export default {
   init(sim) {
     L = sim.lifts = create(sim);
     sim.zones.define(L.zone = { id: 'lifts', name: 'East lot', blurb: 'Lifts, loaders and the test pad', exterior: true, lazy: false, drawDistance: 170, chunk: [Infinity, Infinity], bounds: { min: [64.2, -.7, 21.2], max: [106.4, 6, 38] }, ambience: 'site',
-      build(k) { buildLot(k, sim); people(k); readables(k, sim); for (const d of DEFICIENCIES) k.deficiency(d); L.cones = LOT.cones.map(([x, z]) => { const y = sim.terrain?.height?.(x, z) ?? PAD_Y, c = k.dyn('cone', x, max(y, PAD_Y) + .005, z); c.home = c.pos().clone(); return c; }); L.ready = true; for (const m of L.outside) m.reset(); } });
+      build(k) { oneShadow(k); buildLot(k, sim); people(k); readables(k, sim); for (const d of DEFICIENCIES) k.deficiency(d); L.cones = LOT.cones.map(([x, z]) => { const y = sim.terrain?.height?.(x, z) ?? PAD_Y, c = k.dyn('cone', x, max(y, PAD_Y) + .005, z); c.home = c.pos().clone(); return c; }); L.ready = true; for (const m of L.outside) m.reset(); } });
   },
   fixed(dt) { L.fixed(dt); },
   update(dt) { L.update(dt); },
 };
 const { max } = Math;
+// One shadow rule per material, so that small and large parts of the same material share a draw call
+const CAST = { metal: true, lumber: true, paint: true, rubber: true, concrete: true, plastic: false, fabric: false, aluminium: false, galv: false };
+function oneShadow(k) { const buf = k._buf; if (buf) k._buf = (mat, x, z, cast, shell) => buf.call(k, mat, x, z, CAST[mat] ?? cast, shell); }
 
 function create(sim) {
   const probe = createProbe(sim), opts = { shared: [''] }, out = new Rig(sim, opts), up4 = new Rig(sim, opts), up1 = new Rig(sim, opts), rand = sim.rng('lifts');

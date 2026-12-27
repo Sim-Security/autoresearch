@@ -23,7 +23,7 @@ export default {
     hoist = createHoist(sim); sim.hoist = hoist; sim.machines.add(hoist.machine);
     sim.zones.define(hoist.zone = { id: 'hoist', name: 'Hoist', blurb: 'One car for every floor', exterior: true, lazy: false, drawDistance: 220, chunk: [Infinity, Infinity], bounds: { min: [-2.5, -.5, 36.62], max: [29.2, 29.5, 41.6] }, ambience: 'site',
       build(k) { buildGround(k, sim); for (const d of DEFICIENCIES) k.deficiency(d); people(k, sim, hoist); readables(k, sim, hoist); hoist.zone.extra = hoist.parts; } });
-    if (!sim.knowledge.topics.has(TOPIC.id)) sim.knowledge.addTopic(TOPIC);
+    sim.bus.on('boot:ready', () => { if (!sim.knowledge.topics.has(TOPIC.id)) sim.knowledge.addTopic(TOPIC); }); // only when the knowledge base brings no page of its own
   },
   fixed(dt) { hoist.fixed(dt); },
   update(dt) { hoist.update(dt); },

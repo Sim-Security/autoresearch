@@ -3,7 +3,7 @@
 import * as THREE from '../../vendor/three.js';
 import { SITE } from '../config.js';
 import { GAS, FOOTING, PAD } from './earthworks_tasks.js';
-const F = SITE.pitDepth, { sin, cos, min, max, hypot, PI } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), YEL = '#f2b705', ORANGE = '#ff6a13', PUMP = [-21.6, -4.7], BENCH = [-48.3, -6.7], STRIP = [-41.0, 2.2], TALLY = [-31.0, 7.3], SWING = [-26.0, -.2];
+const F = SITE.pitDepth, { sin, cos, min, max, hypot, PI } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), YEL = '#f2b705', ORANGE = '#ff6a13', PUMP = [-21.6, -4.7], BENCH = [-49.0, -7.2], STRIP = [-41.0, 2.2], TALLY = [-31.0, 7.3], SWING = [-26.0, -.2];
 
 export const DEFICIENCIES = [
   { id: 'ew-pump-cord', title: 'Taped splice lying in the puddle', kind: 'hazard', category: 'safety', severity: 3, trade: 'earthworks', roles: ['hse', 'superintendent', 'field-coordinator'], at: [PUMP[0] + 1.5, F + .1, PUMP[1] + .5], r: .7,
@@ -33,8 +33,8 @@ export function createGas(E) {
 
 // ---- crew -------------------------------------------------------------------------------------------------------------------------------------
 const crew = () => [
-  { id: 'ew-labour', name: 'Teo Marsh', trade: 'labour', role: 'Labourer, haul road', at: [-30.6, F, 9.7], yaw: 150, anim: 'shovel', talkLine: 'If I cannot see his eyes in the cab window, he cannot see me. Then I do not walk.' },
-  { id: 'ew-grade', name: 'Bea Lindqvist', trade: 'survey', role: 'Grade checker', at: [BENCH[0] + .9, F, BENCH[1] + .5], yaw: -110, anim: 'tablet', dialogue: 'ew-grade', look: { gender: 'f' }, talkLine: 'Fifty millimetres high is a rake. Fifty low is a concrete bill.' },
+  { id: 'ew-labour', name: 'Teo Marsh', trade: 'labour', role: 'Labourer, haul road', at: [-30.7, F, 12.8], yaw: 150, anim: 'shovel', talkLine: 'If I cannot see his eyes in the cab window, he cannot see me. Then I do not walk.' },
+  { id: 'ew-grade', name: 'Bea Lindqvist', trade: 'survey', role: 'Grade checker', at: [BENCH[0] + .95, F, BENCH[1] - .35], yaw: 100, anim: 'tablet', dialogue: 'ew-grade', look: { gender: 'f' }, talkLine: 'Fifty millimetres high is a rake. Fifty low is a concrete bill.' },
   { id: 'ew-vac1', name: 'Imran Sohi', trade: 'site-utilities', role: 'Vacuum truck operator', at: [-16.4, F, -.3], yaw: 170, anim: 'talk', talkLine: 'Water loosens it, vacuum lifts it. The pipe never feels a thing.' },
   { id: 'ew-vac2', name: 'Carla Benitez', trade: 'site-utilities', role: 'Pipe layer', at: [-16.0, F, .9], yaw: -10, anim: 'talk', look: { gender: 'f' }, talkLine: 'The sketch says 90 cm deep. I have found them at 40. We always look first.' },
 ];
@@ -62,7 +62,7 @@ export function buildSite(k, E, zone) {
   for (let z = GAS.z0; z < GAS.z1; z += 1.1) k.quad('paint', ...[[-.05, .32], [.05, .32], [.05, -.32], [-.05, -.32]].map(([a, b]) => [GAS.x + a, H(GAS.x + a, z + b) + .02, z + b]), { color: YEL, cast: false }); k.decal({ text: 'GAS', bg: 'none', fg: YEL }, GAS.x - .55, H(GAS.x - .55, .2) + .02, .2, .7, .36, { ry: PI / 2 });
   for (let z = GAS.z0 + .4; z < GAS.z1; z += 2.1) { flag(GAS.x, z, YEL); flag(GAS.x - GAS.zone, z + .4, '#d81e2c'); flag(GAS.x + GAS.zone, z + .4, '#d81e2c'); } post(GAS.x, 2.45, .6, .42, 0, { head: 'DANGER', text: 'Live gas\n0.9 m deep', bg: '#fff' });
   // footing F7: stakes with a string line, painted outline
-  { const g = new sim.Kit(sim, { noPhysics: true }), { x, z0, z1, w } = FOOTING, a = x - w / 2, b = x + w / 2, y = F + .02; for (const [px, pz] of [[a - .5, z0 - .5], [b + .5, z0 - .5], [a - .5, z1 + .9], [b + .5, z1 + .9]]) { g.box('lumber', px, F - .1, pz, .05, .7, .05, { color: '#d8b98a' }); g.box('paint', px, F + .52, pz, .054, .08, .054, { color: ORANGE }); } for (const px of [a, b]) g.box('paint', px, y, (z0 + z1) / 2, .06, .004, z1 - z0, { color: ORANGE, cast: false }); for (const pz of [z0, z1]) g.box('paint', x, y, pz, w, .004, .06, { color: ORANGE, cast: false }); E.footingMarks = g.group(); sim.scene.add(E.footingMarks); post(b + 1.0, z1 + 1.2, .5, .36, .3, { text: 'F7\nbottom -5.90', bg: '#fff' }); }
+  { const g = new sim.Kit(sim, { noPhysics: true }), { x, z0, z1, w } = FOOTING, a = x - w / 2, b = x + w / 2, y = F + .02; for (const [px, pz] of [[a - .5, z0 - .5], [b + .5, z0 - .5], [a - .5, z1 + .9], [b + .5, z1 + .9]]) { g.box('lumber', px, F - .1, pz, .05, .7, .05, { color: '#d8b98a' }); g.box('paint', px, F + .52, pz, .054, .08, .054, { color: ORANGE }); } for (const px of [a, b]) g.box('paint', px, y, (z0 + z1) / 2, .06, .004, z1 - z0, { color: ORANGE, cast: false }); for (const pz of [z0, z1]) g.box('paint', x, y, pz, w, .004, .06, { color: ORANGE, cast: false }); g.box('lumber', b + 1, F - .1, z1 + 1.2, .05, 1.35, .05, { ry: .3 }); g.sign({ text: 'F7\nbottom -5.90', bg: '#fff' }, b + 1.01, F + 1.2, z1 + 1.235, .5, .36, { ry: .3, back: true }); E.footingMarks = g.group(); E.footingMarks.visible = false; sim.scene.add(E.footingMarks); } // only while the job runs: the rest of the time the dozer works here
   if (sim.props?.has?.('laser-level')) k.prop('laser-level', BENCH[0], H(...BENCH), BENCH[1], { ry: .4 });
   if (sim.props?.has?.('dirt-pile')) k.prop('dirt-pile', -33.8, H(-33.8, 69.1) - .05, 69.1, { r: 1.65, h: 1.15, solid: false }); // where the trucks tip and the loader heaps it up
   // vacuum trailer

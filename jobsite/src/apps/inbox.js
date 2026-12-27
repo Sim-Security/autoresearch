@@ -33,7 +33,7 @@ export default {
     const deliver = (quiet) => {
       const t = now(), got = S.get('got', {}), pend = S.get('pend', {}), ans = S.get('ans', {}), nag = S.get('nag', {}), fresh = [];
       for (const m of MESSAGES) { if (got[m.id] == null) { const due = m.at ? dueAt(m) : pend[m.id]; if (due != null && t >= due) { S.set('got.' + m.id, Math.floor(m.at ? due : Math.max(due, 0))); fresh.push(m); } } else if (m.nag && ans[m.id] == null && !nag[m.id] && t >= got[m.id] + m.nag[0] && !S.get('filed', {})[m.id]) { S.set('nag.' + m.id, Math.floor(t)); S.set('read.' + m.id, 0); fresh.push(m); } }
-      if (!fresh.length) return; open?.refresh(); const mine = fresh.filter(toMe); if (!mine.length) return; sim.bus.emit('inbox:new', { ids: mine.map((m) => m.id), count: box.count() }); if (quiet || sim.ui.blocking || !role()) return;
+      if (!fresh.length) return; open?.refresh(); const mine = fresh.filter(toMe); if (!mine.length) return; sim.bus.emit('inbox:new', { ids: mine.map((m) => m.id), count: box.count() }); if (quiet || sim.ui.blocking || !role() || sim.onboarding?.active) return;
       const m = mine[0], s = sender(m.from); sim.audio?.play?.('click'); sim.ui.toast(mine.length === 1 ? m.ch === 'text' ? cut(m.body, 70) : m.subj : `${mine.length} new messages in your inbox`, { kind: 'info', title: mine.length === 1 ? s.name : 'Inbox', icon: m.ch === 'text' && mine.length === 1 ? 'chat' : 'mail' });
     };
     box.schedule = (id, wait) => { if (S.get('got', {})[id] == null && S.get('pend', {})[id] == null) S.set('pend.' + id, Math.floor(now() + (wait || 0))); };

@@ -10,7 +10,7 @@ const { sin, cos, abs, min, max, hypot, atan2, acos, sqrt, sign, PI } = Math, cl
 const SPEED = { swing: .85, boom: .42, stick: .62, bucket: 1.25, track: 1.05 }, ACCEL = { swing: .95, boom: 1.9, stick: 2.4, bucket: 5, track: 1.1 };
 export const KEYS = ['x', 'y', 'z', 'yaw', 'pitch', 'roll', 'swing', 'boom', 'stick', 'bucket', 'tl', 'tr', 'fill'];
 const DENSITY = 1700;                                              // loose damp till, kg/m3
-const WALL = .1, B = TRUCK.bed;
+const JOINTS = ['swing', 'boom', 'stick', 'bucket'], WALL = .1, B = TRUCK.bed;
 
 // Reach and height of the bucket pin and the teeth over the track surface, for a set of joints
 export function reach(q, out = {}) { const a = q.boom, b = a - q.stick, c = b - q.bucket, y0 = EX.swingY + EX.foot[1]; out.ex = EX.foot[0] + EX.boom * cos(a); out.ey = y0 + EX.boom * sin(a); out.r = out.ex + EX.stick * cos(b); out.y = out.ey + EX.stick * sin(b); out.c = c; out.tr = out.r + EX.tip * cos(c); out.ty = out.y + EX.tip * sin(c); return out; }
@@ -56,7 +56,7 @@ export function createExcavator(E, unit) {
     keep.swing = S.swing; keep.boom = S.boom; keep.stick = S.stick; keep.bucket = S.bucket; S.swing += v.swing * dt;
     for (const [k, lo, hi] of [['boom', EX.boomMin, EX.boomMax], ['stick', EX.stickMin, EX.stickMax], ['bucket', EX.bucketMin, EX.bucketMax]]) { S[k] += v[k] * dt; if (S[k] < lo || S[k] > hi) { S[k] = clamp(S[k], lo, hi); L.bump = abs(v[k]) > .3 ? 1 : L.bump; v[k] = 0; } }
     travel(dt, o); ground(dt); lean(dt); pose(S, false); sample();
-    if (!o.virtual) { const t = touching(); if (t) { const sp = abs(v.swing) * f.r + abs(v.boom) * f.r * .5 + abs(v.stick) * 2 + .1; for (const k of ['swing', 'boom', 'stick', 'bucket']) { S[k] = keep[k]; v[k] *= -.12; } pose(S, false); sample(); if (sim.elapsed - L.hit > 1.2) { L.hit = sim.elapsed; E.onHit?.(t, sp); } } dig(dt); } else { L.pen = o.pen || 0; L.res = o.pen ? .35 : 0; L.stall = false; }
+    if (!o.virtual) { const t = touching(); if (t) { const sp = abs(v.swing) * f.r + abs(v.boom) * f.r * .5 + abs(v.stick) * 2 + .1; for (const k of JOINTS) { const was = keep[k]; keep[k] = S[k]; S[k] = was; } pose(S, false); if (touching()) { for (const k of JOINTS) { S[k] = keep[k]; v[k] *= .9; } pose(S, false); } /* already in contact: let it work free */ else for (const k of JOINTS) v[k] *= -.12; sample(); if (sim.elapsed - L.hit > 1.2) { L.hit = sim.elapsed; E.onHit?.(t, sp); } } dig(dt); } else { L.pen = o.pen || 0; L.res = o.pen ? .35 : 0; L.stall = false; }
     pour(dt); velT.subVectors(tooth[1], prevT).divideScalar(dt); move(); return S;
   }
   function travel(dt, o) {
@@ -77,7 +77,7 @@ export function createExcavator(E, unit) {
     // pressing the back of the bucket, or digging too deep in one bite: the ground pushes back and the front of the machine comes up
     const limit = soft ? .62 : .05; if ((hp > (soft ? .46 : .06) && down && cmd.boom < 0) || (pen > limit && down)) { S.boom = keep.boom; S.stick = keep.stick; S.bucket = keep.bucket; v.boom = max(0, v.boom) * .5; v.stick *= .4; v.bucket *= .5; L.stall = true; L.jack = min(.05, L.jack + dt * .08); pose(S, false); sample(); } else L.jack = max(0, L.jack - dt * .12);
     L.res += ((pen > 0 ? clamp(.12 + pen * 1.15 + (soft ? 0 : .5)) : 0) - L.res) * min(1, dt * 12);
-    if (pen > .03 && soft && biting && tick % 3 === 0) {
+    if (pen > .012 && soft && biting && tick % 3 === 0) {
       E.onCut?.(tooth[1], pen); const ux = -sn, uz = cs, vol = shave(E, tooth[1].x, tooth[1].z, ux, uz, .6, .27, tooth[1].y, (tooth[2].y - tooth[0].y) / .84 * sign((tooth[2].x - tooth[0].x) * ux + (tooth[2].z - tooth[0].z) * uz), .42).cut;
       if (vol) { const face = sweep > -.05 ? 1 : .25, room = max(0, 1.12 * EX.capacity - S.fill), take = min(room, vol * face); S.fill += take; L.dug += vol; if (vol - take > .01 && tick % 6 === 0) soil.emit(tooth[1], .02, .5); if (tick % 24 === 0) sim.audio.play('dig', { pos: tooth[1], volume: .7 }); }
     }
@@ -95,7 +95,7 @@ export function createExcavator(E, unit) {
   // ---- working by itself --------------------------------------------------------------------------------------------------------
   const seek = (e, vm, a) => clamp(sign(e) * min(vm, sqrt(2 * a * .55 * abs(e))) / vm, -1, 1), want = {}; let i = 0, t = 0;
   function toward(r, y, c, yaw, k = 1) { solve(r, y, c, want); cmd.boom = k * seek(want.boom - S.boom, SPEED.boom, 1.2); cmd.stick = k * seek(want.stick - S.stick, SPEED.stick, 1.6); cmd.bucket = k * seek(want.bucket - S.bucket, SPEED.bucket, 3); const e = yaw == null ? 0 : wrap(yaw - S.swing); cmd.swing = k * seek(e, SPEED.swing, .7); return abs(want.boom - S.boom) + abs(want.stick - S.stick) + abs(want.bucket - S.bucket) * .4 + abs(e) * 1.2; }
-  const D = PI / 180, CYCLE = [['reach', 7.2, 1.7, -102, 0, .3], ['lower', 7.1, 1.12, -106, 0, .1], ['crowd', 4.9, .62, -142, 0, .22], ['curl', 4.9, 1.6, -183, 0, .25], ['lift', 6.2, 4.6, -188, 0, .5], ['swing', 6.1, 4.75, -186, 1, .16], ['dump', 6.2, 4.7, -62, 1, .3], ['back', 6.6, 4.3, -100, 1, .5]];
+  const D = PI / 180, CYCLE = [['reach', 7.2, 1.7, -102, 0, .3], ['lower', 7.1, 1.12, -106, 0, .1], ['crowd', 4.9, .62, -142, 0, .22], ['curl', 4.9, 1.6, -183, 0, .25], ['lift', 6.2, 4.6, -188, 0, .5], ['swing', 6.1, 4.75, -186, 1, .16], ['dump', 6.2, 4.7, -62, 1, .3], ['back', 6.2, 4.4, -110, 0, .4]];
   function auto(dt, job) { // job: { dig: swing angle, dump: swing angle, truck: may dump now }
     const [name, r, y, c, side, tol] = CYCLE[i]; t += dt; cmd.tl = cmd.tr = 0; const jig = name === 'crowd' || name === 'lower' || name === 'reach' ? job.dig + job.jig : side ? job.dump : job.dig; if (!job.on && (name === 'reach' || i === 0)) { toward(6.6, .72, -118, job.dig, .7); step(dt, { virtual: true }); return 'waiting'; }
     const hold = name === 'dump' && !job.truck, e = toward(r, y, (hold ? -186 : c) * D, jig, .92), deep = name === 'crowd' ? clamp((8 - f.r) / 2) : 0; if (name === 'crowd' || name === 'curl') { const add = EX.capacity * dt * .55; if (name === 'crowd' && S.fill < EX.capacity * .98) S.fill += add; if (tick % 20 === 0) soil.emit(tooth[1], .015, .4); if (t < dt * 1.5) sim.audio.play('dig', { pos: tooth[1], volume: .8 }); }

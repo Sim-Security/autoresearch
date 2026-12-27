@@ -551,7 +551,7 @@ const HOOD = new THREE.Vector3(10.6, 1.8, 2.3);
 export default {
   id: 'l1', init(sim) {
     sim.zones.define({
-      id: 'l1', name: 'Level 1', blurb: 'Emergency, imaging and lobby: the deficiency walk', lazy: true, bounds: { min: [-.5, -.05, -.5], max: [54.5, 4.45, 36.5] }, nearDistance: 9, light: { exposure: 1.34, hemi: 1.3, sun: 1 }, ambience: 'interior-finished', chunk: [Infinity, Infinity],
+      id: 'l1', name: 'Level 1', blurb: 'Emergency, imaging and lobby: the deficiency walk', lazy: true, bounds: { min: [-.5, -.05, -.5], max: [54.5, 4.45, 36.5] }, nearDistance: 18, light: { exposure: 1.34, hemi: 1.3, sun: 1 }, ambience: 'interior-finished', chunk: [Infinity, Infinity],
       build(k) {
         LINES.length = 0; const base = k._buf; k._buf = (mat, x, z, cast, sh) => base.call(k, mat, x, z, CASTERS.has(mat), sh);
         bounce(k, () => { shell(k); ceilings(k); skins(k); furring(k); }); emergency(k); imaging(k); south(k); middle(k); const [hx, hz] = CEILS.B0.cell(3, 4); HOOD.set(hx, 1.8, hz); lessons(k); people(k); backpans(k); for (const d of DEFICIENCIES) k.deficiency(DEF_AT[d.id] ? { ...d, at: DEF_AT[d.id] } : d);

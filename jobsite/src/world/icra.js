@@ -192,6 +192,9 @@ function workArea(k) {
   const z0 = POLY - .06, z1 = FACE - .02, W = 24.44, E = 29.56; k.push(0, 0, 0);
   for (const [x, s] of [[W, 1], [E, -1]]) { k.wall('metal', [x, z0], [x, WORK], 0, 3.45, .03, { color: '#e7eae9' }); for (let z = z0 - 1.2; z > z1; z -= 1.22) k.box('paint', x + s * .0165, 0, z, .002, 3.45, .06, { color: TAPE, cast: false }); k.box('paint', x + s * .0165, .0, (z0 + z1) / 2, .002, .07, z0 - z1, { color: TAPE, cast: false }); }
   k.boxMM('poly', W, 3.3, WORK, E, 3.305, z0, { cast: false }); k.boxMM('tarp', W, 3.32, WORK, E, 3.33, z0, { color: '#e3e8ea', cast: false });
+  k.boxMM('concreteRaw', W, 0, FACE + .14, E, .0012, z0, { color: '#d9d7d1', cast: false, skip: '-y-x+x-z+z' }); // own floor finish, so this room is whole when the bridge around it is switched off
+  // live hospital services found inside the old wall, kept, boxed off and tagged
+  for (let i = 0; i < 3; i++) { const z = -26.42 - i * .11; k.pipe('copper', [E - .1, 0, z], [E - .1, 3.3, z], .014 + (i % 2) * .005, { seg: 8, cast: false }); for (const y of [.5, 1.7, 2.9]) k.box('galv', E - .06, y, z, .09, .025, .05, { cast: false }); k.sign({ text: ['MEDICAL AIR', 'OXYGEN', 'VACUUM'][i] + '  LIVE', bg: '#fff', border: GREEN, px: 520 }, E - .123, 1.28 + i * .1, z, .1, .03, { ry: -HP }); } k.box('plastic', E - .13, 1.5, -26.53, .01, .3, .34, { color: '#f4c81e', cast: false }); k.sign({ text: 'LIVE MEDICAL GAS\nsomebody is breathing this', bg: YEL, px: 460 }, E - .1355, 1.65, -26.53, .33, .28, { ry: -HP });
   // the old hospital wall line: cut sill, stubs, broken jambs and the new movement joint
   k.box('concreteRaw', 27, 0, FACE + .02, 5.1, .035, .2, { cast: false }); k.box('dark', 27, .002, FACE - .12, 5.1, .036, .075, { cast: false }); for (const x of [26, 28.9]) { k.box('metal', x, .03, FACE + .02, .07, .06 + (x > 27 ? .05 : 0), .13, { color: '#8d979a', cast: false }); k.sign({ text: 'CUT FLUSH', bg: 'none', fg: '#e0301e', px: 200 }, x + .4, .037, FACE + .2, .5, .1, { rx: -HP }); }
   for (const [x, s] of [[24.62, 1], [29.4, -1]]) for (let i = 0; i < 16; i++) k.box('brick', x + s * (i % 3) * .035, i * .205, FACE + .04, .26 + (i % 3) * .07, .195, .2, { ry: (i % 4) * .02, cast: false }); k.box('steelGrey', 27, 2.95, FACE + .02, 5.1, .3, .2, { cast: false }); k.sign({ text: 'EXISTING HOSPITAL WALL LINE    hazmat clear 14 Sep', bg: '#fff', border: GREEN, px: 260 }, 27, 3.1, FACE + .125, 1.9, .14);
@@ -516,6 +519,7 @@ function frameUpdate(dt, sim) {
   const inHall = p.z < HALL - .3 && p.y > Y - .3; if (inHall && !R.inHall && !A.covers && !R.told) { R.told = true; sim.npc.say('icra-clerk', 'Shoe covers, please! We just had the floor done.'); sim.ui.toast('You walked into the hospital in site boots. Covers are on the bench on the bridge.', { kind: 'warn', title: 'Boot covers' }); } R.inHall = inHall;
   // bright bridge, evenly lit corridor
   const h = clamp((-24 - p.z) / 7); zoneLight.exposure = 1.1 + h * .12; zoneLight.hemi = .95 + h * .85; zoneLight.sun = 1 - h * .95;
+  zone.hidesExterior = inHall && A.hall < .02; // no windows in here: with door 2 shut the whole site can be left out
 }
 function traffic(dt, sim) {
   let w = 0, e = 0; const pl = sim.player.pos; for (const c of R.carts) {

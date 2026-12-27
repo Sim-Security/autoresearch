@@ -39,7 +39,7 @@ async function start() {
   for (const it of loaded.filter(Boolean)) { const { m, mod } = it; if (!mod) { sim.fault('module ' + m.id, 'no default export'); continue; } try { const t0 = performance.now(); await mod.init?.(sim); mod._ms = Math.round(performance.now() - t0); sim.modules.set(m.id, mod); if (mod.update || mod.fixed) live.push([m.id, mod]); } catch (e) { sim.fault('init ' + m.id, e); } progress(.48 + .4 * (++n / loaded.length), LINES[m.id]); if (n % 2) await breathe(); }
   if (sim.missing.includes('structure') || (only && !only.includes('terrain'))) fallbackGround();
   progress(.9, 'Walking the site');
-  const pq = params.get('pos')?.split(',').map(Number); const sp = cfg.SITE.spawn; if (pq) sim.player.teleport(pq[0], pq[1], pq[2], (Number(params.get('yaw')) || 0) * Math.PI / 180, (Number(params.get('pitch')) || 0) * Math.PI / 180); else sim.player.teleport(sp.x, cfg.GRADE + .1, sp.z, sp.yaw);
+  const pq = params.get('pos')?.split(',').map(Number); const sp = cfg.SITE.spawn; if (pq) sim.player.teleport(pq[0], pq[1], pq[2], (Number(params.get('yaw')) || 0) * Math.PI / 180, (Number(params.get('pitch')) || 0) * Math.PI / 180); else sim.player.teleport(sp.x, cfg.GRADE + .1, sp.z, sp.yaw * Math.PI / 180);
   for (const z of sim.zones.list) if (z.lazy === false || z.exterior || !z.bounds) { sim.zones.ensure(z); await breathe(); }
   sim.zones.update(0); progress(.97, 'Toolbox talk');
   if (sim.modules.has('title') && !params.get('skip')) sim.bus.emit('boot:title'); else { sim.input.setMode('walk'); sim.bus.emit('boot:play'); }
