@@ -80,7 +80,7 @@ function create(sim) {
 
   // ---- watching ------------------------------------------------------------------------------------------------
   const THING = [[/mixer/, 'A concrete truck'], [/truck|lorry/, 'A truck'], [/excavator|digger/, 'An excavator'], [/dozer/, 'A bulldozer'], [/loader|skid/, 'A loader'], [/telehandler/, 'A telehandler'], [/forklift/, 'A forklift'], [/bucket/, 'The concrete bucket'], [/hook/, 'The crane hook'], [/load/, 'A load on the crane'], [/crane/, 'A crane'], [/hoist/, 'The hoist car'], [/boom|scissor|lift/, 'A lift'], [/roller|compactor/, 'A roller'], [/van|car/, 'A vehicle']];
-  const nameOf = (i) => { const t = `${i.label || ''} ${i.name || ''} ${i.tag || ''} ${i.machine || ''}`.toLowerCase(); return THING.find(([r]) => r.test(t))?.[1] || 'A machine'; };
+  const nameOf = (i) => { if (/^(An?|The) /.test(i.label || '')) return i.label; const t = `${i.label || ''} ${i.name || ''} ${i.tag || ''} ${i.machine || ''}`.toLowerCase(); return THING.find(([r]) => r.test(t))?.[1] || 'A machine'; };
   const hits = []; const collect = (col) => { const bd = col.parent(); if (bd && !bd.isFixed() && hits.length < 40) hits.push(col); return true; };
   function movers() {
     hits.length = 0; const p = sim.player.pos; chest.set(p.x, p.y + 1, p.z); world.intersectionsWithShape(chest, noTurn, ball, collect, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, MOVERS); let worst = null;
@@ -112,6 +112,7 @@ function create(sim) {
     ui.modal({ class: 'inc inc-ppe', title: 'Hold on, no hard hat', dismiss: false, body: [h('p', { class: 'inc-p' }, h('b', null, 'Omar Reyes: '), 'Nobody goes past this line without a hard hat, vest, safety glasses and boots. That goes for you, for Dana and for the owner.'), h('p', { class: 'inc-p' }, 'It is the last layer of protection, not the first. But it has to be there.')], actions: [{ label: 'Back to the gate', onClick: () => { const s = SITE.spawn; sim.player.teleport(s.x, GRADE + .1, s.z, 0); } }, { label: 'Put it on', kind: 'primary', onClick: () => { state.set('ppe', true); sim.audio.play('hat-clunk'); sim.score?.kpi?.('safety', 1, 'Hard hat, vest, glasses, boots'); } }] }); }
 
   // ---- events ------------------------------------------------------------------------------------------------------
+  bus.on('near-miss', (p) => { if (p && p.n == null) record(p.kind || 'other', p.title || 'Near miss', 'near-miss', { where: spot(sim.player.pos) }); }); // reported by another system, for example a braking truck
   bus.on('player:ladder', () => { ladderT = now(); }); bus.on('player:teleport', () => { grace = Math.max(grace, GRACE); pend.clear(); }); bus.on('inspect:up', () => { inspecting = true; }); bus.on('inspect:down', () => { inspecting = false; }); bus.on('machine:exit', () => { grace = 4; });
   bus.on('player:fall', ({ height, pos }) => {
     if (!api.enabled || grace > 0) return; const f = from, build = [-1.5, -1.5, 55.5, 37.5], pit = inRect(SITE.pit, pos.x, pos.z, 1.5) && pos.y < -1.5; const kind = now() - ladderT < 2.5 ? 'fall-ladder' : pit ? 'fall-pit' : inRect([.3, .3, 53.7, 35.7], f.x, f.z) && inRect([-.3, -.3, 54.3, 36.3], pos.x, pos.z) ? 'fall-hole' : inRect(build, f.x, f.z) || inRect(SITE.steelWing, f.x, f.z, 1) ? 'fall-edge' : 'fall-edge'; incident(kind, { h: height, at: f });

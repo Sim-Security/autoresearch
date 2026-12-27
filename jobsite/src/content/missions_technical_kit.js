@@ -1,5 +1,5 @@
 // Writing kit for the VDC and scheduler missions: short forms for steps and conversations, places to stand, and the people who walk on for a scene.
-// A conversation is written as { nodeId: ['what they say', ['player line', 'nextNode', { best, team: 1, learn, flag: ['name', value], when }], ...] }. No options means the talk ends there.
+// A conversation is written as { nodeId: ['what they say', ['player line', 'nextNode', { best, team: 1, learn }], ...] }. No options means the talk ends there.
 import { GRADE } from '../config.js';
 const G = GRADE, KPI = ['safety', 'quality', 'schedule', 'cost', 'team'];
 
@@ -20,8 +20,8 @@ export const app = (id, task, text, o) => ({ type: 'app', app: id, task, text, .
 export const drive = (machine, task, text, o) => ({ type: 'machine', machine, task, text, ...o });
 export const note = (title, text, o) => ({ type: 'note', title, text, ...o });
 export const quiz = (text, ...ids) => ({ type: 'quiz', text, ids });
-// choose({ title, who }, 'the situation', ['what you do', 'what happens', { safety: 2, best: true, flag: 'name' }], ...)
-export const choose = (head, text, ...options) => ({ type: 'choice', ...head, text, options: options.map(([t, say, o = {}]) => { const { best, flag, ...fx } = o; return { t, say, fx, ...(best ? { best: true } : {}), ...(flag ? { flag: 'mt_' + flag } : {}) }; }) });
+// choose({ title, who }, 'the situation', ['what you do', 'what happens', { safety: 2, best: true }], ...)
+export const choose = (head, text, ...options) => ({ type: 'choice', ...head, text, options: options.map(([t, say, o = {}]) => { const { best, ...fx } = o; return { t, say, fx, ...(best ? { best: true } : {}) }; }) });
 
 // ---- conversations --------------------------------------------------------------------------------------------------------------------------
 // The runner shuffles choices, the talk sheet does not. So the order of answers is turned here, always the same way for the same line.
@@ -29,13 +29,11 @@ const turn = (id, list, say) => { let h = 7; for (const c of id + say) h = (h * 
 export function dialogue(nodes) {
   const out = {};
   for (const [id, [say, ...options]] of Object.entries(nodes)) out[id] = { say, options: turn(id, options, say).map(([t, to = 'end', o = {}]) => {
-    const { best, learn, flag, when } = o, fx = {}, q = { t, to }; for (const k of KPI) if (o[k]) fx[k] = o[k];
-    if (Object.keys(fx).length) q.fx = fx; if (best) q.best = true; if (learn) q.learn = learn; if (when) q.when = when; if (flag) { q.flag = 'mt_' + flag[0]; q.value = flag[1] ?? 1; } return q;
+    const { best, learn } = o, fx = {}, q = { t, to }; for (const k of KPI) if (o[k]) fx[k] = o[k];
+    if (Object.keys(fx).length) q.fx = fx; if (best) q.best = true; if (learn) q.learn = learn; return q;
   }) };
   return { start: Object.keys(nodes)[0], nodes: out };
 }
-export const flagIs = (name, value = 1) => (sim) => sim.state.get('flags.mt_' + name) === value;
-export const flagNot = (name, value = 1) => (sim) => sim.state.get('flags.mt_' + name) !== value;
 
 // Typewriter apostrophes are easy to write and ugly to read. Ids and stage directions stay as they are.
 const PROSE = new Set(['say', 't', 'text', 'title', 'brief', 'debrief', 'hint', 'who', 'q', 'why', 'options', 'steps', 'nodes', 'summary', 'body', 'h', 'p', 'list', 'watchFor']);
@@ -56,20 +54,24 @@ export function fillCast(sim) { for (const p of CAST) if (!sim.npc.get(p.id)) si
 // ---- staging --------------------------------------------------------------------------------------------------------------------------------
 // A step may carry stage: { npcId: [x, y, z, yaw, anim] }. While that mission runs, the person is there from that step on. Afterwards everybody goes back.
 export function createStage(sim, missions) {
-  const mine = new Map(missions.map((m) => [m.id, m])), home = new Map(), now = new Map(); let key = '', wait = 0;
+  const mine = new Map(missions.map((m) => [m.id, m])), home = new Map(), now = new Map(), walking = new Map(); let key = '', wait = 0;
   // A person only shows on the floor they belong to, so somebody who changes floors changes zone as well
   const place = (n, x, y, z) => { n.dest = null; n.pos.set(x, y, z); n.zone = sim.zones.at(n.pos)?.id ?? n.zone; n.zoneOf = undefined; n.settled = false; if (n.person) n.person.speed = 0; };
+  // People walk in a straight line, so they only walk where nothing is in the way
+  const open = (n, x, z) => { const d = Math.hypot(x - n.pos.x, z - n.pos.z), dir = { x: (x - n.pos.x) / d, y: 0, z: (z - n.pos.z) / d }; return [.35, 1.1].every((h) => !sim.physics?.ray?.({ x: n.pos.x + dir.x * .45, y: n.pos.y + h, z: n.pos.z + dir.z * .45 }, dir, d - .45, { groups: sim.physics.GROUPS?.solidRay })); };
+  // Whoever gets stuck on the way is simply there after a few seconds
+  function follow(dt) { for (const [id, w] of walking) { const n = sim.npc.get(id); if (!n || !n.dest) { walking.delete(id); continue; } w.t += dt; const d = Math.hypot(n.pos.x - w.at[0], n.pos.z - w.at[2]); if (d < w.d - .15) { w.d = d; w.still = 0; } else w.still += dt; if (w.still > 3 || w.t > 14) { walking.delete(id); n.onArrive = null; place(n, ...w.at); w.land(); } } }
   function put(id, [x, y, z, yaw, anim = 'idle']) {
     const n = sim.npc.get(id); if (!n || n.gone) return false; if (!home.has(id)) home.set(id, { pos: [n.pos.x, n.pos.y, n.pos.z], yaw: n.yaw, anim: n.anim, path: n.path, zone: n.zone, dest: n.dest });
     n.path = null; const land = () => { if (yaw != null) n.yaw = yaw; n.anim = anim; }, d = Math.hypot(n.pos.x - x, n.pos.z - z);
-    if (Math.abs(n.pos.y - y) < 1 && d > .4 && d < 14 && sim.player.pos.distanceTo(n.pos) < 30 && sim.npc.impl?.walkTo) sim.npc.impl.walkTo(id, [x, y, z], anim, land); else { place(n, x, y, z); land(); }
+    if (Math.abs(n.pos.y - y) < 1 && d > .4 && d < 14 && sim.player.pos.distanceTo(n.pos) < 30 && sim.npc.impl?.walkTo && open(n, x, z)) { walking.set(id, { at: [x, y, z], d, t: 0, still: 0, land }); sim.npc.impl.walkTo(id, [x, y, z], anim, land); } else { walking.delete(id); place(n, x, y, z); land(); }
     return true;
   }
-  function restore(id) { const h = home.get(id), n = sim.npc.get(id); home.delete(id); now.delete(id); if (!h || !n) return; place(n, ...h.pos); n.zone = h.zone; n.yaw = h.yaw; n.anim = h.anim; n.path = h.path; }
+  function restore(id) { const h = home.get(id), n = sim.npc.get(id); home.delete(id); now.delete(id); walking.delete(id); if (!h || !n) return; place(n, ...h.pos); n.zone = h.zone; n.yaw = h.yaw; n.anim = h.anim; n.path = h.path; }
   return {
     get size() { return home.size; },
     update(dt) {
-      wait -= dt; if (wait > 0) return; wait = .3; const a = sim.missions.impl?.active, m = a && mine.get(a.id), k = m ? a.id + ':' + a.index : ''; if (k === key && (!m || [...now.values()].every((v) => v.done))) return; key = k;
+      wait -= dt; if (wait > 0) return; wait = .3; if (walking.size) follow(.3); const a = sim.missions.impl?.active, m = a && mine.get(a.id), k = m ? a.id + ':' + a.index : ''; if (k === key && (!m || [...now.values()].every((v) => v.done))) return; key = k;
       const want = {}; if (m) for (let i = 0; i <= Math.min(a.index, m.steps.length - 1); i++) Object.assign(want, m.steps[i].stage || {});
       for (const id of [...home.keys()]) if (!want[id]) restore(id);
       for (const id in want) { const s = String(want[id]), v = now.get(id); if (v?.done && v.s === s) continue; now.set(id, { s, done: put(id, want[id]) }); } // somebody whose floor is not built yet arrives when it is

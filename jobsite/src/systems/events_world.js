@@ -22,7 +22,7 @@ const STAGES = {
     k.pipe('steelGrey', [.55, .05, -.25], [1.15, 1.35, -.6], .016); for (const [x, z] of [[-2.7, -1.5], [-2.9, 0], [-2.6, 1.6], [0, 2.1], [2.6, 1.6], [2.9, 0], [2.7, -1.5]]) cone(k, x, z, x); k.prop('barricade', -3.9, 0, .1, { ry: Math.PI / 2 });
   }, people: [{ id: 'ev-road-hand', name: 'Pete Doran', trade: 'earthworks', at: [23.4, G, 44.3], yaw: 65, anim: 'shovel', talkLine: 'I put a bar in and it just kept going.' }] },
   // The wrench at the main entrance, taped off
-  wrench: { at: [45.7, G + .05, 38.76], minutes: 420, build(k) {
+  wrench: { at: [39.9, G + .05, 38.76], minutes: 420, build(k) {
     k.at(0, .012, 0, .7, () => { k.box('steelGrey', 0, 0, 0, .46, .022, .042); k.cyl('steelGrey', .26, 0, 0, .052, .026, { seg: 14 }); for (const s of [-1, 1]) k.box('steelGrey', -.265, 0, s * .036, .1, .026, .03, { ry: s * .32 }); k.box('steelGrey', -.22, 0, 0, .05, .026, .07); });
     k.prism('dark', blob(k, .1, .06, 20), .001, .004, { cast: false }); k.at(.1, 0, .22, .4, () => { for (let i = 0; i < 7; i++) k.box('asphalt', (k.rand() - .5) * .5, 0, (k.rand() - .5) * .3, .03 + k.rand() * .04, .02, .03, { ry: k.rand() * 3 }); });
     for (const x of [-1.25, 1.25]) { for (const z of [-.62, .62]) cone(k, x, z, x + z); k.bar('plastic', [x, .66, -.62], [x, .66, .62], .008, .07, { color: '#e2231a', cast: false }); }
@@ -54,7 +54,7 @@ export function createStages(sim) {
   // The highest ground under it, so a crowned gravel road does not swallow a flat thing
   function level([x, y, z], r) { let top = -Infinity; for (const [i, j] of [[0, 0], [r, 0], [-r, 0], [0, r * .7], [0, -r * .7]]) { const g = sim.physics.ray(P.set(x + i, y + 1.5, z + j), DOWN, 3, { groups: sim.physics.GROUPS.solidRay }); if (g) top = Math.max(top, y + 1.5 - g.dist); } return Number.isFinite(top) ? top + .008 : y; }
   function show(id) {
-    const d = STAGES[id]; if (!d) { console.info('[events] no stage', id); return null; } hide(id); const s = { d, group: null, people: [], t: 0, until: now() + (d.minutes || 120) };
+    const d = STAGES[id]; if (!d) return null; hide(id); const s = { d, group: null, people: [], t: 0, until: now() + (d.minutes || 120) };
     try { if (d.build) { const k = new sim.Kit(sim, { noPhysics: true, rand: sim.rng('stage-' + id) }); d.build(k, sim); const g = s.group = k.group(); if (d.parts) for (const o of d.parts(sim)) g.add(o); g.name = 'event-' + id; g.position.set(...d.at); if (d.ground) g.position.y = level(d.at, d.ground); if (d.scale) g.scale.setScalar(d.scale); g.visible = true; sim.scene.add(g); if (d.sound) s.loop = sim.audio.loop(d.sound[0], { pos: () => P.copy(g.position), volume: d.sound[1] ?? 1, rate: d.sound[2] ?? 1 }); } for (const p of d.people || []) { sim.npc.spawn({ zone: d.zone, ...p }); s.people.push(p.id); } } catch (e) { sim.fault('event stage ' + id, e); }
     on.set(id, s); update(0); return s;
   }

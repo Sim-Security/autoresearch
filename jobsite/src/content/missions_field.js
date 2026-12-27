@@ -15,6 +15,8 @@ export default {
     for (const [id, d] of Object.entries(TALKS)) sim.npc.addDialogue(id, d);
     for (const m of MISSIONS) sim.missions.add(m);
     sim.bus.on('boot:ready', () => fillCast(sim)); // after every zone and characters/crew.js had their say
+    // Ray and Grace also have a desk in the site office. Build the floor a step plays on before the runner looks for anybody, so it finds the one who is up there.
+    const mine = new Set(MISSIONS.map((m) => m.id)); sim.bus.on('mission:step', ({ id, step }) => { const z = mine.has(id) && step?.zone && sim.zones.get(step.zone); if (z && !z.built) sim.zones.ensure(z); });
     stage = createStage(sim, MISSIONS); talks = keepTalk(sim, MISSIONS);
   },
   update(dt) { stage?.update(dt); talks?.(); },

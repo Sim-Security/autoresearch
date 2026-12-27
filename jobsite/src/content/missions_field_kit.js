@@ -65,7 +65,7 @@ export function createStage(sim, missions) {
     const from = seen(n.pos) && !n.hidden; if (!home.has(id)) home.set(id, { spot: [n.pos.x, n.pos.y, n.pos.z, n.yaw, n.anim], path: n.path || null });
     if (!spot) { if (from) return false; n.hidden = true; return true; }
     const [x, y, z, yaw = n.yaw, anim = 'idle'] = spot, land = () => { n.yaw = yaw; n.anim = anim; }, far = Math.hypot(n.pos.x - x, n.pos.z - z);
-    if (from && far < 14 && Math.abs(n.pos.y - y) < 1 && sim.npc.impl?.walkTo) { n.path = null; sim.npc.impl.walkTo(id, [x, y, z], anim, land); return true; }
+    if (from && far < 14 && Math.abs(n.pos.y - y) < 1 && sim.npc.impl?.walkTo) { n.path = null; sim.npc.impl.walkTo(n.key || id, [x, y, z], anim, land); return true; }
     if ((from || seen({ x, y, z })) && far > .5) return false;
     n.path = null; n.dest = null; n.hidden = false; n.pos.set(x, y, z); n.settled = false; n.zoneOf = undefined; if (n.person) n.person.speed = 0; land(); return true;
   }

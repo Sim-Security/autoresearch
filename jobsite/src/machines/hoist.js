@@ -95,7 +95,8 @@ function createHoist(sim) {
     if (S.manual || S.fault || S.queue.length || S.phase !== 'open' || S.aboard || sim.machines.active) { return; } const q = pl.pos, close = Math.abs(q.y - S.y) < 1 && Math.hypot(q.x - 16.4, q.z - (S.at === 'l1' ? 38.4 : 35.8)) < 6.5; if (close) { S.idle = Math.min(S.idle, wait - 7); return; }
     if (S.idle < wait) return; wait = 13 + rand() * 12; const up = ['l6', 'l4', 'l5', 'l3', 'l6', 'l4']; call(S.at === 'l1' ? (rand() < .4 && api.fetch?.()) || up[rand() * up.length | 0] : rand() < .72 ? 'l1' : (rand() < .6 && api.fetch?.()) || up[rand() * up.length | 0], { auto: true }); S.byPlayer = false;
   }
-  const gateFix = () => { const gates = F()?.gates; if (!gates) return; for (const [id, g] of gates) { if (S.fault?.at === id) { if (Math.abs(g.want - FAULT_LIFT) > .01) g.want = FAULT_LIFT; } else if (g.want > 0 && !(S.at === id && S.phase === 'open') && g.car) g.want = 0; } };
+  // the landing gate answers to anything flat at floor height, and the car roof is flat too: keep every gate shut except the one the car floor is level with
+  const gateFix = () => { const gates = F()?.gates; if (!gates) return; for (const [id, g] of gates) { if (S.fault?.at === id) { if (Math.abs(g.want - FAULT_LIFT) > .01) g.want = FAULT_LIFT; } else if (g.want > 0 && !(S.at === id && S.phase === 'open') && g.car && Y(id) > S.y - .5 && Y(id) < S.y + 5) g.want = 0; } };
   const lang = (id) => (id ? id.toUpperCase() : '');
   function update(dt) {
     gateFix(); if ((tick += dt) > .25) { api.step?.(tick); tick = 0; weigh(); service(); calls(); screen.draw(S, near()); }

@@ -392,7 +392,7 @@ function loose() {
 
 // ------------------------------------------------------------------------------------------------ zone
 // Two sheets of geometry (gate side, laydown side) for the common materials, one for the rest; shadows decided per material
-const SPLIT = new Set(['paint', 'lumber', 'galv', 'concrete', 'plastic']), ALL = new Set(['ply', 'metal', 'tarp', 'concrete', 'ductGalv', 'gypsum', 'insulation', 'cardboard', 'stainless']), SOME = new Set(['paint', 'lumber', 'galv']);
+const SPLIT = new Set(['paint', 'lumber', 'galv', 'concrete', 'plastic']), ALL = new Set(['ply', 'metal', 'tarp', 'concrete', 'ductGalv', 'gypsum', 'insulation', 'cardboard', 'lumber', 'galv']), SOME = new Set(['paint']), SAME = { stainless: 'metal', sand: 'paint', concreteWet: 'concrete' };
 export default {
   id: 'yard',
   init(sim) {
@@ -401,7 +401,7 @@ export default {
     sim.zones.define({
       id: 'yard', name: 'Site yard', blurb: 'Gate, laydown and logistics', exterior: true, lazy: false, drawDistance: 130, ambience: 'yard', light: { exposure: 1, hemi: 1, sun: 1 }, bounds: { min: [-10, -1, 36.7], max: [107, 9, 72] },
       build(k) {
-        K = k; S = sim; R = k.rand; Z = this; const base = k._buf; k._buf = function (mat, x, z, cast, shell) { return base.call(this, mat, SPLIT.has(mat) && x > 59 ? 61 : 1, 1, ALL.has(mat) || (SOME.has(mat) && !!cast), shell); };
+        K = k; S = sim; R = k.rand; Z = this; const base = k._buf; k._buf = function (mat, x, z, cast, shell) { mat = SAME[mat] || mat; return base.call(this, mat, SPLIT.has(mat) && x > 59 ? 61 : 1, 1, ALL.has(mat) || (SOME.has(mat) && !!cast), shell); };
         for (const f of [gate, zoneA, zoneB, zoneC, details, loose]) { const depth = k.stack.length; try { f(); } catch (e) { sim.fault('yard ' + f.name, e); while (k.stack.length > depth) k.pop(); } }
         for (const d of DEFICIENCIES) k.deficiency({ ...d }); for (const p of people(H)) k.npc(p); for (const n of NOTES) k.interact({ id: n.id, at: n.at, r: n.r || 2.4, label: n.label, icon: n.icon || 'doc', use(s) { for (const t of n.learn || []) s.score?.learn?.(t); if (n.run) return n.run(s); s.ui.modal({ kicker: n.kicker, title: n.title, body: n.text }); } });
         K = R = null;

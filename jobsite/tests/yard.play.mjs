@@ -46,6 +46,6 @@ export default async ({ sim, step, log }) => {
   const crew = await sim(async () => { const S = window.__sim, C = await import('/src/world/yard_content.js'); return { gone: C.people(S.terrain.height.bind(S.terrain)).map((p) => p.id).filter((id) => !S.npc.get(id)), talks: Object.keys(C.TALK).filter((id) => !S.npc.dialogues.has(id)) }; }); ok('crew and dialogues registered', !crew.gone.length && !crew.talks.length, crew);
   ok('no missing props, no errors', !res.missing.length && !res.errors.length, [...res.missing, ...res.errors].join(' | ').slice(0, 600));
   const st = await sim(() => { const z = window.__sim.zones.get('yard'); let m = 0, t = 0; z.detail.traverse((o) => { if (o.isMesh) { m++; const g = o.geometry; t += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); } }); return { draws: m, tris: Math.round(t), ms: z.stats.ms }; });
-  ok('budget: 120k triangles, 50 draw calls', st.draws <= 50 && st.tris <= 120000, st);
+  ok('budget: 120k triangles, 40 draw calls', st.draws <= 40 && st.tris <= 120000, st);
   if (bad) throw new Error(bad + ' checks failed');
 };

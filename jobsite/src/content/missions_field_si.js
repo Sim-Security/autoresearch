@@ -338,7 +338,7 @@ export const MISSIONS = [
   { id: 'si-6-owner-tour', title: 'Do not look up', giver: 'pm-dana', time: '10:00', learn: ['process-meeting-oac', 'process-meeting-deescalation', 'process-protection'], kpi: { team: 2, quality: 1 },
     brief: "Dana is stuck downtown. Ruth Calloway arrives with a board member and wants to see Level 1. No surprises, Dana says. The building has not read that message.",
     steps: [
-      note('pm-dana|By text, 09:50', "“Ruth is at the main entrance at ten with a board member. Show them Level 1. No promises about dates. No surprises. I am back at noon. Thank you, thank you.”"),
+      note('pm-dana|By text, 09:50', "“Ruth is at the main entrance at ten with a board member. Show them Level 1. No promises about dates. No surprises. I am back at two. Thank you, thank you.”"),
       talk('owner-ruth', 'mf-si6-ruth1', 'Meet Ruth at the main entrance', { stage: { 'owner-ruth': [45.2, AT.entrance[1], 39.9, 140, 'idle'] } }),
       look('Know what she will see: check Level 1 with her eyes', ['l1-good-mockup', 'l1-floor-lift-damage', 'l1-door-scratch', 'l1-paint-holiday', 'l1-handrail-height', 'l1-stained-tile'], 1, { stage: { 'owner-ruth': [24.4, 0, 4.7, 90, 'idle'] } }),
       go('Catch up with Ruth in the emergency aisle', AT.l1Aisle, 'North side of Level 1, between the exam rooms, through the opening at grid 3.'),
