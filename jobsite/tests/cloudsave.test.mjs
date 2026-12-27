@@ -33,3 +33,9 @@ test('a five minute start on a new phone does not bury a long career', () => {
   const r = reconcile(local, { rev: 'r9', savedAt: 8000, data: big }, {}); assert.equal(r.act, 'merge'); assert.equal(r.save.role, 'vdc'); assert.equal(r.save.kpi.safety, 90); assert.equal(r.save.found.n.score, 80); assert.equal(r.save.settings.quality, 'low');
   assert.equal(reconcile(null, { rev: 'r9', savedAt: 8000, data: big }, {}).save.settings.quality, 'auto'); assert.ok(weigh(big) > weigh(local));
 });
+
+test('a browser that refuses localStorage does not stop the module from loading', async () => {
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'localStorage'); // with site data blocked, even naming it throws
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('SecurityError: access is denied for this document'); } });
+  try { const m = await import('../src/systems/cloudsave.js?blocked=1'); assert.equal(m.default.id, 'cloudsave'); assert.equal(typeof m.reconcile, 'function'); } finally { if (was) Object.defineProperty(globalThis, 'localStorage', was); else delete globalThis.localStorage; }
+});

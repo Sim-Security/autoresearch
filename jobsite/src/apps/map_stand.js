@@ -89,8 +89,20 @@ export function offered(sim, item, at, yaw, pitch) {
   return best === item || (best?.id === 'hoist-panel' && item.id === 'machine-material-hoist'); // the panel in the car has the lever on it
 }
 
+// People are drawn with the floor they belong to. A job can stand somebody on open ground while they still count as crew of Level 6, and then nobody sees them there.
+export function belong(sim, n) {
+  const b = n?.zone && sim.zones.get(n.zone)?.bounds, p = n?.person?.pos || n?.pos; if (!b || !p) return; if (p.x > b.min[0] - 2 && p.x < b.max[0] + 2 && p.y > b.min[1] - 2 && p.y < b.max[1] + 2 && p.z > b.min[2] - 2 && p.z < b.max[2] + 2) return;
+  n.zone = sim.zones.at({ x: p.x, y: p.y + .3, z: p.z })?.id ?? null; n.zoneOf = undefined;
+}
+// Jobs move people to where a step needs them ({ stage: { id: [x, y, z, yaw, anim] } }), but only while the player looks elsewhere. The picture is black now, so whoever is still on the old spot goes there
+export async function settle(sim, n) {
+  const run = sim.missions?.impl?.active, steps = (run?.mission || run?.m)?.steps || []; let s = null; for (let i = 0; i <= Math.min(run?.index ?? -1, steps.length - 1); i++) for (const id in steps[i].stage || {}) if (sim.npc.get(id) === n) s = steps[i].stage[id];
+  const there = () => Math.hypot(n.pos.x - s[0], n.pos.z - s[2]) < .5 && Math.abs(n.pos.y - s[1]) < .6; if (!Array.isArray(s) || s[5]?.follow || there()) return;
+  for (let k = 0; k < 6 && !there(); k++) await new Promise((r) => setTimeout(r, 70)); if (there()) return; // the job had a look in the meantime and remembers where this person belongs
+  n.path = null; n.dest = null; n.hidden = false; n.pos.set(s[0], s[1], s[2]); n.settled = false; if (n.person) n.person.speed = 0; if (s[3] != null) n.yaw = s[3]; n.anim = s[4] || 'idle'; n.person?.pos.copy(n.pos); n.zoneOf = undefined; belong(sim, n);
+}
 export function arrive(sim, t) {
-  const a = aimOf(sim, t), deg = t.yaw ?? sim.player.yaw * RAD; if (!a.point) return null;
+  const a = aimOf(sim, t), deg = t.yaw ?? sim.player.yaw * RAD; if (!a.point) return null; if (a.n) belong(sim, a.n);
   if (a.kind === 'place' || a.kind === 'goal') {
     const s = safeSpot(sim, a.point, deg, { reach: a.kind === 'goal' ? Math.max(.8, Math.min(a.r - .5, 3)) : t.kind === 'pin' ? 4 : 6 }) || safeSpot(sim, a.point, deg, { reach: 6 }); if (!s) return null; let yaw = s.yaw, pitch = 0; const P = probe(sim);
     if (a.kind === 'goal') { const f = nextThing(sim, P, s.at); if (f) ({ yaw, pitch } = facing(s.at, f)); } else if (t.yaw == null && t.kind !== 'pin' && flat(s.at, a.point) > .5 && flat(s.at, a.point) < 8) yaw = outlook(P, s.at, facing(s.at, a.point).yaw);

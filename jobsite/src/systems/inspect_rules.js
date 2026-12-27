@@ -63,7 +63,7 @@ export const crewOf = (trade) => { const c = CREWS[trade] || CREWS.gc; return { 
 // { r: [x0,z0,x1,z1], name, key: which walk sheet it counts on, y?: [from, to], short?: for narrow places, area?: the name inside a sentence after "the" }
 export const AREAS = [
   { r: [20, -36, 34.6, -19], y: [3, 9], name: 'Infection control barrier', short: 'Hospital barrier', key: 'icra' }, { r: [24, -19, 30, -.5], y: [3, 9], name: 'Link bridge', key: 'icra' },
-  { r: [66.5, 66, 80, 76], name: 'Pedestrian gate', key: 'trailers' }, { r: SITE.trailers, name: 'Site offices', key: 'trailers' }, { r: [6, 36.6, 21, 40.5], name: 'Hoist', key: 'hoist' }, { r: [-36, -20, -11, -12.3], y: [-4, 6], name: 'Storm trench', key: 'excavation' },
+  { r: [66.5, 62.5, 80, 76], name: 'Pedestrian gate', key: 'trailers' }, { r: SITE.trailers, name: 'Site offices', key: 'trailers' }, { r: [6, 36.6, 21, 40.5], name: 'Hoist', key: 'hoist' }, { r: [-36, -20, -11, -12.3], y: [-4, 6], name: 'Storm trench', key: 'excavation' },
   { r: SITE.pit, name: 'Excavation', key: 'excavation' }, { r: SITE.pitRamp, name: 'Excavation ramp', key: 'excavation' }, { r: SITE.steelWing, name: 'Steel wing', key: 'steelwing' }, { r: [77, 11, 97, 21.5], name: 'Steel crane pad', key: 'steelwing' }, { r: SITE.laydown, name: 'Laydown yard', key: 'yard' },
   { r: SITE.apron, name: 'Truck road', key: 'yard' }, { r: SITE.roadIn, name: 'Gate A road', key: 'yard' }, { r: SITE.roadOut, name: 'Gate B road', key: 'yard' }, { r: [SITE.towerCrane.x - 6, SITE.towerCrane.z - 6, SITE.towerCrane.x + 6, SITE.towerCrane.z + 6], name: 'Tower crane base', key: 'structure' },
   { r: [55, 21.5, 107, 41], name: 'Equipment yard', key: 'lifts' }, { r: [-34, 60, -10.5, 72], name: 'Concrete testing', key: 'concrete', area: 'concrete testing area' }, { r: [SITE.street[0], 72.4, SITE.street[2], SITE.street[3]], name: 'Riverside Drive', key: 'traffic', area: 'sidewalk on Riverside Drive' },
@@ -96,7 +96,8 @@ const careful = (d) => d.kind !== 'good' && (d.category === 'safety' || d.catego
 export function mark(d, a, hinted = false) {
   const good = d.kind === 'good', parts = []; const add = (key, got, max) => parts.push({ key, got, max, ok: got >= max * .99 });
   add('what', a.what?.ok ? PARTS.what : 0, PARTS.what); const safeSide = a.action === 'stop-work' && d.action !== 'stop-work' && canHurt(d);
-  add('action', a.action === d.action || safeSide ? PARTS.action : Math.round(PARTS.action * (NEAR[d.action]?.[a.action] || 0)), PARTS.action); add('trade', a.trade === d.trade ? PARTS.trade : 0, PARTS.trade);
+  const near = Math.max(NEAR[d.action]?.[a.action] || 0, a.action === 'stop-work' && careful(d) ? .6 : 0);
+  add('action', a.action === d.action || safeSide ? PARTS.action : Math.round(PARTS.action * near), PARTS.action); add('trade', a.trade === d.trade ? PARTS.trade : 0, PARTS.trade);
   // There is no severity to judge on good work, so it is marked out of the other three
   if (!good) add('sev', a.sev === d.severity ? PARTS.sev : Math.abs((a.sev || 0) - d.severity) === 1 && a.sev ? Math.round(PARTS.sev * .4) : 0, PARTS.sev);
   const max = parts.reduce((s, p) => s + p.max, 0); let score = Math.round(parts.reduce((s, p) => s + p.got, 0) / max * 100); if (hinted) score = Math.max(0, score - 15);

@@ -5,7 +5,8 @@ import { LEVELS, PLAN, SITE, GRID, GRADE, TRADES, inRect } from '../config.js';
 import { Pen, drawPen, SheetView, INK, WHITE, RED, BLUE, GREEN, HL, FACE } from './drawings_pen.js';
 import { floor, drawWalls, drawDoor, drawShell } from './drawings_plan.js';
 import { PLACES, placeById, viewAt, gridName, isInside, onBridge, route, safeSpot, arrive, aimOf, BRIDGE } from './map_places.js';
-import { offered, xyz } from './map_stand.js'; import { stairAt } from './map_ways.js';
+import { offered, xyz, belong, settle } from './map_stand.js';
+import { stairAt } from './map_ways.js';
 export { PLACES, safeSpot };
 
 const LV = ['l6', 'l5', 'l4', 'l3', 'l2', 'l1', 'b1'], ORDER = ['site', ...LV];
@@ -222,7 +223,7 @@ export default {
       walkTo(t) {
         t = typeof t === 'string' ? placeById.get(t) : t; if (!t) return false; const o = sim.objective, job = nearBy(xyz(o?.at), t.at, 1.5) ? jobKey(o) : null, a = aimOf(sim, t), [x, y, z] = t.at;
         const feet = a.feet || (a.kind === 'machine' ? [x, under(...a.point), z] : a.kind === 'thing' ? [x, under(x, y - .1, z), z] : [x, y, z]); // signs hang on walls, but you walk to the floor under them
-        on = { t, job, wait: 0, follow: a.kind === 'person' ? () => (a.n.hidden ? null : xyz(a.n.person?.pos || a.n.pos)) : null };
+        on = { t, job, wait: 0, follow: a.kind === 'person' ? () => { belong(sim, a.n); return a.n.hidden ? null : xyz(a.n.person?.pos || a.n.pos); } : null };
         api.waypoint = { at: [...feet], label: t.name, id: t.id || null, title: t.title || (job || t.kind === 'goal' ? 'This way' : 'Walk to ' + t.name), stair: job ? hinted(sim) : null }; const r = guide(true); if (!api.waypoint.next) sim.bus.emit('map:waypoint', { at: [...feet], label: t.name, id: t.id || null, goal: [...feet] });
         if (sim.ui.openApp === 'map') sim.ui.apps.close(); say(r.steps[0] || 'You are there.', api.waypoint.title); return true;
       },
@@ -230,7 +231,7 @@ export default {
       async takeTo(t) {
         t = typeof t === 'string' ? placeById.get(t) : t; if (!t) return false; if (sim.input.mode === 'machine') { sim.ui.toast('Park the machine and climb down first.', { kind: 'warn' }); return false; } let ok = false, s = null;
         await sim.ui.fade(async () => {
-          if (sim.ui.openApp === 'map') sim.ui.apps.close();
+          if (sim.ui.openApp === 'map') sim.ui.apps.close(); const who = aimOf(sim, t).n; if (who) await settle(sim, who);
           for (let k = 0; k < 4; k++) { // people get into position when nobody is looking, so look again before the picture comes back
             const n = arrive(sim, t); if (!n) break; s = n; ok = true; if (s.aim.n) hold(s.aim.n); sim.player.teleport(s.at[0], s.at[1] + .02, s.at[2], s.yaw, s.pitch); sim.zones.update(0); if (!s.aim.item && !s.aim.n) break; await frames(3); const a = aimOf(sim, t); if (k < 3 && a.point && Math.hypot(...a.point.map((v, i) => v - s.aim.point[i])) < .4 && (!s.ok || offered(sim, a.item, here(), sim.player.yaw, sim.player.pitch))) break;
           }

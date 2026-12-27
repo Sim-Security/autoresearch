@@ -1,7 +1,8 @@
 // Named places for the site map and fast travel. The way there is worked out in map_ways.js, where you stand on arrival in map_stand.js.
 // `at` is feet position. `yaw` is in degrees like everywhere else: 0 north, 90 west, 180 south, -90 east.
 import { LEVELS, GRADE, GRID, SITE } from '../config.js';
-export { viewAt, isInside, onBridge, compass, route, BRIDGE } from './map_ways.js'; export { safeSpot, arrive, aimOf } from './map_stand.js';
+export { viewAt, isInside, onBridge, compass, route, BRIDGE } from './map_ways.js';
+export { safeSpot, arrive, aimOf } from './map_stand.js';
 
 const G = GRADE, Y = (id) => LEVELS[id].y;
 export const PLACES = [

@@ -1,5 +1,7 @@
 // Tablet home: one big answer to "what do I do next?", then where you stand, then every app on the tablet.
-import { LEVELS, SITE, ROLES } from '../config.js';
+import { LEVELS, ROLES } from '../config.js';
+import { viewAt } from './map_ways.js';
+import { seatSection, toSeat, MACHINE_CSS } from './home_machines.js';
 import { KPIS, ROLE_INFO, roleInfo, hatColor, personOf, siteDate, clockOf, rankOf, currentJob, nextJobs, stepLine, startJob, practiceFor, loadFaces } from './career.js';
 
 const CSS = `
@@ -57,11 +59,11 @@ const SECTIONS = [['On the floor', ['site']], ['Plan and model', ['plan']], ['Pa
 // ---------- where things are ----------
 const FLOORS = ['l6', 'l5', 'l4', 'l3', 'l2', 'l1', 'b1'];
 const xyz = (p) => { const a = typeof p === 'function' ? p() : p; if (!a) return null; return Array.isArray(a) ? a : [a.x, a.y, a.z]; };
-export function levelAt(p) { if (!p) return null; const [x, y, z] = p, b = SITE.building; if (x < b[0] - 1 || x > b[2] + 1 || z < b[1] - 1 || z > b[3] + 1) return 'site'; let best = 'l1'; for (const id of FLOORS) if (y >= LEVELS[id].y - .6) { best = id; break; } return y < -2.4 ? 'b1' : best; }
+export const levelAt = (p) => (p ? viewAt(...p) : null); // a level id, or 'site' outdoors
 // Where a step happens: its own point, or the thing it names.
 export function placeOf(sim, step) {
   if (!step) return null; if (step.at) return xyz(step.at); try {
-    if (step.npc) { const n = sim.npc.get(step.npc); if (n) return xyz(n.pos || n.at); } if (step.machine) { const m = sim.machines.get(step.machine); if (m?.seat) return xyz(m.seat); }
+    if (step.npc) { const n = sim.npc.get(step.npc); if (n) return xyz(n.pos || n.at); } if (step.machine) { const m = sim.map?.machines?.().find((q) => q.id === step.machine); if (m) return m.at; }
     if (step.ids?.length) { const d = sim.inspect.get(step.ids.find((id) => !sim.inspect.found(id)) || step.ids[0]); if (d) return xyz(d.at); } if (step.zone && LEVELS[step.zone]) return [27, LEVELS[step.zone].y, 11.5];
   } catch { /* a step without a place is fine */ } return null;
 }
@@ -83,7 +85,7 @@ function sectionArt({ job, me }) {
 }
 
 function mount(el, { sim, params, bar, tools }) {
-  const { h, icon } = sim.ui, S = sim.state, raw = (s) => { const t = document.createElement('template'); t.innerHTML = s; return t.content.firstElementChild; }; let skip = 0, root; const offs = [];
+  const { h, icon } = sim.ui, S = sim.state, raw = (s) => { const t = document.createElement('template'); t.innerHTML = s; return t.content.firstElementChild; }; let skip = 0, every = false, root; const offs = [];
   const tap = () => sim.audio.play('ui-tap'), open = (id, p) => { tap(); sim.ui.apps.open(id, p || {}); }, has = (id) => !!sim.ui.apps.get(id);
   bar?.classList.add('hm-bar'); bar?.firstElementChild?.classList.add('hm-bar-back');
   const main = (t, fn, ic = 'right') => h('button', { class: 'hm-main', type: 'button', onClick: fn }, t, icon(ic, 26)), alt = (t, fn, ic) => h('button', { class: 'hm-alt', type: 'button', onClick: fn }, ic && icon(ic, 22), t);
@@ -102,7 +104,7 @@ function mount(el, { sim, params, bar, tools }) {
     const next = nextJobs(sim, role)[0]; if (next && next.job.state === 'paused') return { kicker: `Pick up where you stopped: step ${next.job.step + 1} of ${next.steps.length}`, title: next.title, ticks: [next.job.step, next.steps.length], text: stepLine(sim, next.steps[next.job.step]) || next.brief, strong: true, who: personOf(sim, next.giver), at: placeOf(sim, next.steps[next.job.step]), go: main('Pick it up again', () => { tap(); startJob(sim, next.id); }) };
     if (next && next.job.state === 'open') return { kicker: Object.keys(S.get('missions') || {}).length ? 'Next job' : 'Your first job', time: next.time, title: next.title, text: next.brief, who: personOf(sim, next.giver), at: placeOf(sim, (next.steps || []).find((s) => placeOf(sim, s))), go: main('Start this job', () => { tap(); startJob(sim, next.id); }) };
     const todo = practiceFor(sim, role).filter((t) => t.mine && t.score == null), all = sim.missions.list(role), t = todo[skip % Math.max(todo.length, 1)], finished = sim.missions.impl && all.length > 0;
-    if (t) return { kicker: finished ? 'Your jobs are done. Practise this' : 'Practise this next', title: t.title, text: t.brief, who: personOf(sim, ROLE_INFO[role]?.lead), need: t.app, go: main(`Open ${t.appName}`, () => open(t.app, { task: t.task })), more: todo.length > 1 && alt('Another one', () => { skip++; tap(); draw(); }, 'refresh') };
+    if (t) return { kicker: finished ? 'Your jobs are done. Practise this' : 'Practise this next', title: t.title, text: t.brief, who: personOf(sim, ROLE_INFO[role]?.lead), need: t.app, go: t.machine ? main('Go to the seat', () => { tap(); toSeat(sim, t.machine, t.task); }) : main(`Open ${t.appName}`, () => open(t.app, { task: t.task })), more: todo.length > 1 && alt('Another one', () => { skip++; tap(); draw(); }, 'refresh') };
     return { kicker: 'All done here', title: 'Take another seat', text: `You have finished everything on the list for a ${ROLES[role].name.toLowerCase()}. The same site looks different from another chair.`, who: personOf(sim, ROLE_INFO[role]?.lead), go: main('Pick another role', () => open('career', { tab: 'jobs' })) };
   }
   function hero(a) {
@@ -123,21 +125,21 @@ function mount(el, { sim, params, bar, tools }) {
   function appsList(need) {
     const list = sim.ui.apps.list().filter((a) => a.id !== 'home' && typeof a.mount === 'function'), known = new Set(SECTIONS.flatMap(([, g]) => g)); const groups = [...SECTIONS.map(([t, g]) => [t, list.filter((a) => g.includes(a.group))]), ['More', list.filter((a) => !known.has(a.group))]].filter(([, l]) => l.length);
     const count = (a) => { try { return Math.max(0, Math.round(a.badge?.() || 0)); } catch { return 0; } };
-    return h('nav', { class: 'hm-apps', 'aria-label': 'Apps' }, groups.map(([t, l]) => [h('h2', { class: 'hm-g' }, t), h('div', { class: 'hm-grid' + (l.length % 3 === 1 || l.length === 2 ? ' two' : '') }, l.map((a, i) => { const n = count(a); return h('button', { class: 'hm-app' + (a.id === need ? ' need' : '') + (l.length % 2 && i === l.length - 1 ? ' wide' : ''), type: 'button', data: { app: a.id }, 'aria-label': `${a.name}${n ? `, ${n} waiting` : ''}`, onClick: () => open(a.id) }, icon(a.icon, 28), h('span', null, h('b', null, a.name), (a.id === need || a.blurb) && h('small', null, a.id === need ? 'Needed for this job' : a.blurb)), n > 0 && h('em', null, n > 99 ? '99' : n)); }))]));
+    return h('nav', { class: 'hm-apps', 'aria-label': 'Apps' }, groups.map(([t, l]) => [h('h2', { class: 'hm-g' }, t), h('div', { class: 'hm-grid' + (l.length % 3 ? ' two' : '') }, l.map((a, i) => { const n = count(a); return h('button', { class: 'hm-app' + (a.id === need ? ' need' : '') + (l.length % 2 && i === l.length - 1 ? ' wide' : ''), type: 'button', data: { app: a.id }, 'aria-label': `${a.name}${n ? `, ${n} waiting` : ''}`, onClick: () => open(a.id) }, icon(a.icon, 28), h('span', null, h('b', null, a.name), (a.id === need || a.blurb) && h('small', null, a.id === need ? 'Needed for this job' : a.blurb)), n > 0 && h('em', null, n > 99 ? '99' : n)); }))]));
   }
   // Beside the list the brief has a fixed height to live in: show as many lines as fit, never push the button off the screen.
   function fit() { const left = root.querySelector('.hm-left'), p = left?.querySelector('.hm-say p'); if (!p || innerWidth < 700) return; let n = 10; do { p.style.webkitLineClamp = n; } while (left.scrollHeight > left.clientHeight + 1 && --n > 1); }
   function draw() {
     const d = siteDate(sim.time.day); const h1 = bar?.querySelector('h1'); if (h1) h1.textContent = `${d.weekday} ${d.date}`; tools?.replaceChildren(h('span', { class: 'hm-clock' }, clockOf(sim.time.minutes)));
     const a = answer(), { cur, beat } = focus(), then = S.get('role') ? nextJobs(sim).filter((m) => cur || m.title !== a.title)[0] : null, keep = [el.scrollTop, root?.querySelector('.hm-right')?.scrollTop || 0];
-    root = h('div', { class: 'hm' }, h('div', { class: 'hm-left' }, hero(a), beat ? h('button', { class: 'hm-then', type: 'button', onClick: () => { tap(); sim.ui.apps.close(); sim.missions.impl.panel(); } }, h('span', null, 'On now, if you like'), h('b', null, beat.m.title), icon('right', 22)) : then && h('button', { class: 'hm-then', type: 'button', onClick: () => open('career', { job: then.id }) }, h('span', null, 'After that'), h('b', null, then.title), icon('right', 22))), h('div', { class: 'hm-right' }, me(), stand(a), appsList(a.need)));
+    root = h('div', { class: 'hm' }, h('div', { class: 'hm-left' }, hero(a), beat ? h('button', { class: 'hm-then', type: 'button', onClick: () => { tap(); sim.ui.apps.close(); sim.missions.impl.panel(); } }, h('span', null, 'On now, if you like'), h('b', null, beat.m.title), icon('right', 22)) : then && h('button', { class: 'hm-then', type: 'button', onClick: () => open('career', { job: then.id }) }, h('span', null, 'After that'), h('b', null, then.title), icon('right', 22))), h('div', { class: 'hm-right' }, seatSection(sim, { all: every, few: innerWidth >= 1000 && innerHeight > 480 ? 6 : 4, tap, onAll: (v) => { every = v; draw(); } }), me(), stand(a), appsList(a.need)));
     el.replaceChildren(root); fit(); el.scrollTop = keep[0]; root.querySelector('.hm-right').scrollTop = keep[1];
   }
-  draw(); let t = 0; const soon = () => { clearTimeout(t); t = setTimeout(() => el.isConnected && draw(), 60); }; for (const p of ['missions', 'role', 'kpi']) offs.push(S.on(p, soon)); offs.push(sim.bus.on('objective:change', soon)); addEventListener('resize', soon); offs.push(() => removeEventListener('resize', soon));
+  draw(); let t = 0; const soon = () => { clearTimeout(t); t = setTimeout(() => el.isConnected && draw(), 60); }; for (const p of ['missions', 'role', 'kpi', 'machines']) offs.push(S.on(p, soon)); offs.push(sim.bus.on('objective:change', soon)); addEventListener('resize', soon); offs.push(() => removeEventListener('resize', soon));
   return { draw, unmount() { clearTimeout(t); offs.forEach((f) => f()); } };
 }
 
 export default { id: 'home', async init(sim) {
-  if (!document.getElementById('css-home')) document.head.append(sim.ui.h('style', { id: 'css-home', text: CSS }));
+  if (!document.getElementById('css-home')) document.head.append(sim.ui.h('style', { id: 'css-home', text: CSS + MACHINE_CSS }));
   sim.ui.apps.register({ id: 'home', name: 'Tablet', icon: 'tablet', group: 'system', order: 0, blurb: 'What to do next, and every app', mount }); await loadFaces();
 } };

@@ -5,6 +5,7 @@
 import { ROLES } from '../config.js';
 import { CSS } from './career_css.js';
 import { mountCareer } from './career_view.js';
+import { machineList } from './home_machines.js';
 
 // ---------- what each role is ----------
 // owns: four things only this person keeps straight · day: a normal day · slip: what goes wrong when it is done badly · lead: who shows you the ropes
@@ -78,11 +79,12 @@ export async function startJob(sim, id) {
   if (m.role && m.role !== sim.state.get('role') && ROLES[m.role]) takeRole(sim, m.role, true); shut(); imp.start(id, { force: true, brief: false }); return true; // the tablet has already shown the brief
 }
 export function takeRole(sim, role, silent) { if (!ROLES[role] || sim.state.get('role') === role) return; const from = sim.state.get('role'); sim.state.set('role', role); sim.bus.emit('role:change', { role, from }); if (!silent) { sim.audio.play('ui-good'); sim.ui.toast('Report to ' + (personOf(sim, ROLE_INFO[role].lead)?.name || 'the site office') + '.', { title: 'You are now the ' + ROLES[role].name, icon: 'hardhat' }); } }
-// App tasks this role would practise, unfinished first. A task counts as done when the career record or the app's own store has a score for it.
+// Tasks to practise, unfinished first: app tasks for this role and the operator tasks on the machines (those have `machine` instead of `app`), one of each in turn. A task counts as done when the career record or the app's own store has a score for it.
 export function practiceFor(sim, role = sim.state.get('role')) {
   const seen = sim.state.get('apps.career.tasks') || {}, own = (a, t) => { const s = sim.state.get('apps.' + a) || {}; for (const k of ['tasks', 'done', 'score', 'scores']) { const v = s[k]?.[t]; if (v != null && v !== false) return typeof v === 'object' ? v.best ?? v.score ?? 0 : Number(v); } return null; };
   const out = []; for (const app of sim.ui.apps.list()) for (const t of app.tasks || []) { if (!t?.id || !t.title) continue; const score = seen[app.id + '.' + t.id]?.best ?? own(app.id, t.id); out.push({ app: app.id, appName: app.name, icon: app.icon, task: t.id, title: t.title, brief: t.brief || '', score, mine: !t.roles || !role || t.roles.includes(role) }); }
-  return out.sort((a, b) => (b.mine - a.mine) || ((a.score != null) - (b.score != null)));
+  out.sort((a, b) => (b.mine - a.mine) || ((a.score != null) - (b.score != null))); const fresh = (t) => t.mine && t.score == null, seats = machineList(sim).flatMap((m) => m.tasks.map((t) => ({ app: null, machine: m.id, appName: m.name, icon: m.icon, task: t.id, title: t.title, brief: t.brief, score: t.best, mine: true })));
+  const a = out.filter(fresh), b = seats.filter(fresh), first = []; for (let i = 0; i < Math.max(a.length, b.length); i++) first.push(...[a[i], b[i]].filter(Boolean)); return [...first, ...out.filter((t) => t.mine && t.score != null), ...seats.filter((t) => t.score != null), ...out.filter((t) => !t.mine)];
 }
 
 // ---------- stickers ----------

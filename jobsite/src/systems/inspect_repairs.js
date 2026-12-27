@@ -25,14 +25,17 @@ export function createRepairs(S, isFixed) {
   }
   // Triangles with three equal corners draw nothing. Before the first upload that is a write to the array, afterwards one to the buffer on the graphics chip
   function wipe({ mesh, size, runs }) {
-    const I = mesh.geometry.index; if (I.array) { for (let i = 0; i < runs.length; i += 2) I.array.fill(0, runs[i], runs[i] + runs[i + 1]); return; }
+    const I = mesh.geometry.index; if (I.array) { for (let i = 0; i < runs.length; i += 2) I.array.fill(0, runs[i], runs[i] + runs[i + 1]); I.needsUpdate = true; return; }
     const was = mesh.onAfterRender; mesh.onAfterRender = (renderer, ...rest) => { mesh.onAfterRender = was; const gl = renderer.getContext(); if (gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING)) for (let i = 0; i < runs.length; i += 2) gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, runs[i] * size, new Uint8Array(runs[i + 1] * size)); was?.call(mesh, renderer, ...rest); };
   }
   const zoneOf = (d) => S.zones.get(d.zone);
+  // '^material': a finished ceiling is lit from the floor below it, like the ones zone_l1.js builds (bounce)
+  function ceiling(k, fn) { const from = new Map(); for (const [key, b] of k.bufs) from.set(key, b.v); fn(); for (const [key, b] of k.bufs) for (let i = (from.get(key) || 0) * 4; i < b.v * 4; i += 4) if (b.nor[i + 1] < -60) { b.nor[i] = 40; b.nor[i + 1] = 118; b.nor[i + 2] = 20; } }
+  // Thin pieces throw no shadow: a new ceiling tile or a wall patch would darken itself
   function build(z) {
     const old = groups.get(z.id); if (old) { old.removeFromParent(); old.traverse((o) => o.geometry?.dispose()); groups.delete(z.id); }
     const k = new S.Kit(S, { noPhysics: true }), was = S.signs.group; S.signs.group = z.id; let n = 0;
-    for (const id of done) { const d = S.inspect.items.get(id), f = FIXES[id]; if (d?.zone !== z.id || !f || !(f.add || f.more)) continue; n++; k.push(...d.at); for (const [mat, x0, x1, y0, y1, z0, z1, color] of f.add || []) k.boxMM(mat, x0 / 100, y0 / 100, z0 / 100, x1 / 100, y1 / 100, z1 / 100, { color: linear(color) }); f.more?.(k, d); k.pop(); }
+    for (const id of done) { const d = S.inspect.items.get(id), f = FIXES[id]; if (d?.zone !== z.id || !f || !(f.add || f.more)) continue; n++; k.push(...d.at); for (const [mat, x0, x1, y0, y1, z0, z1, color] of f.add || []) { const o = { color: linear(color), cast: Math.min(x1 - x0, y1 - y0, z1 - z0) < 3 ? false : undefined }, put = (m) => k.boxMM(m, x0 / 100, y0 / 100, z0 / 100, x1 / 100, y1 / 100, z1 / 100, o); mat[0] === '^' ? ceiling(k, () => put(mat.slice(1))) : put(mat); } f.more?.(k, d); k.pop(); }
     if (n) { const g = k.group(); g.name = 'repairs'; z.detail.add(g); groups.set(z.id, g); if (z.casters) { z.casters = z.casters.filter((o) => o.parent !== old); g.traverse((o) => { if (o.castShadow) z.casters.push(o); }); if (!z.casts) for (const o of z.casters) o.castShadow = false; } }
     S.signs.group = was;
   }

@@ -24,7 +24,7 @@ export default {
         const k = createFieldKit(sim), { h } = k; const scroll = h('div', { class: 'fo-scroll' }), foot = h('div', { class: 'fo-foot' }); el.append(h('div', { class: 'fo' }, scroll, foot)); const timers = new Set(); let where = null; const head = bar?.querySelector('h1');
         const ctx = {
           ...k, params: {}, back: null, best,
-          show({ title, body, foot: f, fit }) { if (head) head.textContent = title || 'Field office'; scroll.className = 'fo-scroll' + (fit ? ' fit' : ''); scroll.replaceChildren(...body.flat(9).filter(Boolean)); scroll.scrollTop = 0; foot.replaceChildren(...(f ? [h('div', { class: 'fo-status' }, f.status), h('div', { class: 'fo-acts' }, f.actions)] : [])); },
+          show({ title, body, foot: f, fit }) { if (head) head.textContent = title || 'Field office'; scroll.className = 'fo-scroll' + (fit ? ' fit' : ''); scroll.replaceChildren(...body.flat(9).filter(Boolean)); scroll.scrollTop = 0; foot.parentNode.classList.toggle('big', big()); room.disconnect(); foot.replaceChildren(...(f ? [h('div', { class: 'fo-status' }, f.status), h('div', { class: 'fo-acts' }, f.actions)] : [])); for (const c of foot.children) room.observe(c); },
           go(id, p = {}) { stopAll(); const v = VIEWS.find((x) => x.id === id) || VIEWS[0]; where = v.id; ctx.params = p; ctx.back = null; const first = v.tasks.find((t) => t.id === p.start) || v.tasks[0]; ctx.fxOn = k.fxOn = best(first.id) == null; v.view(ctx); },
           hub() { stopAll(); where = null; ctx.back = null; hub(); },
           every(ms, fn) { const t = setInterval(() => { try { fn(); } catch (e) { clearInterval(t); sim.fault('field office', e); } }, ms); timers.add(t); return t; }, stop(t) { clearInterval(t); timers.delete(t); },
@@ -32,6 +32,7 @@ export default {
           finish(task, score, detail) { const was = best(task), top = Math.max(was ?? 0, score); sim.state.set('apps.field.score.' + task, top); if (was == null) { const d = score >= 90 ? 3 : score >= 70 ? 1 : -1; sim.score?.kpi?.(KPI[task], d, TASKS.find((t) => t.id === task).title); } k.fxOn = false; sim.audio?.play?.(score >= 70 ? 'success' : 'fail'); sim.ui.apps.completeTask('field', task, score, detail); return top; },
           scoreTag(task) { const s = best(task); return s == null ? h('span', { class: 'fo-res todo' }, 'To do') : h('span', { class: 'fo-res ' + verdictOf(s).c, title: verdictOf(s).t }, s); },
         };
+        const big = () => (sim.state.get('settings.textSize') || 1) >= 1.15; const room = new ResizeObserver(() => { const f = foot.firstChild, a = foot.lastChild; if (f) foot.parentNode.style.setProperty('--acts', f.offsetHeight + a.offsetHeight + 40 + 'px'); });
         const stopAll = () => { for (const t of timers) clearInterval(t); timers.clear(); };
         const hub = () => {
           const role = sim.state.get('role'); const next = VIEWS.find((v) => v.tasks.some((t) => best(t.id) == null && (!role || t.roles.includes(role)))); const done = TASKS.filter((t) => best(t.id) != null).length;
@@ -43,7 +44,7 @@ export default {
         };
         const startTask = (id) => { const t = TASKS.find((x) => x.id === id); if (t) ctx.go(t.view, { start: id }); };
         if (params.view) ctx.go(params.view); else hub();
-        return { unmount: stopAll, startTask, back() { if (ctx.back) { const b = ctx.back; b(); return true; } if (where) { ctx.hub(); return true; } return false; } };
+        return { unmount() { stopAll(); room.disconnect(); }, startTask, back() { if (ctx.back) { const b = ctx.back; b(); return true; } if (where) { ctx.hub(); return true; } return false; } };
       },
     });
   },

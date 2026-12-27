@@ -11,20 +11,20 @@ export const ACTS = [
   { id: 'encl', name: 'Temporary enclosure', area: 'Level 3 east', crew: 4, d: 3, from: 4, at: 2, note: 'Lumber and poly land Thursday 8 October, on the last slot of the day. Work can start Friday 9.' },
   { id: 'stock', name: 'Stock board by hoist', area: 'Level 3 east', crew: 4, d: 1, need: ['encl'], at: 4, note: '320 sheets, 40 to a hoist trip, 8 trips x 12 min = 1 h 36 min of hoist, plus spreading it out. Needs a closed floor.' },
   { id: 'board', name: 'Board, 3120 to 3128', area: 'Level 3 east', crew: 10, d: 5, need: ['insp', 'stock'], at: 5, note: 'Never close a wall before the inspection. Cutting it open again costs three trades.' },
-  { id: 'drain', name: 'Sanitary drain, 200 mm', area: 'Level 4 north corridor', crew: 3, d: 2, from: 5, rfi: true, at: 7, note: 'Gravity pipe goes first: it needs its slope and cannot move. RFI-0412 answer promised by end of Friday 9 October.' },
-  { id: 'duct', name: 'Supply duct main', area: 'Level 4 north corridor', crew: 6, d: 4, need: ['drain'], from: 5, rfi: true, at: 2, note: 'Biggest item in the ceiling. Goes in after the drain, before anything that can bend around it.' },
+  { id: 'drain', name: 'Sanitary drain, 200 mm, last run', area: 'Level 4 north corridor', crew: 3, d: 1, from: 4, rfi: true, at: 7, note: 'Gravity pipe goes first: it needs its slope and cannot move. The answer to RFI-0412 is promised by noon on Thursday 8 October, so Friday is the first day.' },
+  { id: 'duct', name: 'Supply duct main', area: 'Level 4 north corridor', crew: 6, d: 4, need: ['drain'], from: 6, rfi: true, at: 2, note: 'Biggest item in the ceiling. Goes in after the drain, before anything that can bend around it. Ben cuts his three fittings on Friday 9 October and can hang from Tuesday 13.' },
   { id: 'spr', name: 'Sprinkler main', area: 'Level 4 north corridor', crew: 4, d: 3, need: ['duct'], at: 5, note: 'Pipe can be routed around duct. Duct cannot be routed around pipe.' },
   { id: 'tray', name: 'Cable tray', area: 'Level 4 north corridor', crew: 4, d: 3, need: ['duct'], at: 6, note: 'Smallest and most flexible, so it goes last. Two crews fit in the corridor, not three.' },
   { id: 'fire', name: 'Beam fireproofing', area: 'Level 5', crew: 6, d: 3, from: 6, at: 2, note: 'Embergard has confirmed its crew back for Tuesday 13 October.' },
 ];
 export const CONSTRAINTS = [
-  { id: 'rfi', t: 'RFI-0412: no answer on the Level 4 corridor ceiling', hits: 'Drain, duct, sprinkler and tray', who: ['Ben Achterberg, sheet metal', 'Jun Park, who runs the RFI log', 'Nobody, wait for the architect'], ok: 1, by: ['Fri 9 Oct', 'Wed 14 Oct', 'Fri 23 Oct'], okBy: 0, why: 'The engineer answers it, but someone on your side has to own the chase. It must clear before the first working day of drain.' },
+  { id: 'rfi', t: 'RFI-0412: no answer on the Level 4 corridor ceiling', hits: 'Drain, duct, sprinkler and tray', who: ['Ben Achterberg, sheet metal', 'Jun Park, who runs the RFI log', 'Nobody, wait for the architect'], ok: 1, by: ['Thu 8 Oct', 'Tue 13 Oct', 'Fri 23 Oct'], okBy: 0, why: 'The engineer answers it, but someone on your side has to own the chase. The drain crew starts on Friday and Ben cuts his fittings that day, so noon on Thursday is the last answer that helps.' },
   { id: 'insp', t: 'In-wall inspection not booked', hits: 'Board', who: ['Carl Nyberg, inspector', 'Tasha Greene, drywall', 'Lena Kowalski, quality'], ok: 2, by: ['Wed 7 Oct', 'Fri 9 Oct', 'Tue 13 Oct'], okBy: 0, why: '48 hours before Friday is Wednesday. The inspector is not your booking clerk.' },
   { id: 'mat', t: 'Enclosure lumber and poly not on site', hits: 'Enclosure, stocking, board', who: ['Mateo Silva, field coordinator', 'Grace Mbeki, scheduler', 'Ana Duarte, glazing'], ok: 0, by: ['Mon 12 Oct', 'Thu 8 Oct', 'Wed 14 Oct'], okBy: 1, why: 'Material has to be there the day before the crew, not the same morning.' },
   { id: 'fire', t: 'Fireproofing crew is on another job', hits: 'Level 5 beams', who: ['Ola Nilsen, on his own', 'Ife Adeyemi, HSE', 'Noor Haddad, with Ola'], ok: 2, by: ['Tue 13 Oct', 'Fri 9 Oct', 'Fri 16 Oct'], okBy: 1, why: 'Get the commitment confirmed on the last working day before they are due. On the morning itself it is too late to change anything.' },
 ];
 export const START = Object.fromEntries(ACTS.map((a) => [a.id, a.fix ?? a.at]));
-export const GOOD_CA = { p14: 3, col: 4, rough: 0, insp: 4, encl: 4, stock: 8, board: 9, drain: 6, duct: 8, spr: 12, tray: 12, fire: 6 };
+export const GOOD_CA = { p14: 3, col: 4, rough: 0, insp: 4, encl: 4, stock: 8, board: 9, drain: 4, duct: 6, spr: 10, tray: 10, fire: 6 };
 const act = (id) => ACTS.find((a) => a.id === id);
 // Working days a bar covers: the holiday is skipped, so a bar that crosses it grows by a day on paper.
 export function cover(id, s, hol) { const out = []; for (let i = s; out.length < act(id).d && i < 40; i++) if (i !== hol) out.push(i); return out; }

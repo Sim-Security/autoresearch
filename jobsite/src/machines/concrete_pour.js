@@ -65,7 +65,7 @@ export function createPour({ sim, rig, api }) {
   }
   function people(on) {
     if (!crew) { const mk = (id, name, o) => { const n = sim.npc.spawn({ id: 'concrete-' + id, name, trade: 'concrete', zone: 'concrete', at: [36, D + .1, 30], solid: false, hidden: true, ...o }); n.concrete = true; n.goal = [36, D + .1, 30]; return n; }; crew = { hose: mk('hose', 'Vadim Sokolov', { anim: 'operate', tool: null, talkLine: 'When he says stand clear, I am already gone.' }), va: mk('vib-a', 'Rafa Moreno', { anim: 'sweep', tool: null }), vb: mk('vib-b', 'Tola Adeyemi', { anim: 'sweep', tool: null }), ra: mk('rake-a', 'Dov Lerner', { anim: 'shovel', tool: 'shovel' }), rb: mk('rake-b', 'Liv Prado', { anim: 'sweep', tool: 'shovel' }), boss: mk('boss', 'Luis Ortega', { anim: 'signal', tool: null, at: [32.7, D + .3, 28], yaw: -90 }) }; }
-    for (const k in crew) { crew[k].hidden = !on; crew[k].dest = null; } if (on) { send(crew.hose, S.x - .8, S.z + .5, 1); send(crew.va, S.cx, S.cz, 1); send(crew.vb, S.cx + 1.6, S.cz + .6, 1); send(crew.ra, S.x + 1.6, S.z + 1.2, 1); send(crew.rb, S.cx + 3, S.cz + 1, 1); }
+    for (const k in crew) { crew[k].hidden = !on; crew[k].dest = null; } if (on) { out = false; send(crew.hose, S.x - .8, S.z + .5, 1); send(crew.va, S.cx, S.cz, 1); send(crew.vb, S.cx + 1.6, S.cz + .6, 1); send(crew.ra, S.x + 1.6, S.z + 1.2, 1); send(crew.rb, S.cx + 3, S.cz + 1, 1); }
   }
   function send(n, x, z, jump) { // people stay on the deck, out of the stair and out of the way of the hose
     x = clamp(x, X0 + .3, 54.1); z = clamp(z, 14, 36.1); if (x > STAIR[0] - .4 && x < STAIR[2] + .4 && z < STAIR[3] + .4) z = STAIR[3] + .5; const y = D + .13; if (jump) { n.pos.set(x, y, z); n.dest = null; n.goal[0] = x; n.goal[1] = y; n.goal[2] = z; return; } const p = n.person?.pos || n.pos, d = hypot(n.goal[0] - x, n.goal[2] - z); if (d > .7 || (!n.dest && hypot(p.x - x, p.z - z) > .9)) { n.goal[0] = x; n.goal[1] = y; n.goal[2] = z; n.destAnim = n.anim === 'walk' ? n.destAnim : n.anim; n.dest = n.goal; } n.pathSpeed = clamp(hypot(p.x - x, p.z - z) * .9, .8, 3.4);
@@ -110,17 +110,23 @@ export function createPour({ sim, rig, api }) {
   }
   const total = () => slab ? (slab.k[0] + slab.k[1] + slab.k[2] + 0) / (slab.free[0] + slab.free[1] + slab.free[2]) : 0;
   function spilled() { if ((S.told.spill || -9) > S.time - 6) return; S.told.spill = S.time; const st = end.z < 21.8; R().penalize(10, st ? 'Poured concrete down stair B' : 'Poured concrete over the edge', { kpi: 'safety', max: 30 }); say(st ? 'You are over the stair! That is going down to the basement!' : 'Over the edge! There are people down there!', { urgent: 1, seconds: 5 }); }
+  // everybody keeps their place around the hose and the pokers, and looks at the work
+  function work() {
+    if (!(S.ready > 0)) { send(crew.hose, S.x - .75, S.z + .55); send(crew.ra, S.x + 1.8, S.z + 1.3); } send(crew.va, S.cx - .3, S.cz + .5); send(crew.vb, S.cx + 1.7, S.cz + 1.1); send(crew.rb, S.cx + 3.4, S.cz + 1.2); for (const k of ['hose', 'ra', 'va', 'vb', 'rb']) if (!crew[k].dest) { const p = crew[k].pos, tx = k === 'hose' || k === 'ra' ? S.x : S.cx, tz = k === 'hose' || k === 'ra' ? S.z : S.cz; crew[k].yaw = Math.atan2(-(tx - p.x), -(tz - p.z)) * 180 / PI; }
+  }
+  let out = false; // the same crew on the real pour day, without the practice around it
+  function show(on, x, z, cx, cz) { if (!on) { if (crew) people(false); out = false; return; } Object.assign(S, { x, z, cx, cz, ready: 0 }); if (!out) { out = true; people(true); crew.boss.hidden = !!sim.npc.get('form-luis'); } else work(); }
   // ---- each frame ----
   function update(dt) {
     if (!slab || !slab.mesh.visible) return; rig.hose.update(); if ((S.f = (S.f | 0) + 1) % 2) slab.draw(); const y = slab.top(end.x, end.z);
     if (S.flow > .02) for (let i = 0; i < 16; i++) { const u = (i / 16 + S.time * 2.3) % 1, w = .055 + .02 * sin(i * 5); rig.mud.add(end.x + sin(i * 9) * .03 * u, end.y - u * max(.1, end.y - y), end.z + cos(i * 7) * .03 * u, w, w * 1.9, w, i); } if (S.flow > .02) for (let i = 0; i < 12; i++) { const u = (i / 12 + S.time * 1.1) % 1, r = u * .75, t = i * 2.4; rig.mud.add(end.x + cos(t) * r, slab.top(end.x + cos(t) * r, end.z + sin(t) * r) + .015, end.z + sin(t) * r, .09 * (1 - u * .5), .05, .09 * (1 - u * .5), i); }
     rig.feeding = S.flow > .02 || S.run ? max(0, rig.feeding) : rig.feeding; trucks(dt);
-    if (crew && S.time) { if (S.ready <= 0) { send(crew.hose, S.x - .75, S.z + .55); send(crew.ra, S.x + 1.8, S.z + 1.3); } send(crew.va, S.cx - .3, S.cz + .5); send(crew.vb, S.cx + 1.7, S.cz + 1.1); send(crew.rb, S.cx + 3.4, S.cz + 1.2); for (const k of ['hose', 'ra', 'va', 'vb', 'rb']) if (!crew[k].dest) { const p = crew[k].pos, tx = k === 'hose' || k === 'ra' ? S.x : S.cx, tz = k === 'hose' || k === 'ra' ? S.z : S.cz; crew[k].yaw = Math.atan2(-(tx - p.x), -(tz - p.z)) * 180 / PI; } }
+    if (crew && S.time) work();
     if (whip && crew) { const p = whip.pts, o = crew.va.person?.pos || crew.va.pos, by = sin(S.time * 2.2) * .5 + .5; p[0].set(o.x - .16, o.y + 1.28, o.z); p[6].set(S.cx + sin(S.time * .9) * .3, slab.top(S.cx, S.cz) - .12 + by * .3, S.cz - .25 + cos(S.time * .7) * .2); for (let i = 1; i < 6; i++) { const u = i / 6; p[i].lerpVectors(p[0], p[6], u); p[i].y += sin(u * PI) * (.22 - .1 * by); p[i].x += sin(u * PI) * .12; } whip.update(); }
     if (S.pumpS) { S.pumpS.set?.({ volume: S.on ? .5 : .16, pos: end }); S.pourS?.set?.({ volume: S.flow > .02 ? .5 : 0, pos: end }); S.vibS?.set?.({ volume: S.busy > 0 || S.manual > 0 ? .35 : .12 }); } if (plan && (S.pt = (S.pt || 0) - dt) <= 0) { S.pt = .14; drawPlan(); }
   }
   function trucks(dt) { // the empty one pulls out, the next one backs in
-    const L = S.leaving; if (!L) return; L.t += dt; const t = rig.trucks[L.i], home = L.i ? [25.7, 45.25] : [25.7, 42.5], out = L.t < 4.2 ? ease(L.t / 4.2) : 1 - ease((L.t - 4.2) / 4.6); t.x = home[0] - 34 * out; t.moved = true; if (L.t > 8.8) { t.x = home[0]; S.leaving = null; }
+    const L = S.leaving; if (!L) return; L.t += dt / (L.slow || 1); const t = rig.trucks[L.i], home = L.i ? [25.7, 45.25] : [25.7, 42.5], out = L.t < 4.2 ? ease(L.t / 4.2) : 1 - ease((L.t - 4.2) / 4.6); t.x = home[0] - 34 * out; t.moved = true; if (L.t > 8.8) { t.x = home[0]; S.leaving = null; }
   }
   // ---- the plan in the corner ----
   function drawPlan() {
@@ -167,5 +173,5 @@ export function createPour({ sim, rig, api }) {
       } }],
   };
   const follow = (c) => { if (S.cut || c.position.distanceToSquared(eye) > 400) { c.position.copy(eye); S.look = (S.look || new V3()).copy(aim); S.cut = false; } else { c.position.lerp(eye, .07); S.look.lerp(aim, .1); } c.lookAt(S.look); };
-  return { machine, fixed, update, S, get slab() { return slab; } };
+  return { machine, fixed, update, trucks, show, S, get slab() { return slab; } };
 }

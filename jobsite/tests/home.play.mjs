@@ -27,6 +27,19 @@ export default async ({ page, sim, step, shot, log }) => {
   for (const id of tiles) { await app('home'); await page.locator(`.hm-app[data-app="${id}"]`).tap(); await step(1); assert(await sim((id) => !!document.querySelector('.app-' + id)?.textContent.trim(), id), `${id} opens with something in it`); }
   log('tiles opened:', tiles.length);
 
+  // Every seat on the site has a tile under the job card. A tap shows its tasks, one more tap and you stand at the seat with that task marked on its sheet
+  if (await sim(() => window.__sim.machines?.map.size)) {
+    await app('home'); const few = await page.locator('.hm-seat').count(); await tap('.hm-more'); await page.waitForTimeout(100); await audit('home with every machine'); const seats = await sim(() => ({ tiles: [...document.querySelectorAll('.hm-seat')].map((b) => b.dataset.machine), all: [...window.__sim.machines.map.values()].filter((m) => m.seat && !m.hidden).map((m) => m.id) }));
+    assert(few < seats.tiles.length && JSON.stringify([...seats.tiles].sort()) === JSON.stringify([...seats.all].sort()), `a tile for every machine: ${seats.tiles}`); assert(seats.tiles[0] === 'tower-crane', 'the hand signals come first'); assert(await sim(() => document.querySelector('.hm-hero').compareDocumentPosition(document.querySelector('.hm-seats')) & 4 && document.querySelector('.hm-seats').compareDocumentPosition(document.querySelector('.hm-apps')) & 4), 'the machines come after the job and before the apps');
+    for (const id of ['tower-crane', 'excavator']) {
+      await app('home'); if (!(await page.locator(`.hm-seat[data-machine="${id}"]`).count())) await tap('.hm-more'); await tap(`.hm-seat[data-machine="${id}"]`); await page.waitForTimeout(300); const n = await page.locator('.hm-tasks button').count(); assert(n === (await sim((id) => window.__sim.machines.get(id).tasks.length, id)), `${id}: every task is on the sheet`); await audit('tasks of the ' + id); const task = await page.locator('.hm-tasks button b').nth(1).innerText();
+      await sim(() => { window.__sim.frozen = false; }); await page.locator('.hm-tasks button').nth(1).tap(); await page.waitForFunction(() => document.querySelector('.mc-sheet .want'), null, { timeout: 30000, polling: 200 }); await sim(() => { window.__sim.frozen = true; }); await step(3);
+      const r = await sim((id) => { const s = window.__sim, q = s.interact.pos(s.interact.get('machine-' + id)); return { want: document.querySelector('.mc-sheet .want b').textContent, far: Math.hypot(q.x - s.player.pos.x, q.z - s.player.pos.z), app: s.ui.openApp }; }, id); assert(r.want === task && r.far < 3 && !r.app, `${id}: at the seat with "${task}" marked ${JSON.stringify(r)}`); await sim(() => window.__sim.ui.closeTop());
+    }
+    await sim(() => window.__sim.state.set('machines.tower-crane.best', { signals: 82 })); await app('home'); assert(/Best 82/.test(await page.locator('.hm-seat[data-machine="tower-crane"]').innerText()) && /First pick/.test(await page.locator('.hm-seat[data-machine="tower-crane"]').innerText()), 'the tile shows the best score and the next task'); await sim(() => window.__sim.state.set('machines.tower-crane.best', undefined));
+    assert(await sim(() => { const t = window.__sim.career.practiceFor(); return t.slice(0, 6).some((x) => x.machine && x.task) && t.slice(0, 6).some((x) => x.app); }), 'practice offers machines as well as apps'); log('machines on the home page:', seats.tiles.length);
+  }
+
   // An optional beat of the site day never takes the place of the job that is waiting
   await sim(() => { const s = window.__sim; s.ui.apps.close(); s.state.set('onboarded', true); s.input.setMode('walk'); s.step(150); }); if (await sim(() => window.__sim.missions.impl.active?.daily)) { await app('home'); assert(await page.getByText('On now, if you like').count(), 'the toolbox talk is offered below the job'); await audit('home with a site-day beat'); await tap('.hm-then'); await page.waitForTimeout(400); assert(await page.locator('.ms-panel').count(), 'its row opens the mission sheet'); await sim(() => window.__sim.ui.closeTop()); } else log('no beat of the site day was on');
 
@@ -34,7 +47,7 @@ export default async ({ page, sim, step, shot, log }) => {
   await app('home'); await tap('.hm-main'); await step(3); const first = await sim(() => window.__sim.missions.impl.active?.id); assert(first, 'one tap starts the first job');
   await sim(() => { while (window.__sim.ui.modalCount) window.__sim.ui.closeTop(); window.__sim.missions.impl.finishStep(90, 'test'); }); await step(3); await app('home'); assert(/step 2 of/.test(await page.locator('.hm-k').innerText()), 'the hero follows the step'); await audit('home during a job');
   for (const tab of ['you', 'jobs', 'scores', 'learning', 'log']) { await app('career', { tab }); await audit('career ' + tab); }
-  await app('career', { tab: 'jobs' }); await page.locator('.cr-job.lock').first().tap(); await step(1); assert(await page.getByText('Opens after').count(), 'a locked job says what opens it'); await audit('job sheet'); await sim(() => window.__sim.ui.closeTop());
+  await app('career', { tab: 'jobs' }); const lock = page.locator('.cr-job.lock'), shut = await lock.count(); await (shut ? lock : page.locator('.cr-job')).first().tap(); await step(1); if (shut) assert(await page.getByText('Opens after').count(), 'a locked job says what opens it'); else log('with skip=1 every job is open'); await audit('job sheet'); await sim(() => window.__sim.ui.closeTop());
 
   // Settings change the game, not just the screen
   await app('settings'); await audit('settings');

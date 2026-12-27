@@ -48,8 +48,8 @@ export const NOTES = [
 
 export function buildCorner(k, sim, rig, api) {
   const y = (x, z) => H(sim, x, z); for (const d of DEFICIENCIES) if (!d.set) { d.at = [d.at[0], y(d.at[0], d.at[2]) + d.at[1], d.at[2]]; d.set = 1; } for (const n of NOTES) if (!n.set) { n.at = [n.at[0], y(n.at[0], n.at[2]) + n.at[1], n.at[2]]; n.set = 1; }
-  // solid shapes of the two parked machines
-  k.at(PARKED.x, y(PARKED.x, PARKED.z), PARKED.z, PARKED.yaw, () => { k.collider(1.0, .3, 0, 6.3, 2.7, 2.5); k.collider(-6.2, .3, 0, 8.6, 1.8, 2.45); k.collider(-5.2, 3.1, 0, 15.6, 1.2, 1.7); }); k.at(WASHER[0], y(WASHER[0], WASHER[1]), WASHER[1], WASHER[2], () => { k.collider(5.3, .4, 0, 3.3, 2.6, 2.1); k.collider(1.0, .3, 0, 5.8, 3.4, 2.4); k.collider(-2.3, .5, 0, .9, 3.4, 1.7); });
+  // solid shapes of the two parked machines. They go away while the machines stand on the south road
+  const own = k.colliders.length; k.at(PARKED.x, y(PARKED.x, PARKED.z), PARKED.z, PARKED.yaw, () => { k.collider(1.0, .3, 0, 6.3, 2.7, 2.5); k.collider(-6.2, .3, 0, 8.6, 1.8, 2.45); k.collider(-5.2, 3.1, 0, 15.6, 1.2, 1.7); }); k.at(WASHER[0], y(WASHER[0], WASHER[1]), WASHER[1], WASHER[2], () => { k.collider(5.3, .4, 0, 3.3, 2.6, 2.1); k.collider(1.0, .3, 0, 5.8, 3.4, 2.4); k.collider(-2.3, .5, 0, .9, 3.4, 1.7); }); api.parked = k.colliders.slice(own);
   // washout bin: open steel skip on timbers, black liner over the rim, grey slurry, a torn corner and the wet run to the road
   const [bx, bz] = WASHBIN, by = y(bx, bz); k.at(bx, by, bz, 0, () => {
     const W = 1.25, D = .95; for (const s of [-1, 1]) { k.box('lumber', s * .8, 0, 0, .2, .12, 2.3, { color: WOOD[1] }); k.boxMM('paint', -W, .12, s * D - .03, W, .82, s * D + .03, { color: '#2f7d5a', solid: true }); k.boxMM('paint', s * W - .03, .12, -D, s * W + .03, .82, D, { color: '#2f7d5a', solid: true }); k.bar('paint', [-W, .82, s * D], [W, .82, s * D], .09, .07, { color: '#286b4d' }); k.bar('paint', [s * W, .82, -D], [s * W, .82, D], .09, .07, { color: '#286b4d' }); for (const x of [-.8, 0, .8]) k.box('paint', x, .12, s * (D + .05), .07, .7, .05, { color: '#286b4d' }); }

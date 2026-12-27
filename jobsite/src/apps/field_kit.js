@@ -67,6 +67,8 @@ export function createFieldKit(sim) {
         host.replaceChildren(h('p', { class: 'fo-count' }, `${i + 1} of ${list.length}`), box); host.closest('.fo-scroll')?.scrollTo?.(0, 0);
       }; run(0);
     },
+    // Something wider than the phone: it slides, and a faded edge says so while there is more to see
+    xs(child) { const s = h('div', { class: 'fo-xs' }, child), w = h('div', { class: 'fo-xw' }, s), see = () => w.classList.toggle('more', s.scrollWidth - s.clientWidth - s.scrollLeft > 6); s.addEventListener('scroll', see, { passive: true }); new ResizeObserver(see).observe(s); return w; },
     fxOn: true, fx(fx) { if (!fx || !k.fxOn) return; for (const key in fx) sim.score?.kpi?.(key, fx[key], 'Field office decision'); },
     timeBoard: (o) => timeBoard(k, o),
   };
@@ -79,16 +81,23 @@ function timeBoard(k, o) {
   const tray = h('div', { class: 'fo-tray' }); const cols = new Map(); const wrap = h('div', { class: 'fo-gridwrap' }); const grid = h('div', { class: 'fo-grid', style: { gridTemplateColumns: `${o.gutter || 52}px repeat(${o.lanes.length}, minmax(0,1fr))` } });
   grid.append(h('div', { class: 'fo-gh fo-gh0' }, o.gutterLabel || ''), ...o.lanes.map((l) => h('div', { class: 'fo-gh' }, h('b', null, l.name), l.sub && h('small', null, l.sub))));
   const gut = h('div', { class: 'fo-gut', style: { height: H + 'px' } }); for (let t = o.t0; t < o.t1; t += 60) gut.append(h('span', { style: { top: y(t) + 'px' } }, clock(t), o.hours && h('small', { class: o.hours(t).c || null }, o.hours(t).t))); grid.append(gut);
-  for (const l of o.lanes) { const c = h('div', { class: 'fo-lane', data: { lane: l.id }, style: { height: H + 'px', '--hour': 60 / o.step * rowH + 'px' } }); cols.set(l.id, c); grid.append(c); draggable(c, { tap: (e) => { if (!sel || e.target.closest('.fo-block')) return; const r = c.getBoundingClientRect(); place(sel, l.id, snap(e.clientY - r.top)); } }); }
+  for (const l of o.lanes) { const c = h('div', { class: 'fo-lane', data: { lane: l.id }, style: { height: H + 'px', '--hour': 60 / o.step * rowH + 'px' } }); cols.set(l.id, c); grid.append(c); draggable(c, { tap: (e) => { if (sel && !e.target.closest('.fo-block')) putAt(l.id, e.clientY); } }); }
   wrap.append(grid); const snap = (py) => o.t0 + Math.round((py - rowH / 2) / rowH) * o.step;
+  // Where a tap puts the block in hand: right behind the block that was tapped or that ended less than 20 minutes before, otherwise in the row under the finger.
+  const putAt = (lane, clientY) => {
+    const py = clientY - cols.get(lane).getBoundingClientRect().top, raw = o.t0 + py / rowH * o.step; let t = snap(py), near = -1;
+    for (const it of o.items) { const p = o.pos[it.id]; if (!p || p.lane !== lane || it.id === sel) continue; const end = p.t + dur(it, lane); if (raw >= p.t && raw < end) { t = end; break; } if (raw >= end && raw < end + 20 && end > near) t = near = end; }
+    place(sel, lane, t);
+  };
   const place = (id, lane, t) => { const it = o.items.find((i) => i.id === id); if (lane == null) delete o.pos[id]; else o.pos[id] = { lane, t: clamp(t, o.t0, o.t1 - dur(it, lane)) }; select(null); o.onChange?.(id); draw(); };
-  const select = (id) => { sel = id; o.onSelect?.(o.items.find((i) => i.id === id) || null); for (const b of el.querySelectorAll('.fo-block')) b.classList.toggle('sel', b.dataset.id === id); el.classList.toggle('placing', !!id); };
+  const select = (id) => { sel = id; o.onSelect?.(o.items.find((i) => i.id === id) || null); for (const b of el.querySelectorAll('.fo-block')) b.classList.toggle('sel', b.dataset.id === id); el.classList.toggle('placing', !!id); el.classList.toggle('fresh', !!id && !o.pos[id]); };
   const block = (it, placed) => {
     const p = o.pos[it.id], d = dur(it, p?.lane), flag = placed && o.flag?.(it.id); const el = h('button', { type: 'button', class: `fo-block ${it.cls || ''}${placed ? '' : ' loose'}${flag ? ' bad' : ''}${placed && d / o.step * rowH < 40 ? ' thin' : ''}${it.id === sel ? ' sel' : ''}`, data: { id: it.id }, style: placed ? { top: y(p.t) + 1 + 'px', height: d / o.step * rowH - 2 + 'px' } : null }, h('b', null, placed && it.short || it.label), h('small', null, placed ? d < 45 ? clock(p.t) : `${clock(p.t)} to ${clock(p.t + d)}` : it.sub || span(d)));
     let ghost, dx, dy, raf, last; const at = (e) => { for (const [id, c] of cols) { const r = c.getBoundingClientRect(), w = wrap.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX < r.right && e.clientY > w.top) return { lane: id, t: clamp(snap(e.clientY - dy - r.top + rowH / 2), o.t0, o.t1 - dur(it, id)) }; } return null; };
     const hint = h('div', { class: 'fo-drop' }); const paint = () => { const s = at(last); if (!s) { hint.remove(); return; } hint.style.top = y(s.t) + 'px'; hint.style.height = dur(it, s.lane) / o.step * rowH + 'px'; hint.textContent = clock(s.t); cols.get(s.lane).append(hint); };
     draggable(el, {
-      tap: () => select(sel === it.id ? null : it.id),
+      // A finger that lands just beside a block is handed to it by the browser. With another block in hand that tap means the free time, not this block
+      tap: (e) => { const r = el.getBoundingClientRect(), lane = o.pos[it.id]?.lane; if (sel && sel !== it.id && lane && (e.clientY < r.top || e.clientY > r.bottom)) putAt(lane, e.clientY); else select(sel === it.id ? null : it.id); },
       start: (e) => { const r = el.getBoundingClientRect(); dx = e.clientX - r.left; dy = placed ? e.clientY - r.top : 12; ghost = el.cloneNode(true); ghost.classList.add('ghost'); Object.assign(ghost.style, { width: Math.min(r.width, 150) + 'px', height: Math.min(r.height, 60) + 'px', left: 0, top: 0 }); if (dx > 140) dx = 70; el.closest('.fo').append(ghost); el.classList.add('lift'); select(it.id); last = e;
         let since = 0; // scroll only after the finger rests at the edge, so passing over it on the way in from the tray does nothing
         const loop = (now = 0) => { const w = wrap.getBoundingClientRect(), v = last.clientX < w.left ? 0 : last.clientY > w.bottom - 44 && last.clientY < w.bottom + 80 ? 7 : last.clientY < w.top + 70 && last.clientY > w.top ? -7 : 0; if (!v) since = 0; else if (!since) since = now; else if (now - since > 320) wrap.scrollTop += v; paint(); raf = requestAnimationFrame(loop); }; loop(); },

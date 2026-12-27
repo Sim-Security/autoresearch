@@ -7,7 +7,7 @@ import { TASKS, RUN } from './quality_tasks.js';
 import { CSS } from './quality_css.js';
 
 const ST = { open: 'Open', ready: 'Ready to check', closed: 'Closed' }, CAT = { safety: 'Safety', quality: 'Quality', coordination: 'Coordination', housekeeping: 'Housekeeping', environment: 'Environment', 'infection-control': 'Infection control', documentation: 'Paperwork', schedule: 'Schedule' };
-const OUT = { site: ['Gate and street', 'Access, fences, public side'], facade: ['Building envelope', 'Curtain wall and swing stages'], hoist: ['Hoist landing', 'Loads, gates and landings'], structure: ['Structure', 'Columns, slabs and shafts'], steelwing: ['Steel wing', 'Connections, decking and lifts'] };
+const OUT = { site: ['Rest of the site', 'Fences, crossings and corners'], trailers: ['Site offices and gate', 'Trailers, sign-in and the pedestrian gate'], traffic: ['Riverside Drive', 'Sidewalk, street and the public side'], yard: ['Laydown yard and truck road', 'Loads, piles, bins and trucks'], lifts: ['Equipment yard', 'Lifts, racks and tools'], hoist: ['Hoist landing', 'Loads, gates and landings'], facade: ['Building envelope', 'Curtain wall, scaffold and swing stages'], structure: ['Structure', 'Columns, slabs and shafts'], steelwing: ['Steel wing', 'Connections, decking and lifts'], excavation: ['Excavation', 'Pit, trench and pumps'], concrete: ['Concrete testing', 'Trucks, cylinders and washout'], icra: ['Hospital tie-in', 'Dust barrier, air and patients next door'] };
 const LV = ['l6', 'l5', 'l4', 'l3', 'l2', 'l1', 'b1'], store = (sim) => sim.state.get('apps.quality') || {};
 const age = (min) => (min < 60 ? 'New' : min < 1440 ? `${Math.floor(min / 60)} h` : `${Math.floor(min / 1440)} d`);
 

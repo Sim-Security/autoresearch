@@ -30,12 +30,12 @@ export function createInteract(sim) {
     },
     update(dt) {
       t += dt; if (t > .1) {
-        t = 0; let best = null; const pl = sim.player, on = sim.input.mode === 'walk' && pl.enabled;
+        t = 0; let best = null, bs = Infinity; const pl = sim.player, on = sim.input.mode === 'walk' && pl.enabled;
         if (on) {
-          let bs = Infinity; aim(); const eye = pl.eyePoint(), cam = sim.camera, half = Math.min(50, Math.atan(Math.tan(cam.fov / 2 / DEG) * cam.aspect) * DEG * .9);
+          aim(); const eye = pl.eyePoint(), cam = sim.camera, half = Math.min(50, Math.atan(Math.tan(cam.fov / 2 / DEG) * cam.aspect) * DEG * .9);
           for (const it of items.values()) { if (it.zone && it.zoneOnly && sim.zones.activeId !== it.zone) continue; const p = api.pos(it); if (!p) continue; const s = api.rate(it, p, eye, half); if (s < bs && (!it.when || it.when(sim))) { bs = s; best = it; } }
-          // loose objects you can pick up
-          if (!best) { if (pl.held) best = api.drop; else { const h = sim.physics.ray(eye, pl.forward, 2.2, { excludeBody: pl.body }), ud = h?.body?.userData; if (ud?.def?.carry) best = { id: '_grab', label: 'Pick up ' + (ud.def.label || ud.name), icon: 'hand', use: () => pl.grab(ud) }; } }
+          // loose objects you can pick up: one under the crosshair beats somebody at the edge of the picture
+          if (!best || (bs > 4 && !pl.held)) { if (pl.held) best = api.drop; else { const h = sim.physics.ray(eye, pl.forward, 2.2, { excludeBody: pl.body }), ud = h?.body?.userData; if (ud?.def?.carry) best = { id: '_grab', label: 'Pick up ' + (ud.def.label || ud.name), icon: 'hand', use: () => pl.grab(ud) }; } }
         }
         if (best?.id !== current?.id || best?.label !== current?.label) { current = best; sim.bus.emit('interact:current', current); }
       }
