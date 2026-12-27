@@ -64,7 +64,7 @@ function rigging(k) {
 
 const STEEL = 'structural-steel', RIG = 'crane-rigging';
 function people(k) {
-  k.npc({ id: 'mobilecrane-signal', name: 'Renzo', role: 'Signal person', trade: RIG, company: 'Highline Crane', at: [92.55, Y, 16.9], yaw: 0, anim: 'signal', tool: 'radio', talkLine: 'One signal person per lift, and today that is me. But stop is anybody\'s call. If you see something, both arms out and shout it.' });
+  k.npc({ id: 'mobilecrane-signal', name: 'Renzo', role: 'Signal person', trade: RIG, company: 'Highline Crane', at: [92.55, Y, 16.9], yaw: 0, anim: 'signal', talkLine: 'One signal person per lift, and today that is me. But stop is anybody\'s call. If you see something, both arms out and shout it.' });
   k.npc({ id: 'mobilecrane-oiler', name: 'Dov', role: 'Crane oiler', trade: RIG, company: 'Highline Crane', at: [80.0, Y, 19.4], yaw: -90, anim: 'tablet', talkLine: 'I look at the pads after every tenth pick. Gravel settles. If the bubble moves, we stop and jack it level again.' });
   k.npc({ id: 'mobilecrane-rigger', name: 'Mirela', role: 'Rigger', trade: RIG, company: 'Highline Crane', at: [93.35, Y, 26.8], yaw: -90, anim: 'idle', look: { gender: 'f' }, talkLine: 'Two chokers, each a quarter of the way in, hooks pointing out. Then I read the tag again, because I read it wrong once.' });
   k.npc({ id: 'mobilecrane-driver', name: 'Clint', role: 'Truck driver', trade: 'delivery', company: 'Ridgeway Haulage', at: [79.6, Y, 25.6], yaw: 100, anim: 'idle', talkLine: 'They told me stay off the deck while they pick. Fine by me. I saw a bundle roll in my first year.' });

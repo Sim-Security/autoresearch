@@ -21,7 +21,7 @@ export function createNpcs(sim) {
     dialogues: new Map(), addDialogue(id, d) { this.dialogues.set(id, d); },
   };
 }
-export function createMissions() { const map = new Map(); return { map, impl: null, add(m) { map.set(m.id, m); return m; }, get: (id) => map.get(id), list: (role) => [...map.values()].filter((m) => !role || m.role === role).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)), start(id) { return this.impl?.start(id); } }; }
+export function createMissions() { const map = new Map(); return { map, impl: null, add(m) { map.set(m.id, m); return m; }, get: (id) => map.get(id), list: (role) => [...map.values()].filter((m) => !role || m.role === role).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)), start(id, o) { return this.impl?.start(id, o); } }; }
 export function createMachines() { const map = new Map(); return { map, impl: null, active: null, add(m) { map.set(m.id, m); return m; }, get: (id) => map.get(id), enter(id, task) { return this.impl?.enter(id, task); }, exit() { return this.impl?.exit(); } }; }
 export function createAudio() { return { impl: null, play(name, o) { this.impl?.play(name, o); }, loop(name, o) { return this.impl?.loop(name, o) || { set() {}, stop() {} }; }, ambience(name) { this.impl?.ambience(name); }, unlock() { this.impl?.unlock?.(); } }; }
 // Knowledge base: content modules fill it; the Academy app, quizzes, glossary links and mentor read it.

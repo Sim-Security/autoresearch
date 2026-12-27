@@ -90,7 +90,7 @@ export default {
     const { h } = ctx; let pos = {}, tries = 0, sent = 0;
     const index = () => { ctx.back = null; ctx.show({ title: 'Hook, hoist and gate', body: [
       ctx.sheet({ title: 'Three ways in', sub: 'Everything that goes up the building uses one of these.', no: 'FO-02' }, h('div', { class: 'fo-in' }, h('p', null, 'The tower crane is the shared resource that sets the pace of the job. Book it in minutes, not in mornings. Send anything that fits in the hoist to the hoist.'),
-        ctx.cells([['Tower crane', '6 to 7 picks an hour'], ['Hoist', '20 people or 2,000 kg a trip'], ['Gate A', 'One truck at a time'], ['Site wind limit', 'Gust 50 km/h, any lift']]))),
+        ctx.cells([['Tower crane', '6 to 7 picks an hour'], ['Hoist', '20 people or 2,700 kg a trip'], ['Gate A', 'One truck at a time'], ['Site wind limit', 'Gust 50 km/h, any lift']]))),
       h('div', { class: 'fo-go' }, h('button', { type: 'button', class: 'fo-row', onClick: () => requests() }, h('span', null, h('b', null, 'Crane day, Thursday 8 October'), h('small', null, 'Seven requests, pour at 05:00')), ctx.scoreTag('crane-day')), h('button', { type: 'button', class: 'fo-row', onClick: () => deliveries() }, h('span', null, h('b', null, 'Deliveries, Wednesday to Friday'), h('small', null, 'Seven trucks, one gate')), ctx.scoreTag('deliveries'))), numbers()] }); };
     // working calculators: the three sums a superintendent does ten times a day
     const numbers = () => {

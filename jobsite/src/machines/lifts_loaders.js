@@ -12,11 +12,11 @@ export const CHART = [[1.2, 3600], [2, 2600], [3, 1700], [4, 1150], [5, 800], [6
 export const rated = (r, C = CHART) => { if (r <= C[0][0]) return C[0][1]; for (let i = 1; i < C.length; i++) if (r <= C[i][0]) { const [x0, y0] = C[i - 1], [x1, y1] = C[i]; return y0 + (y1 - y0) * (r - x0) / (x1 - x0); } return C[C.length - 1][1]; };
 
 const SPEC = {
-  tele: { D: TELE, tool: teleTool, pose: poseTele, w: 1.12, rover: { steer: 'all', max: 2.6, rev: 2, acc: .8, brake: 2.2, lock: .62, steerRate: .9, boxes: [[-.2, 1.25, 0, 2.15, .75, 1.1]] }, colliders: [{ box: [2.15, .3, .9], at: [-.2, .75, 0] }, { box: [.75, .75, .4], at: [.05, 1.65, -.7] }, { box: [.95, .3, .35], at: [0, 1.0, .8] }],
+  tele: { D: TELE, tool: teleTool, pose: poseTele, w: 1.12, rover: { dive: .0025, steer: 'all', max: 2.6, rev: 2, acc: .8, brake: 2.2, lock: .62, steerRate: .9, boxes: [[-.2, 1.25, 0, 2.15, .75, 1.1]] }, colliders: [{ box: [2.15, .3, .9], at: [-.2, .75, 0] }, { box: [.75, .75, .4], at: [.05, 1.65, -.7] }, { box: [.95, .3, .35], at: [0, 1.0, .8] }],
     start: { lift: -.155, ext: 0, tilt: 0 }, axes: { lift: [...TELE.phi, .2], ext: [0, 1, .16], tilt: [...TELE.tilt, .22] }, eye: [-.12, 1.95, -.68], sound: 'telehandler', deep: .62 },
-  fork: { D: FORK, tool: forkTool, pose: poseFork, w: .55, rover: { steer: 'rear', max: 2.4, rev: 2, acc: 1.0, brake: 2.6, lock: 1.0, steerRate: 1.6, boxes: [[-.2, 1.2, 0, 1.2, .8, .52]] }, colliders: [{ box: [1.1, .4, .52], at: [-.25, .62, 0] }, { box: [.1, .9, .42], at: [1.08, 1.15, 0] }],
+  fork: { D: FORK, tool: forkTool, pose: poseFork, w: .55, rover: { dive: .003, steer: 'rear', max: 2.4, rev: 2, acc: 1.0, brake: 2.6, lock: 1.0, steerRate: 1.6, boxes: [[-.2, 1.2, 0, 1.2, .8, .52]] }, colliders: [{ box: [1.1, .4, .52], at: [-.25, .62, 0] }, { box: [.1, .9, .42], at: [1.08, 1.15, 0] }],
     start: { lift: .06, ext: 0, tilt: 0, side: 0 }, axes: { lift: [...FORK.lift, .34], side: [...FORK.side, .1], tilt: [...FORK.tilt, .12] }, eye: [-.2, 1.88, 0], sound: 'forklift', deep: .55 },
-  skid: { D: SKID, tool: skidTool, pose: poseSkid, w: .9, rover: { steer: 'skid', max: 2, rev: 1.7, acc: 1.6, brake: 3, turn: 1.15, boxes: [[-.4, 1.15, 0, .95, .75, .84]] }, colliders: [{ box: [.95, .42, .84], at: [-.35, .75, 0] }, { box: [.5, .5, .5], at: [-.15, 1.55, 0] }],
+  skid: { D: SKID, tool: skidTool, pose: poseSkid, w: .9, rover: { dive: .008, steer: 'skid', max: 2, rev: 1.7, acc: 1.6, brake: 3, turn: 1.15, boxes: [[-.4, 1.15, 0, .95, .75, .84]] }, colliders: [{ box: [.95, .42, .84], at: [-.35, .75, 0] }, { box: [.5, .5, .5], at: [-.15, 1.55, 0] }],
     start: { lift: .05, tilt: 0 }, axes: { lift: [...SKID.lift, .5], tilt: [...SKID.tilt, .8] }, eye: [-.12, 1.74, 0], sound: 'skid-steer', deep: .4 },
 };
 // tool frame boxes: [cx,cy,cz,hx,hy,hz]

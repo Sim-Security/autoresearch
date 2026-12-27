@@ -53,7 +53,7 @@ function createRunner(sim) {
     talk: {
       text: (s) => `Talk to ${who(s.npc)?.name || 'the crew'}`, begin() { st.look = 0; },
       update() {
-        const s = st.step; if (st.npc) { if (st.npc.gone || !sim.npc.get(s.npc)) { release(); st.npc = null; st.at = null; } else { st.at.copy(st.npc.person?.pos || st.npc.pos); return; } }
+        const s = st.step; if (st.npc) { if (st.npc.gone || !sim.npc.get(s.npc)) { release(); st.npc = null; st.at = null; } else { if (st.lent && st.npc.dialogue !== s.dialogue && !sim.npc.impl?.talking) { st.was = st.npc.dialogue; st.npc.dialogue = s.dialogue; } st.at.copy(st.npc.person?.pos || st.npc.pos); return; } }
         if (st.radio) return; const n = hunt(() => { const q = sim.npc.get(s.npc); return q && !q.gone && !q.hidden && sim.npc.impl ? q : null; }, s.npc);
         if (n) { st.npc = n; st.at = new THREE.Vector3().copy(n.person?.pos || n.pos); if (s.dialogue && sim.npc.dialogues.has(s.dialogue)) { st.was = n.dialogue; st.lent = true; n.dialogue = s.dialogue; } else if (s.dialogue) note(`dialogue ${s.dialogue} does not exist, using the everyday talk.`); publish(); return; }
         if (!st.gone) return; const d = sim.npc.dialogues.get(s.dialogue) || sim.npc.dialogues.get(s.npc); if (d) { note(`${s.npc} is not on site, taking the conversation by radio.`); st.radio = true; whenFree(() => radio(s.npc, typeof d === 'function' ? d(sim, null) : d)); } else auto(`${s.npc} is not on site and has nothing to say.`);
@@ -167,7 +167,7 @@ function createRunner(sim) {
     if (cur?.m === m && !o.restart) { panel(); return true; } if (!o.force && !opened(m)) { ui.toast(`Finish "${status(m).after}" first.`, { title: m.title, icon: 'list' }); return false; }
     if (!m.steps?.length) { console.info('[mission] no steps in', id); return false; }
     if (cur && !cur.daily && cur.m !== m && !o.force) { ui.confirm('Change jobs?', `You are in the middle of "${cur.m.title}". Your progress there is kept.`, 'Change', 'Stay').then((y) => { if (y) start(id, { ...o, force: true }); }); return true; }
-    if (cur) leave(true); const old = memo(id), again = !o.restart && old.status === 'active' && old.step < m.steps.length; if (m.time && !again && sim.time.minutes % 1440 < mins(m.time)) sim.time.minutes = mins(m.time);
+    if (cur) leave(true); const old = memo(id), again = !o.restart && old.status === 'active' && old.step < m.steps.length; if (m.time && !again) { const now = sim.time.minutes % 1440, t = mins(m.time); if (now < t || now > t + 20) sim.time.minutes = t; } // a job is always played at its own hour
     cur = { m, i: 0, res: again ? old.res || [] : [], kpi0: again && old.kpi0 ? old.kpi0 : { ...state.get('kpi') }, xp0: again ? old.xp0 ?? 0 : state.get('xp.byRole.' + m.role, 0) || 0, logAt: again ? old.logAt || 0 : sim.score?.log?.[0]?.t ?? 0, seenLog: sim.score?.log?.length || 0, shuffle: shuffler(id) }; if (!again) keep(id, { tries: (old.tries || 0) + 1, res: [], step: 0 }); beat = null;
     const i = again ? old.step : 0; cur.i = i; bus.emit('mission:start', payload()); const mine = cur, go = () => { if (cur === mine && !st) begin(i); }; if (o.brief === false || again) { go(); if (again) ui.toast(`Step ${i + 1} of ${m.steps.length}.`, { title: m.title, icon: 'list' }); } else brief(m, go); return true;
   }

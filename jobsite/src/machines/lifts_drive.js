@@ -44,7 +44,7 @@ export class Rover {
   }
   settle(dt) { // springs under the body, then the two ways to fall over
     const py = this.gy, k = 90 * this.o.soft, d = 7.5 * this.o.soft; this.ground(); const kick = clamp((this.gy - py) / dt, -1.5, 1.5); this.vy += (-k * (this.y - this.gy) - d * (this.vy - kick)) * dt; this.y = clamp(this.y + this.vy * dt, this.gy - .05, this.gy + .06); if (abs(kick) > .25) this.jolt = max(this.jolt, abs(kick));
-    const squat = this.a * .012, sway = clamp(-this.lat * .014, -.05, .05); this.vp += (-k * (this.pitch - this.gp - squat) - d * this.vp) * dt; this.pitch += this.vp * dt; this.vr += (-k * (this.roll - this.gr - sway) - d * this.vr) * dt; this.roll += this.vr * dt;
+    const squat = this.a * (this.o.dive ?? .012), sway = clamp(-this.lat * .014, -.05, .05); this.vp += (-k * (this.pitch - this.gp - squat) - d * this.vp) * dt; this.pitch += this.vp * dt; this.vr += (-k * (this.roll - this.gr - sway) - d * this.vr) * dt; this.roll += this.vr * dt;
   }
   // moment and self in kg m about the front axle; side the same for the side line. Returns the angle the machine has tipped to
   topple(dt, over, self, sideOver = 0, sideSelf = 1) {

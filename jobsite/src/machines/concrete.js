@@ -40,7 +40,7 @@ function create(sim, k) {
   for (const d of DEFICIENCIES) k.deficiency({ ...d });
   // the other way to the remote: on the deck itself
   sim.interact.add({ id: 'concrete-deck-remote', at: [32.4, LEVELS.l6.y + 1.05, 31.6], r: 2.4, label: 'Try the pump remote for Thursday', icon: 'crane', when: () => !sim.machines.active, use: () => sim.machines.impl?.open?.('concrete-pump') });
-  return { rig, fixed(dt) { active = jobs.find((j) => j.machine === sim.machines.active); active?.fixed?.(dt); }, update(dt) { rig.update(dt); active?.update?.(dt); api.station?.update?.(dt); rig.mud.flush(); } };
+  return { rig, fixed(dt) { active = jobs.find((j) => j.machine === sim.machines.active); active?.fixed?.(dt); }, update(dt) { rig.update(dt); active?.update?.(dt); if (active && active !== test) { const z = sim.zones.get('l6'); if (z?.built) z.detail.visible = active === pour; } api.station?.update?.(dt); rig.mud.flush(); } };
 }
 const CSS = `
 .con-plan{background:#fffdf6;border:2px solid var(--ink);border-radius:4px;display:block;width:118px;height:206px}

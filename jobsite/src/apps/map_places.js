@@ -8,7 +8,7 @@ export const PLACES = [
   { id: 'ped-gate', view: 'site', name: 'Pedestrian gate', at: [71.2, G, 67.2], yaw: 0, text: 'Sign in here every day. The sheet at this gate is what the count at the muster point is checked against.' },
   { id: 'gc-trailer', view: 'site', name: 'Site office', at: [82, SITE.gcTrailer.floor, 52], yaw: 0, text: 'Plan table, meeting room and the current drawing set. Mornings start here.' },
   { id: 'entrance', view: 'site', name: 'Main entrance', at: [43, G, 39.4], yaw: 0, text: 'The way into the tower on foot. Hard hat, vest, glasses and boots from here on.' },
-  { id: 'hoist-l1', view: 'site', name: 'Hoist, ground landing', at: [21.6, G, 38.7], yaw: 90, text: 'One car serves every floor. Material moves on booked times, people share what is left.' },
+  { id: 'hoist-l1', view: 'site', name: 'Hoist, ground landing', at: [12.6, G, 38.9], yaw: -90, text: 'One car serves every floor. Material moves on booked times, people share what is left.' },
   { id: 'pump', view: 'site', name: 'Concrete pump', at: [34.6, G, 39.2], yaw: -120, text: 'The boom reaches pour 14 from here. Trucks queue on the road behind it and are tested before they discharge.' },
   { id: 'crane-base', view: 'site', name: 'Tower crane base', at: [60, G, 24.5], yaw: 0, text: 'Look up before you cross and never stand under the hook. The base fence keeps people off the mast and the power feed.' },
   { id: 'steel-wing', view: 'site', name: 'Steel diagnostic wing', at: [76.5, G, 14.2], yaw: 0, text: 'The frame is going up from west to east. Stay out from under the bay being lifted into.' },

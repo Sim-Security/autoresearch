@@ -26,8 +26,8 @@ export class Slab {
   at(x, z) { const i = floor((x - X0) / CELL), j = floor((z - Z0) / CELL); return i < 0 || j < 0 || i >= NX || j >= NZ ? -1 : j * NX + i; }
   top(x, z) { const c = this.at(x, z); return D + (c < 0 ? FULL : this.h[c]); }
   pour(x, z, vol) { // cubic metres at one spot. Returns the part that missed the forms
-    const i0 = floor((x - X0) / CELL), j0 = floor((z - Z0) / CELL); let W = 0, miss = 0; for (let j = j0 - 1; j <= j0 + 1; j++) for (let i = i0 - 1; i <= i0 + 1; i++) W += weight(x, z, i, j);
-    for (let j = j0 - 1; j <= j0 + 1; j++) for (let i = i0 - 1; i <= i0 + 1; i++) { const w = weight(x, z, i, j) / W, q = w * vol, c = j * NX + i; if (i < 0 || i >= NX || j >= NZ || (j >= 0 && this.block[c])) { miss += q; continue; } if (j < 0) continue; const d = q / (CELL * CELL), H = this.h[c]; this.t[c] = this.t[c] * H / (H + d); this.v[c] = this.v[c] * H / (H + d); this.h[c] = H + d; this.row[j] = 1; }
+    const i0 = floor((x - X0) / CELL), j0 = floor((z - Z0) / CELL), bad = (i, j) => i < 0 || i >= NX || j >= NZ || (j < 0 ? j < -8 : this.block[j * NX + i]); let W = 0, miss = 0; if (bad(i0, j0) || (x > STAIR[0] && x < STAIR[2] && z < STAIR[3])) return vol; for (let j = j0 - 1; j <= j0 + 1; j++) for (let i = i0 - 1; i <= i0 + 1; i++) if (!bad(i, j)) W += weight(x, z, i, j);
+    for (let j = j0 - 1; j <= j0 + 1; j++) for (let i = i0 - 1; i <= i0 + 1; i++) { if (bad(i, j) || j < 0) continue; const q = weight(x, z, i, j) / W * vol, c = j * NX + i; const d = q / (CELL * CELL), H = this.h[c]; this.t[c] = this.t[c] * H / (H + d); this.v[c] = this.v[c] * H / (H + d); this.h[c] = H + d; this.row[j] = 1; }
     return miss;
   }
   vibrate(x, z, r, k) { // the pokers: consolidates and liquefies what is under them. Returns the fraction of wet cells that still needed it

@@ -90,7 +90,7 @@ export function buildCrane(sim) {
   CORNERS.forEach(({ sx, sz }, i) => { for (const t in matParts) { u.bone(t + i, 'root', [sx * F + sz * .16, 0, sz * SPEC.out]); u.part(t + i, (k) => { if (t === 'timber' || i % 2 === 0) k.push(0, 0, 0, t === 'timber' ? .02 : i * .05); else k.push(0, 0, 0, -.04); matParts[t](k); k.pop(); }); } });
   const SIDE = [[0, -1, 11.5, Math.PI], [0, 1, 11.5, 0], [-1, 0, 10, -HP], [1, 0, 10, HP]]; SIDE.forEach(([, , len, ry], i) => { u.bone('tape' + i, 'root'); u.part('tape' + i, (k) => { k.push(0, 0, 0, ry); fence(len, i === 3)(k); k.pop(); }); });
   u.bone('upper', 'car', [0, 1.72, 0]); u.part('upper', upper); u.bone('op', 'upper'); u.part('op', operator); u.bone('boom', 'upper', [SPEC.pivot[0], SPEC.pivot[1] - 1.72, 0]); u.part('boom', boomBase); for (let i = 1; i < 5; i++) { u.bone('s' + i, 'boom'); u.part('s' + i, (k) => { section(k, i); if (i === 4) k.at(10.15, 0, 0, 0, boomHead); }); } u.bone('a2b', 's4', [10.7, -.28, .0]); u.part('a2b', a2b);
-  ram(u, 'lift', 'upper', [1.25, -.2], 'boom', [5.2, -.42], { r: .17, L: 3.0, rod: 3.5, color: TEALD }); u.root.position.set(SPEC.x, GRADE, SPEC.z); rig.build(sim.scene); for (const m of rig.meshes) m.name = m.name.replace('earthworks', 'mobilecrane');
+  ram(u, 'lift', 'upper', [1.25, -.2], 'boom', [5.2, -.42], { r: .17, L: 3.0, rod: 3.5, color: TEALD }); rig.build(sim.scene); u.root.position.set(SPEC.x, GRADE, SPEC.z); if (rig.sphere) { rig.sphere.center.set(SPEC.x, 14, SPEC.z); rig.sphere.radius = 46; } for (const m of rig.meshes) m.name = m.name.replace('earthworks', 'mobilecrane');
   const b = u.b, last = {};
   // s: slew, ang, len, ext[4] 0..1, jack[4] metres the pad is below stowed, lift, pitch, roll. Only touches the bones when something moved
   function pose(s) {
