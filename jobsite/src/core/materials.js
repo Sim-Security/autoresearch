@@ -3,7 +3,7 @@
 // Tintable materials are near-white: pass {color:'#c8102e'} to any kit call to tint via vertex colours (no extra draw call).
 // Textures are painted on first use by world/materials.js. Every geometry needs a `color` attribute (the kit always writes one).
 import * as THREE from '../../vendor/three.js';
-import { paint, paintGrime } from '../world/materials.js';
+import { paint, paintGrime, releaseNoise } from '../world/materials.js';
 // name: [base colour, roughness, metalness, tile metres, options]
 // options: std = MeshStandardMaterial (metals, glass, gloss), otherwise Lambert · res = texture size as a fraction of quality.tex · n = normal map strength (dropped at low quality)
 //   drift = [metres, amount] slow brightness variation that hides tiling · grit = [metres, amount] close-up grain (medium and up) · env = reflection strength
@@ -53,7 +53,7 @@ function texture(data, N, srgb, aniso) {
   t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; t.needsUpdate = true; return t; // the GPU copy is enough, free the JS one
 }
 export function createMaterials(initialQuality) {
-  const cache = new Map(), cost = new Map(); let quality = null, env = null, level = 1, bytes = 0, painted = 0; const grimeMap = { value: null };
+  const cache = new Map(), cost = new Map(); let tidy = 0, quality = null, env = null, level = 1, bytes = 0, painted = 0; const grimeMap = { value: null };
   const q = () => (quality ||= globalThis.__sim?.engine?.quality || initialQuality || { tex: 512, aniso: 4 }); const plain = (o) => q().tex <= 256;
   const sizeOf = (x) => Math.max(128, Math.round(q().tex * (x.res || 1)));
   // paint (or repaint) the textures of one material
@@ -67,7 +67,7 @@ export function createMaterials(initialQuality) {
     const packed = !!x.std && !x.blend, grime = !!x.drift; if (m.isMeshStandardMaterial) m.roughness = packed ? 1 : rough;
     if (grime && !grimeMap.value) { const s = low ? 128 : 256; grimeMap.value = texture(paintGrime(s), s, false, 1); }
     patch(m, { packed, grime, grit: grime && !!x.grit && !low, glare: !!x.std && !!x.blend }, { map: grimeMap, grime: { value: new THREE.Vector4(tile / (x.drift?.[0] || 1), x.drift?.[1] || 0, tile / (x.grit?.[0] || 1), x.grit?.[1] || 0) } });
-    m.needsUpdate = true; painted++; cost.set(m.name, +(performance.now() - t0).toFixed(1));
+    m.needsUpdate = true; painted++; clearTimeout(tidy); tidy = setTimeout(releaseNoise, 4000); cost.set(m.name, +(performance.now() - t0).toFixed(1));
   }
   function make(name) {
     const [c, rough, metal, tile, x = {}] = TABLE[name]; let m;

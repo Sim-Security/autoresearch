@@ -3,7 +3,7 @@
 import * as THREE from '../../vendor/three.js';
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _c = new THREE.Color(), _n = new THREE.Vector3(), _nm = new THREE.Matrix3();
 const ONE = [255, 255, 255];
-const colorCache = new Map();
+const colorCache = new Map(); function forget() { this.array = null; }
 export function lin(color) { if (color == null) return ONE; if (Array.isArray(color)) return color; let c = colorCache.get(color); if (!c) { _c.set(color); c = [Math.round(_c.r * 255), Math.round(_c.g * 255), Math.round(_c.b * 255)]; colorCache.set(color, c); } return c; }
 class Buf {
   constructor() { this.cap = 1024; this.icap = 1536; this.v = 0; this.i = 0; this.pos = new Float32Array(this.cap * 3); this.nor = new Int8Array(this.cap * 4); this.uv = new Float32Array(this.cap * 2); this.col = new Uint8ClampedArray(this.cap * 4); this.idx = new Uint32Array(this.icap); }
@@ -11,16 +11,17 @@ class Buf {
     if (this.v + v > this.cap) { while (this.v + v > this.cap) this.cap *= 2; for (const [k, n] of [['pos', 3], ['nor', 4], ['uv', 2], ['col', 4]]) { const a = new this[k].constructor(this.cap * n); a.set(this[k]); this[k] = a; } }
     if (this.i + i > this.icap) { while (this.i + i > this.icap) this.icap *= 2; const a = new Uint32Array(this.icap); a.set(this.idx); this.idx = a; }
   }
-  geometry() {
+  spots() { const n = Math.ceil(this.v / 4), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) a[i * 3 + c] = this.pos[i * 12 + c]; return a; } // one corner of every print, so that signs.js knows how near the camera really is
+  geometry(keep) {
     const g = new THREE.BufferGeometry(), n = this.v;
     g.setAttribute('position', new THREE.BufferAttribute(this.pos.slice(0, n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(this.nor.slice(0, n * 4), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(this.uv.slice(0, n * 2), 2)); g.setAttribute('color', new THREE.BufferAttribute(this.col.slice(0, n * 4), 4, true));
-    g.setIndex(new THREE.BufferAttribute(n > 65535 ? this.idx.slice(0, this.i) : new Uint16Array(this.idx.subarray(0, this.i)), 1)); g.computeBoundingSphere(); return g;
+    g.setIndex(new THREE.BufferAttribute(n > 65535 ? this.idx.slice(0, this.i) : new Uint16Array(this.idx.subarray(0, this.i)), 1)); g.computeBoundingSphere(); if (!keep) { for (const k in g.attributes) g.attributes[k].onUpload(forget); g.index.onUpload(forget); } return g;
   }
 }
 // 6 faces: normal axis, sign, u axis, v axis
 const FACES = [[0, 1, 2, 1, -1], [0, -1, 2, 1, 1], [1, 1, 0, 2, 1], [1, -1, 0, 2, -1], [2, 1, 0, 1, 1], [2, -1, 0, 1, -1]];
 export class Kit {
-  // opts: {sim, zone, chunk:[metresX, metresZ], solid:boolean default}
+  // opts: {sim, zone, chunk:[metresX, metresZ], solid:boolean default}. Vertex arrays are dropped after upload: set kit.keep = true before finish()/group() to change vertices later
   constructor(sim, opts = {}) { this.sim = sim; this.zone = opts.zone || null; this.chunk = opts.chunk || [40, 40]; this.bufs = new Map(); this.stack = []; this.M = new THREE.Matrix4(); this.identity = true; this.colliders = []; this.inst = new Map(); this.tris = 0; this.noPhysics = !!opts.noPhysics; this.rand = opts.rand; this.bucket = 'detail'; }
   // ---- transform stack -----------------------------------------------------
   push(x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0) { this.stack.push(this.M.clone()); _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s.set(1, 1, 1)); this.M.multiply(_m); this.identity = false; return this; }
@@ -146,7 +147,7 @@ export class Kit {
   // Builds meshes: returns {detail: THREE.Group, shell: THREE.Group}
   finish() {
     const detail = new THREE.Group(), shell = new THREE.Group();
-    for (const b of this.bufs.values()) { if (!b.v) continue; const signMat = this.sim.signs.pages.find((p) => p.mat.name === b.mat)?.mat; const mesh = new THREE.Mesh(b.geometry(), signMat || this.sim.mats.get(b.mat)); mesh.name = b.mat; mesh.castShadow = b.cast && !mesh.material.transparent; mesh.receiveShadow = !mesh.material.isMeshBasicMaterial; mesh.matrixAutoUpdate = false; if (mesh.material.transparent) mesh.renderOrder = 2; (b.shell ? shell : detail).add(mesh); }
+    for (const b of this.bufs.values()) { if (!b.v) continue; const signMat = this.sim.signs.pages.find((p) => p.mat.name === b.mat)?.mat; const mesh = new THREE.Mesh(b.geometry(this.keep), signMat || this.sim.mats.get(b.mat)); mesh.name = b.mat; if (signMat && !this.noPhysics) mesh.userData.spots = b.spots(); mesh.castShadow = b.cast && !mesh.material.transparent; mesh.receiveShadow = !mesh.material.isMeshBasicMaterial; mesh.matrixAutoUpdate = false; if (mesh.material.transparent) mesh.renderOrder = 2; (b.shell ? shell : detail).add(mesh); }
     this.bufs.clear(); for (const [, g] of this.inst) this.sim.props.buildInstances(g, detail); this.inst.clear(); return { detail, shell };
   }
   // For machines / characters: one Group with merged meshes (no chunks, no physics). Use new Kit(sim,{noPhysics:true}).

@@ -20,6 +20,7 @@ export function createEngine(sim, canvas) {
     // called by quality governor each frame
     govern(ms) { avg += (ms - avg) * .05; api.fps = 1000 / avg; if (++settle < 90) return; if (avg > 27 && scale > .55) { scale = Math.max(.55, scale - .1); settle = 0; api.resize(true); } else if (avg > 34 && auto && q.near > .6 && ++slow > 2) { const { near, floors, view, shadowEvery, npcFar } = QUALITY.low; q = { ...q, near, floors, view, shadowEvery, npcFar }; settle = 0; try { localStorage.setItem(LITE, '1'); } catch { /* no storage here */ } } else if (avg < 17.5 && scale < 1) { scale = Math.min(1, scale + .05); settle = 0; api.resize(true); } },
     render(dt) {
+      if (api.paused) return;
       api.frame = ++frame; const cam = camera.position; const zone = sim.zones?.active; const L = zone?.light || {}; const k = 1 - Math.exp(-dt * 2.5);
       renderer.toneMappingExposure += (lightState.exposure * (L.exposure ?? 1) - renderer.toneMappingExposure) * k; hemi.intensity += (lightState.hemi * (L.hemi ?? 1) - hemi.intensity) * k; sun.intensity += (lightState.sun * (L.sun ?? 1) - sun.intensity) * k;
       if (frame % 12 === 1 || frame < 5) { const near = fixtures.map((f) => ({ f, d: (f.x - cam.x) ** 2 + ((f.y - cam.y) * 2.2) ** 2 + (f.z - cam.z) ** 2 })).filter((o) => o.d < 900).sort((a, b) => a.d - b.d).slice(0, q.pointLights); pool.forEach((l, i) => { const f = near[i]?.f; l.userData.f = f; if (f) { l.position.set(f.x, f.y, f.z); l.color.set(f.color); l.distance = f.range; } }); }

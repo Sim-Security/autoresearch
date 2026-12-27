@@ -391,7 +391,7 @@ function paintAtlas(size) {
   for (let i = 0; i < H.length; i++) H[i] = (D[3][i * 4] - 128) / 26 * K + F[i] * K;
   const col = new Uint8Array(size * size * 4), nor = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const i = y * size + x, j = i * 4, l = H[x ? i - 1 : i], r = H[x < size - 1 ? i + 1 : i], u = H[y ? i - size : i], d = H[y < size - 1 ? i + size : i]; const nx = clamp((l - r) * .42, -1, 1), ny = clamp((u - d) * .42, -1, 1); nor[j] = 128 + nx * 127; nor[j + 1] = 128 + ny * 127; nor[j + 2] = clamp(128 + F[i] * 14, 0, 255); nor[j + 3] = 255; col[j] = clamp(D[0][j] * (1 + F[i] * .035), 0, 255); col[j + 1] = D[1][j]; col[j + 2] = D[2][j]; col[j + 3] = 255; }
-  const tex = (d, an) => { const t = new THREE.DataTexture(d, size, size, THREE.RGBAFormat); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = an; t.needsUpdate = true; return t; };
+  const tex = (d, an) => { const t = new THREE.DataTexture(d, size, size, THREE.RGBAFormat); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; t.anisotropy = an; t.needsUpdate = true; return t; };
   return { color: tex(col, 4), normal: tex(nor, 2) };
 }
 

@@ -303,7 +303,7 @@ function cloudTexture(rnd) {
   ];
   layers.forEach((fn, c) => { let lo = 1e9, hi = -1e9; for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const v = tmp[i] = fn(x / N, y / N); if (v < lo) lo = v; if (v > hi) hi = v; } const bins = new Uint32Array(1024), k = 1023 / (hi - lo); for (let i = 0; i < tmp.length; i++) bins[(tmp[i] - lo) * k | 0]++; let sum = 0; for (let i = 0; i < 1024; i++) { sum += bins[i]; bins[i] = sum; } for (let i = 0; i < tmp.length; i++) out[i * 4 + c] = bins[(tmp[i] - lo) * k | 0] / tmp.length * 255; });
   for (let i = 3; i < out.length; i += 4) out[i] = 255;
-  const t = new THREE.DataTexture(out, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+  const t = new THREE.DataTexture(out, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
 
 // Height of the highest solid surface on a 1 m grid round the camera (cells centred on whole metres, so their edges line up with the slab edge).

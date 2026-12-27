@@ -140,7 +140,7 @@ function leafTexture() {
   for (let i = 0; i < 430; i++) { const a = R() * 6.28, d = Math.sqrt(R()) * S * (.37 + .09 * Math.sin(a * 5 + 1)), x = S / 2 + Math.cos(a) * d, y = S / 2 + Math.sin(a) * d, t = 96 + (i / 430) * 96 + R() * 63, w = 5.5 + R() * 5; g.save(); g.translate(x, y); g.rotate(R() * 6.28); g.fillStyle = `rgb(${t | 0},${(t * (.92 + R() * .08)) | 0},${(t * (.8 + R() * .15)) | 0})`; g.beginPath(); g.moveTo(-w, 0); g.quadraticCurveTo(-w * .2, -w * .75, w, 0); g.quadraticCurveTo(-w * .2, w * .75, -w, 0); g.fill(); g.restore(); }
   // give the see-through texels a leaf colour, or distant crowns get dark outlines from the mip levels
   const im = g.getImageData(0, 0, S, S), d = im.data; for (let i = 0; i < d.length; i += 4) { const a = d[i + 3] / 255; d[i] = mix(196, d[i], a); d[i + 1] = mix(182, d[i + 1], a); d[i + 2] = mix(160, d[i + 2], a); }
-  const t = new THREE.DataTexture(new Uint8Array(d.buffer.slice(0)), S, S); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true; return t;
+  const t = new THREE.DataTexture(new Uint8Array(d.buffer.slice(0)), S, S); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; t.anisotropy = 2; t.needsUpdate = true; return t;
 }
 function leafMaterial() {
   const m = new THREE.MeshLambertMaterial({ map: leafTexture(), alphaTest: .42, side: THREE.DoubleSide, vertexColors: true }); m.name = 'leaves';

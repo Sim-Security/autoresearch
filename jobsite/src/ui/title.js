@@ -106,7 +106,7 @@ export default {
       const block = h('div', { class: 'tt-block' }, h('div', { class: 'tt-head' }, h('h1', { class: 'tt-name' }, 'Hospital Jobsite Simulator'), planEl), h('dl', { class: 'tt-cells' }, [['Project', 'Riverbend General Hospital'], ['Sheet', 'G-001'], ['Date', '6 Oct 2026']].map(([k, x]) => h('div', null, h('dt', null, k), h('dd', null, x)))),
         h('div', { class: 'tt-go' }, save ? h('button', { class: 'btn big', type: 'button', onClick: () => { wake(); play('continue'); } }, 'Continue', h('small', null, says())) : h('button', { class: 'btn big', type: 'button', onClick: () => { wake(); showRoles(); } }, 'Start work', h('small', null, 'Pick a job and walk in the gate')),
           save && h('button', { class: 'btn', type: 'button', onClick: () => { wake(); showRoles(); } }, 'New game'), h('button', { class: 'btn', type: 'button', style: save ? null : { gridColumn: '1/-1' }, onClick: () => { wake(); play('walk'); } }, 'Free walk')));
-      root.replaceChildren(shut, notes, frame, zones, block, tools()); st.block = block; st.shot = 0; st.t = 0; setNotes(SHOTS[0]); letter(); layout();
+      root.replaceChildren(shut, notes, frame, zones, block, tools()); if (sim.guard?.crashed && !st.told) { st.told = true; setTimeout(() => ui.toast('Last time the site closed by itself, so it now opens with a lighter picture. You can change that in Settings.', { title: 'Lighter picture', icon: 'settings', ms: 9000 }), 1200); } st.block = block; st.shot = 0; st.t = 0; setNotes(SHOTS[0]); letter(); layout();
     }
 
     // ---- who are you today?
@@ -120,14 +120,16 @@ export default {
         who.replaceChildren(h('b', null, r.name), r.said); go.textContent = 'Start as ' + ROLES[id].name; crewFocus(id);
       };
       const rs = h('div', { class: 'rs' }, hats, body, h('div', { class: 'rs-foot' }, name, ui.segmented([{ value: 'ca', label: 'Canada' }, { value: 'us', label: 'United States' }], region, (x) => { region = x; sim.audio.play('ui-tap'); }), save && h('small', null, 'This replaces your saved game.'), go));
-      root.replaceChildren(shut, frame, zones, who, rs, h('button', { class: 'rs-back', type: 'button', onClick: () => { wake(); showTitle(); } }, icon('back', 22), 'Back')); st.block = rs; makeCrew(); pick(role); at.copy(goal); look.copy(aim); letter(); layout();
+      root.replaceChildren(shut, frame, zones, who, rs, h('button', { class: 'rs-back', type: 'button', onClick: () => { wake(); showTitle(); } }, icon('back', 22), 'Back')); st.block = rs; pick(role); at.copy(goal); look.copy(aim); letter(); layout();
     }
     const spot = (id) => { const i = ORDER.indexOf(id); return LINE.x0 + i * LINE.dx; }, goal = new THREE.Vector3(), aim = new THREE.Vector3();
-    function makeCrew() {
-      if (st.crew.length || !sim.npc.impl) return; ORDER.forEach((id, i) => { const r = ROLE_INFO[id], real = sim.npc.get(r.lead); const n = sim.npc.spawn({ ...(real ? { look: real.look, role: real.role, seed: real.key } : { look: LOOKS[r.lead], seed: r.lead }), id: 'title-' + r.lead, name: r.name, trade: 'gc', at: [spot(id), GRADE, LINE.z + (i % 2 ? .25 : 0)], yaw: 180, anim: 'idle', solid: false }); st.crew.push([id, n]); });
+    // Full-detail people are heavy for a phone: only the one you look at and the two beside them are there
+    function makeCrew(id = st.role || ORDER[0]) {
+      if (!sim.npc.impl) return; const c = ORDER.indexOf(id), near = ORDER.filter((_, i) => Math.abs(i - c) < 2); for (const [k, n] of st.crew) if (!near.includes(k)) sim.npc.impl.remove(n.id); st.crew = st.crew.filter(([k]) => near.includes(k));
+      for (const k of near) if (!st.crew.some((e) => e[0] === k)) { const i = ORDER.indexOf(k), r = ROLE_INFO[k], real = sim.npc.get(r.lead); try { st.crew.push([k, sim.npc.spawn({ ...(real ? { look: real.look, role: real.role, seed: real.key } : { look: LOOKS[r.lead], seed: r.lead }), id: 'title-' + r.lead, name: r.name, trade: 'gc', at: [spot(k), GRADE, LINE.z + (i % 2 ? .25 : 0)], yaw: 180, anim: 'idle', solid: false })]); } catch (e) { sim.fault('title crew ' + k, e); } }
     }
     function clearCrew() { for (const [, n] of st.crew) sim.npc.impl?.remove(n.id); st.crew.length = 0; }
-    function crewFocus(id) { const x = spot(id), wide = innerWidth > innerHeight; const phone = wide && innerHeight < 480; goal.set(x + (wide ? .1 : .25), 1.35, LINE.z + (phone ? 1.95 : wide ? 2.3 : 2.5)); aim.set(x, phone ? 1.3 : wide ? 1.12 : 1.34, LINE.z); for (const [k, n] of st.crew) n.anim = k === id ? ROLE_INFO[k].anim : 'idle'; }
+    function crewFocus(id) { makeCrew(id); const x = spot(id), wide = innerWidth > innerHeight; const phone = wide && innerHeight < 480; goal.set(x + (wide ? .1 : .25), 1.35, LINE.z + (phone ? 1.95 : wide ? 2.3 : 2.5)); aim.set(x, phone ? 1.3 : wide ? 1.12 : 1.34, LINE.z); for (const [k, n] of st.crew) n.anim = k === id ? ROLE_INFO[k].anim : 'idle'; }
 
     // ---- picture area and camera shift, so the subject sits in the part of the screen the sheet leaves open
     const box = { x: 0, y: 0, w: 0, h: 0 };
@@ -145,15 +147,18 @@ export default {
     // ---- in and out
     function open() { st.on = true; st.leaving = false; sim.time.paused = true; sim.input.setMode('none'); sim.player.enabled = false; ui.hud.visible(false); document.body.classList.add('at-title'); ui.layers.notes.append(root); root.classList.remove('gone'); ui.layers.toast.replaceChildren(); ui.hud.tip(null); showTitle(); this.tick?.(0); }
     const out = () => { st.on = false; clearCrew(); cam.clearViewOffset(); root.remove(); document.body.classList.remove('at-title'); sim.player.enabled = true; sim.time.paused = false; };
-    function start(role, name, region) { if (sim.state.hasSave()) sim.cloud?.backup?.('new game'); sim.missions.impl?.leave?.(true); sim.state.reset(); for (const k of ['kpi', 'xp', 'found', 'missions', 'badges', 'learned', 'time']) sim.state.set(k, sim.state.get(k)); // tell whoever is listening that the slate is clean
+    function start(role, name, region) { safe('backup', () => { if (sim.state.hasSave()) sim.cloud?.backup?.('new game'); }); safe('missions', () => sim.missions.impl?.leave?.(true)); sim.state.reset(); for (const k of ['kpi', 'xp', 'found', 'missions', 'badges', 'learned', 'time']) sim.state.set(k, sim.state.get(k)); // tell whoever is listening that the slate is clean
       sim.state.set('role', role); sim.state.set('name', name); sim.state.set('settings.region', region); play('new'); }
+    const safe = (what, fn) => { try { return fn(); } catch (e) { sim.fault('start ' + what, e); } };
     async function play(mode) {
       if (st.leaving) return; st.leaving = true; const s = sim.state, t = s.get('time') || {}; sim.playMode = mode; const day = mode === 'new' ? 1 : t.day || 1, date = new Date(Date.UTC(2026, 9, 5 + day)).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }); root.classList.add('gone');
-      await ui.fade(() => {
-        out(); const p = mode === 'continue' && s.get('pos'), sp = SITE.spawn; sim.time.day = day; sim.time.minutes = mode === 'new' ? 420 : t.minutes ?? 420; sim.sky?.setTime?.(sim.time.minutes);
-        if (p && [p.x, p.y, p.z].every(Number.isFinite)) { const q = sim.map?.safeSpot?.([p.x, p.y, p.z], (p.yaw || 0) * 180 / Math.PI, { reach: 5 }); if (q) sim.player.teleport(q.at[0], q.at[1] + .03, q.at[2], p.yaw || 0); else if (sim.map?.safeSpot) sim.player.teleport(sp.x, GRADE + .1, sp.z, sp.yaw * Math.PI / 180); else sim.player.teleport(p.x, p.y + .1, p.z, p.yaw || 0); } else if (mode === 'new') sim.player.teleport(SITE.pedGate.x + .05, GRADE + .15, SITE.pedGate.z + 3.1, 0); else sim.player.teleport(sp.x, GRADE + .1, sp.z, sp.yaw * Math.PI / 180);
-        sim.zones.update(0); sim.input.setMode('walk'); ui.hud.visible(true); const run = s.get('run'); const M = sim.missions.impl; if (mode === 'walk' || M?.active?.daily) M?.leave?.(true); if (mode === 'walk') s.set('run', null); sim.bus.emit('boot:play', { mode }); if (mode === 'walk' && run) s.set('run', run); // a job half done waits for Continue
-      }, date);
+      let gone = false; const enter = () => {
+        if (gone) return; gone = true; safe('title', out); const p = mode === 'continue' && s.get('pos'), sp = SITE.spawn, home = () => sim.player.teleport(sp.x, GRADE + .1, sp.z, sp.yaw * Math.PI / 180); sim.time.day = day; sim.time.minutes = mode === 'new' ? 420 : t.minutes ?? 420; safe('sky', () => sim.sky?.setTime?.(sim.time.minutes));
+        safe('place', () => { if (p && [p.x, p.y, p.z].every(Number.isFinite)) { const q = sim.map?.safeSpot?.([p.x, p.y, p.z], (p.yaw || 0) * 180 / Math.PI, { reach: 5 }); if (q) sim.player.teleport(q.at[0], q.at[1] + .03, q.at[2], p.yaw || 0); else if (sim.map?.safeSpot) home(); else sim.player.teleport(p.x, p.y + .1, p.z, p.yaw || 0); } else if (mode === 'new') sim.player.teleport(SITE.pedGate.x + .05, GRADE + .15, SITE.pedGate.z + 3.1, 0); else home(); });
+        safe('zones', () => sim.zones.update(0)); sim.input.setMode('walk'); ui.hud.visible(true); const run = s.get('run'), M = sim.missions.impl; safe('missions', () => { if (mode === 'walk' || M?.active?.daily) M?.leave?.(true); }); if (mode === 'walk') s.set('run', null); safe('play', () => sim.bus.emit('boot:play', { mode })); if (mode === 'walk' && run) s.set('run', run); // a job half done waits for Continue
+      };
+      const watch = setTimeout(() => { sim.fault('start', 'the curtain did not open in time'); enter(); ui.layers.fade?.classList.remove('on'); }, 6000);
+      try { await ui.fade(enter, date); } catch (e) { sim.fault('start', e); enter(); } clearTimeout(watch); st.leaving = false;
       if (mode === 'walk') ui.toast('Go anywhere, try anything. The jobs wait in your tablet.', { title: 'Free walk', icon: 'walk', ms: 5200 });
     }
     // Remember where the player is. Not on a moving hoist, not in the air, not in free walk

@@ -44,7 +44,7 @@ function fields(N) {
   });
   return F;
 }
-export const releaseNoise = () => fieldSets.clear();
+export const releaseNoise = () => { fieldSets.clear(); pools.clear(); if (scratch) { scratch.c.width = scratch.c.height = 1; scratch = null; } };
 
 // ---- the surface being painted ----------------------------------------------------------------------------------------
 const pools = new Map(); let scratch = null;

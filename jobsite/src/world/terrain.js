@@ -196,7 +196,7 @@ function stones(S, n, seed) {
   return { edge, id };
 }
 const rgb = (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
-export function arrayTexture(data, S, layers, aniso) { const t = new THREE.DataArrayTexture(data, S, S, layers); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t; }
+export function arrayTexture(data, S, layers, aniso) { const t = new THREE.DataArrayTexture(data, S, S, layers); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; t.anisotropy = aniso; t.needsUpdate = true; return t; }
 // rgb = colour, a = height (drives blending, bump and puddle edges)
 function groundTextures(S, aniso) {
   const data = new Uint8Array(S * S * 4 * 6), base = LAYERS.map((l) => rgb(TABLE[l][0])), N = S * S, lo = field(S, 3, 4, 'g-lo'), hi = field(S, 20, 3, 'g-hi'), lo2 = field(S, 5, 4, 'g-lo2'), r = rng('g-px'); const peb = stones(S, Math.round(S / 11), 'g-peb'), st = stones(S, Math.round(S / 9), 'g-st'), st2 = stones(S, Math.round(S / 21), 'g-st2');
@@ -216,7 +216,7 @@ function groundTextures(S, aniso) {
   const im = x.getImageData(0, 0, S, S).data; for (let i = 0; i < N; i++) { const o = (GRASS * N + i) * 4; data[o] = im[i * 4]; data[o + 1] = im[i * 4 + 1]; data[o + 2] = im[i * 4 + 2]; data[o + 3] = Math.min(255, (im[i * 4 + 1] - 40) * 2.1 + 20); }
   // slopes of the gravel (xy) and soil (zw) height fields, for relief under the sun
   const nm = new Uint8Array(N * 4), at = (l, x, y) => data[(l * N + ((y + S) % S) * S + (x + S) % S) * 4 + 3]; for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i += 4) { nm[i] = clamp(128 + (at(GRAVEL, x + 1, y) - at(GRAVEL, x - 1, y)) * .5, 0, 255); nm[i + 1] = clamp(128 + (at(GRAVEL, x, y + 1) - at(GRAVEL, x, y - 1)) * .5, 0, 255); nm[i + 2] = clamp(128 + (at(DIRT, x + 1, y) - at(DIRT, x - 1, y)) * .9, 0, 255); nm[i + 3] = clamp(128 + (at(DIRT, x, y + 1) - at(DIRT, x, y - 1)) * .9, 0, 255); }
-  const relief = new THREE.DataTexture(nm, S, S, THREE.RGBAFormat); relief.wrapS = relief.wrapT = THREE.RepeatWrapping; relief.magFilter = THREE.LinearFilter; relief.minFilter = THREE.LinearMipmapLinearFilter; relief.generateMipmaps = true; relief.anisotropy = Math.min(4, aniso); relief.needsUpdate = true;
+  const relief = new THREE.DataTexture(nm, S, S, THREE.RGBAFormat); relief.wrapS = relief.wrapT = THREE.RepeatWrapping; relief.magFilter = THREE.LinearFilter; relief.minFilter = THREE.LinearMipmapLinearFilter; relief.generateMipmaps = true; relief.anisotropy = Math.min(4, aniso); relief.onUpdate = () => { relief.image.data = null; relief.onUpdate = null; }; relief.needsUpdate = true;
   return { layers: arrayTexture(data, S, 6, aniso), relief };
 }
 

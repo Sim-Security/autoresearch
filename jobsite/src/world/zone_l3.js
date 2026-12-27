@@ -491,7 +491,7 @@ function layoutPaint(k) {
 // ============================================================ tarps that move. Two sheets inside the open bays, rippled on the CPU (126 vertices)
 function tarps(k, sim, zone) {
   zone.sheets = [[8.9, 13.3, 3.2, '#2f6fae'], [23.0, 27.9, 3.5, '#e07a2a'], [3.0, 8.6, 1.5, '#2f6fae']].map(([x0, x1, h, color], n) => {
-    const nx = 8, ny = 5, kk = new sim.Kit(sim, { noPhysics: true }), g = new THREE.PlaneGeometry(x1 - x0, h, nx, ny); g.translate((x0 + x1) / 2, 4.12 - h / 2, 36.32); kk.geo('tarp', g, 0, 0, 0, { color, cast: false }); const grp = kk.group(); grp.position.y = Y; zone.extra.push(grp); const m = grp.children[0]; m.frustumCulled = false; for (const x of [x0, (x0 + x1) / 2, x1]) k.pipe('fabric', [x, 4.1, 36.32], [x, H, 36.32], .006, { seg: 4, color: '#f6f2e2' });
+    const nx = 8, ny = 5, kk = new sim.Kit(sim, { noPhysics: true }), g = new THREE.PlaneGeometry(x1 - x0, h, nx, ny); kk.keep = true; g.translate((x0 + x1) / 2, 4.12 - h / 2, 36.32); kk.geo('tarp', g, 0, 0, 0, { color, cast: false }); const grp = kk.group(); grp.position.y = Y; zone.extra.push(grp); const m = grp.children[0]; m.frustumCulled = false; for (const x of [x0, (x0 + x1) / 2, x1]) k.pipe('fabric', [x, 4.1, 36.32], [x, H, 36.32], .006, { seg: 4, color: '#f6f2e2' });
     return { m, base: m.geometry.attributes.position.array.slice(), x0, w: x1 - x0, h, n };
   });
 }

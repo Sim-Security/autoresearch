@@ -5,6 +5,7 @@ import { MODULES } from './manifest.js';
 import { createBus } from './core/bus.js';
 import { rng } from './core/rng.js';
 import { createState } from './core/state.js';
+import { createGuard } from './core/guard.js';
 import { createPhysics } from './core/physics.js';
 import { createMaterials } from './core/materials.js';
 import { createSigns } from './core/signs.js';
@@ -25,7 +26,7 @@ const boot = document.getElementById('boot'), bar = document.getElementById('boo
 const progress = (k, text) => { if (bar) bar.style.width = Math.round(k * 100) + '%'; if (msg && text) msg.textContent = text; }; sim.progress = progress;
 const breathe = () => new Promise((r) => setTimeout(r, 0));
 async function start() {
-  progress(.02, 'Unloading the truck'); sim.bus = createBus(); sim.state = createState(sim.bus); sim.state.init();
+  progress(.02, 'Unloading the truck'); sim.bus = createBus(); sim.state = createState(sim.bus); sim.state.init(); sim.guard = createGuard(); if (sim.guard.crashed && sim.state.get('settings.quality') !== 'auto') sim.state.set('settings.quality', 'auto');
   const only = params.get('only')?.split(','); if (params.get('fresh')) sim.state.reset();
   sim.physics = await createPhysics(); progress(.08, 'Setting control lines');
   const canvas = document.getElementById('view'); sim.engine = createEngine(sim, canvas); Object.assign(sim, { renderer: sim.engine.renderer, scene: sim.engine.scene, camera: sim.engine.camera });
@@ -50,15 +51,18 @@ async function start() {
       if (!sim.time.paused && !sim.ui.blocking) sim.time.minutes += dt * sim.time.scale * .5; // 1 real second = 0.5 site minutes
       if (!sim.ui.blocking) { sim.player.update(dt); sim.physics.step(dt, (h) => { for (const [id, m] of live) if (m.fixed) { try { m.fixed(h, sim); } catch (e) { sim.fault('fixed ' + id, e); m.fixed = null; } } sim.player.fixed(h); }); sim.player.syncCamera(sim.physics.alpha, dt); sim.interact.update(dt); sim.zones.update(dt); }
       for (const [id, m] of live) if (m.update) { try { m.update(dt, sim); } catch (e) { sim.fault('update ' + id, e); m.faults = (m.faults || 0) + 1; if (m.faults > 5) m.update = null; } }
-      sim.ui.update(dt); sim.input.endFrame(); sim.signs.sweep(); if (quiet) { sim.scene.updateMatrixWorld(); sim.camera.updateMatrixWorld(); } else if (!covered || forced) sim.engine.render(drawDt || dt); if (!forced && !quiet) sim.engine.govern(raw);
+      sim.ui.update(dt); sim.input.endFrame(); sim.signs.sweep(); if (!forced && !quiet) sim.guard.update(dt, sim); if (quiet) { sim.scene.updateMatrixWorld(); sim.camera.updateMatrixWorld(); } else if (!covered || forced) sim.engine.render(drawDt || dt); if (!forced && !quiet) sim.engine.govern(raw);
     } catch (e) { sim.fault('frame', e); }
   }
   const loop = (t) => { if (!sim.frozen) tick(t); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   // test hooks (used by tools/)
   sim.step = (frames = 1, dt = 1 / 60) => { for (let i = 0; i < frames; i++) { const end = i === frames - 1; last = performance.now() - dt * 1000; tick(last + dt * 1000, end, !end, Math.min(3, dt * frames)); } };
   sim.goto = (x, y, z, yaw = 0, pitch = 0) => { sim.player.teleport(x, y, z, yaw * Math.PI / 180, pitch * Math.PI / 180); sim.zones.update(0); };
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); sim.state.flush(); sim.ui.modal({ title: 'Graphics paused', body: 'Your phone reclaimed graphics memory. Your progress is saved.', dismiss: false, actions: [{ label: 'Reload the site', kind: 'primary', onClick: () => location.reload() }] }); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) sim.state.flush(); else last = performance.now(); });
+  // The graphics chip was taken away. Vertices and pictures live only there, so the way back is a fresh start: by itself, with a lighter picture.
+  const again = () => { sim.guard.close(sim); location.reload(); };
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); sim.engine.paused = true; sim.state.flush(); sim.guard.lighter(); sim.ui.modal({ title: 'One moment', body: 'Your phone took the graphics memory back. Your progress is saved, and the site is opening again with a lighter picture.', dismiss: false, actions: [{ label: 'Open the site now', kind: 'primary', onClick: again }] }); setTimeout(() => { if (!document.hidden) again(); }, 3500); });
+  const hide = () => { sim.state.flush(); sim.guard.close(sim); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hide(); else { last = performance.now(); sim.guard.reopen(sim); } }); addEventListener('pagehide', hide); addEventListener('pageshow', () => sim.guard.reopen(sim));
   progress(1); sim.ready = true; boot?.classList.add('out'); setTimeout(() => boot?.remove(), 600); sim.bus.emit('boot:ready');
 }
 function fallbackGround() { const k = new Kit(sim, {}); k.box('dirt', 25, cfg.GRADE - 1, 10, 260, 1, 220, { solid: true }); const g = k.finish(); sim.scene.add(g.detail, g.shell); }
