@@ -82,3 +82,13 @@ export function createStage(sim, missions) {
     },
   };
 }
+
+// When a mission is the first to need a floor, content/dialogues_leads.js gives the people on it their everyday talk one frame after the runner lent them ours. Put ours back, and leave the everyday one behind when the step is over.
+export function keepTalk(sim, missions) {
+  const mine = new Set(missions.map((m) => m.id)); let n = null, s = null;
+  return () => {
+    const run = sim.missions.impl?.active, now = run && mine.has(run.id) && run.step?.type === 'talk' ? run.step : null;
+    if (n && now !== s) { if (sim.npc.dialogues.has(n.id)) n.dialogue = n.id; n = null; } if (!now?.dialogue) return;
+    const q = sim.npc.get(now.npc); if (q?.lead && q.dialogue === q.id) { n = q; s = now; q.dialogue = now.dialogue; }
+  };
+}

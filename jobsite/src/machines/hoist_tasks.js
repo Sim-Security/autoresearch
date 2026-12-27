@@ -12,7 +12,7 @@ export function createHoistTasks(sim, hoist) {
     { id: 'out', label: 'Over the site', get: (c) => view(c, CAR.x + .2, hoist.car.position.y + 1.75, CAR.z + 1.75, Math.PI * .93, -.16) },
     { id: 'yard', label: 'From the yard', get: (c) => { const y = hoist.car.position.y; aim(c, 8.5, 2.2 + y * .8, 53 + y * .15, 16.5, y * .92 + 1.4, 37); } },
     { id: 'mast', label: 'Up the mast', get: (c) => aim(c, 13.4, .9, 45.6, 17.1, 13.4, 36.7) },
-    { id: 'board', label: 'Run sheet', get: (c) => aim(c, 12.35, 1.45, 39.3, 12.35, 1.36, 37.1) },
+    { id: 'board', label: 'Run sheet', get: (c) => aim(c, 12.35, 1.42, 38.3, 12.35, 1.38, 37.1) },
     { id: 'level4', label: 'Level 4 gate', get: (c) => aim(c, 14.6, Y('l4') + 2.4, 42.6, 17.1, Y('l4') + .95, 36.6) },
   ];
   const off = () => { const f = hoist.near(); return { f, mm: Math.round((S.y - Y(f)) * 1000) }; };

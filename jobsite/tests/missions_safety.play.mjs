@@ -38,7 +38,7 @@ export default async ({ page, sim, step, shot, log }) => {
   let done = 0;
   for (const m of plan) {
     const t0 = Date.now(); let guard = 0, last = -1, stuck = 0; const trail = [];
-    await sim((id) => { const s = window.__sim; s.missions.impl.abort(); s.missions.start(id, { force: true, restart: true, brief: false }); }, m.id); await step(3);
+    await sim((id) => { const s = window.__sim; s.missions.impl.abort(); s.missions.impl.start(id, { force: true, restart: true, brief: false }); }, m.id); await step(3);
     for (; guard < 160; guard++) {
       const now = await get(); if (now.id !== m.id) break; const s = now.step, name = `${m.id}-${String(now.i + 1).padStart(2, '0')}-${s.type}`;
       if (now.i !== last) { last = now.i; stuck = 0; trail.push(s.type); } else if (++stuck > 14) { problems.push(`${m.id} step ${now.i + 1} (${s.type}) does not finish: ${now.text} / ${now.hint}`); if (SHOTS) await shot('stuck-' + name); await sim(() => window.__sim.missions.impl.skip()); await step(3); continue; }

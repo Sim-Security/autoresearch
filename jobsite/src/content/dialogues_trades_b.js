@@ -247,7 +247,7 @@ export const PEOPLE_B = {
   'elev-gail': { // formal, protective of her shafts, gives nothing and everything by the millimetre
     learn: 'trade-elevators',
     hi: ['You may look at the shaft. You may not lean into the shaft. Now, how can I help?', 'Both feet on the floor. Good.', 'You were going to talk to me about two shafts.'],
-    now: { q: 'What are you doing at the moment?', a: 'Measuring. Before I hang a single rail I drop a wire down the whole shaft and see how far the concrete wanders. It always wanders. There are six shafts, and in each one I have to find a straight line.', more: [
+    now: { q: 'What are you doing at the moment?', a: 'Measuring. The roof is not even poured, but I already drop a wire down as much shaft as there is and see how far the concrete wanders. It always wanders. Six shafts, and in each one I have to find a straight line.', more: [
       ['Why do the rails matter so much?', 'The car rides on them. A millimetre here and a millimetre there, nobody can see it. But you feel it when you are lying on a stretcher with a broken hip.'],
       ['Could we use an elevator for material?', 'Everybody asks. Then it carries drywall, dust gets into the doors, and on opening day it is an old elevator. If we do it, we write down first who pays to make it new again.']] },
     need: { q: 'What do you need from me?', a: 'Two shafts. I do not take a shaft because the calendar says so. I sign for it. Dry pit, straight walls, guarded doors, and nobody else\'s pipe in it. When do I get them?', ask: [

@@ -251,7 +251,7 @@ export const CREW = {
     talk: { open: 'I have been on every floor today. Ask me where anything is. Go on. Anything.', asks: [
       ['Where does all this garbage come from?', 'Packaging, mostly. Half of it could stay on the truck. If somebody told the suppliers to send it on racks, I would have a very easy autumn.'],
       ['What bothers you most?', 'Water nobody reports. They walk round it. By the time I hear about it, it has found the stairs. One phone call, that is all. I am not even angry. Well, a bit.']],
-      pick: { q: 'What is that pile?', a: 'Pallets, in front of the exit door. A driver put them down and left. My foreperson says it is not our job. It is a fire exit. What do you want?', ask: [
+      pick: { q: 'What is that pile?', a: 'Pallets, in front of the exit door. A driver put them down and left. His company says that moving them is our job. We say it is theirs. It is a fire exit. What do you want?', ask: [
         ['Exit first. Help me shift them now, and I will talk to the supplier afterwards.', 'You take that end. See? One minute. Now you can go and be annoyed at somebody.', 1, { safety: 2, team: 1 }],
         ['Leave it until we know whose job it is.', 'So if there is a fire, we ask that first as well?', 0, { safety: -2 }],
         ['Put a cone in front and I will send an email.', 'So now it is a blocked exit with a cone. All right.', .5, {}]] }, bye: 'And wipe your boots downstairs.' } },

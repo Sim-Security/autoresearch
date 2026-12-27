@@ -177,7 +177,7 @@ export default {
     const showDay = (r = dayReport(), o = {}) => sim.ui.sheet({ class: 'sc-day', wide: true, dismiss: o.dismiss, body: [h('div', { class: 'sc-grade' }, sim.ui.stamp(r.grade, r.incidents.length || r.sum < -4 ? 'red' : r.sum >= 0 ? 'green' : 'blue', { sub: `${r.xpGained} XP today` })), ...dayBody(r, o.lines)], actions: o.actions });
 
     sim.score = {
-      KPIS, RANKS, STEPS, kpi, xp, learn, badge, rank, ranks: (r = role()) => (RANKS[r] || []).map((name, i) => ({ name, xp: STEPS[i], reached: rank(r).index >= i })), value: (k) => state.get('kpi.' + k, 70),
+      KPIS, RANKS, STEPS, BADGES, kpi, xp, learn, badge, rank, ranks: (r = role()) => (RANKS[r] || []).map((name, i) => ({ name, xp: STEPS[i], reached: rank(r).index >= i })), value: (k) => state.get('kpi.' + k, 70),
       get kpis() { return KPIS.map((k) => ({ ...k, value: state.get('kpi.' + k.id, 70) })); }, get log() { return S('log') || []; }, get stats() { return { ...(S('stats') || {}), metres: (S('stats.metres', 0) || 0) + metres }; }, get today() { return today(); }, get days() { return S('days') || []; },
       overall: () => Math.round(KPIS.reduce((s, k) => s + state.get('kpi.' + k.id, 70), 0) / KPIS.length), best: (app, task) => S('tasks')?.[app + '/' + task] ?? null, bestMachine: (m, task) => S('tasks')?.[`machine:${m}/${task}`] ?? null,
       get badges() { return BADGES.map((b) => ({ id: b.id, group: b.group, icon: b.icon, name: b.name, how: b.how, why: b.why, goal: b.goal, have: Math.min(b.goal, have(b)), done: state.get('badges')?.[b.id] || 0, uses: b.uses })); }, note: (text) => push('notes', text),

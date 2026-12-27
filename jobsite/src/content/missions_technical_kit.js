@@ -24,9 +24,11 @@ export const quiz = (text, ...ids) => ({ type: 'quiz', text, ids });
 export const choose = (head, text, ...options) => ({ type: 'choice', ...head, text, options: options.map(([t, say, o = {}]) => { const { best, flag, ...fx } = o; return { t, say, fx, ...(best ? { best: true } : {}), ...(flag ? { flag: 'mt_' + flag } : {}) }; }) });
 
 // ---- conversations --------------------------------------------------------------------------------------------------------------------------
+// The runner shuffles choices, the talk sheet does not. So the order of answers is turned here, always the same way for the same line.
+const turn = (id, list, say) => { let h = 7; for (const c of id + say) h = (h * 31 + c.charCodeAt(0)) >>> 0; const n = list.length, k = n ? (h >>> 5) % n : 0; return [...list.slice(k), ...list.slice(0, k)]; };
 export function dialogue(nodes) {
   const out = {};
-  for (const [id, [say, ...options]] of Object.entries(nodes)) out[id] = { say, options: options.map(([t, to = 'end', o = {}]) => {
+  for (const [id, [say, ...options]] of Object.entries(nodes)) out[id] = { say, options: turn(id, options, say).map(([t, to = 'end', o = {}]) => {
     const { best, learn, flag, when } = o, fx = {}, q = { t, to }; for (const k of KPI) if (o[k]) fx[k] = o[k];
     if (Object.keys(fx).length) q.fx = fx; if (best) q.best = true; if (learn) q.learn = learn; if (when) q.when = when; if (flag) { q.flag = 'mt_' + flag[0]; q.value = flag[1] ?? 1; } return q;
   }) };

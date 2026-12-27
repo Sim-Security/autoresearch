@@ -30,8 +30,8 @@ export const DEFICIENCIES = [
     action: 'praise', why: 'The only place a rating helps is in front of the person about to push the cart.', fix: 'Leave it exactly there and keep it clean.', ref: {} },
 ];
 
-const WAIT = [['hoist-q1', 'formwork', 13.0, 38.4, 'tablet', 'Level 6. Every minute down here is a minute off Thursday.'], ['hoist-q2', 'rebar', 12.45, 38.9, 'idle', 'Two flights I would walk. Six, no.'], ['hoist-q3', 'hvac', 11.85, 38.35, 'talk', 'Our duct is on the board for 07:25. Watch somebody bump it.'], ['hoist-q4', 'electrical', 11.3, 38.95, 'idle', 'If it says twenty persons, it means twenty persons, Kyle.'],
-  ['hoist-q5', 'sprinkler', 10.7, 38.35, 'idle', 'I was here at half past six. Best part of the day, half past six.'], ['hoist-q6', 'fireproofing', 9.95, 38.95, 'tablet', 'Forty bags go up at five to eight. By then I need a pallet jack.'], ['hoist-q7', 'steel-studs', 9.3, 38.45, 'talk', 'Level 3 can take the stairs, they said. My knees were not consulted.']];
+const WAIT = [['hoist-q1', 'formwork', 13.0, 38.62, 'tablet', 'Level 6. Every minute down here is a minute off Thursday.'], ['hoist-q2', 'rebar', 12.45, 39.12, 'idle', 'Two flights I would walk. Six, no.'], ['hoist-q3', 'hvac', 11.85, 38.6, 'talk', 'Our duct is on the board for 07:25. Watch somebody bump it.'], ['hoist-q4', 'electrical', 11.3, 39.15, 'idle', 'If it says twenty persons, it means twenty persons, Kyle.'],
+  ['hoist-q5', 'sprinkler', 10.7, 38.6, 'idle', 'I was here at half past six. Best part of the day, half past six.'], ['hoist-q6', 'fireproofing', 9.95, 39.05, 'tablet', 'Forty bags go up at five to eight. By then I need a pallet jack.'], ['hoist-q7', 'steel-studs', 9.3, 38.45, 'talk', 'Level 3 can take the stairs, they said. My knees were not consulted.']];
 const PEAK = 540; // after 09:00 the line is gone and only a couple of people are left
 
 export function people(k, sim, hoist) {
@@ -41,7 +41,7 @@ export function people(k, sim, hoist) {
   n('hoist-mech', 'hoist', 20.35, G, 39.85, 75, 'kneel', { name: 'Teo Marsh', role: 'Hoist mechanic', dialogue: 'hoist-mech', talkLine: 'Greased the rack last night. Panel goes back on when I find the clips.' });
   n('hoist-hand', 'labour', 6.0, G, 39.35, 10, 'tablet', { name: 'Bram Oduya', role: 'Material handler', talkLine: 'The ticket says one number, the sign says another. Guess who gets the phone call.' });
   // two people who really ride: they board at the bottom, get off upstairs, and come back down with a later car
-  const R = [{ id: 'hoist-ride-a', trade: 'pipefitting', ground: [13.35, 37.8], spot: [-.72, .3], up: [15.8, 34.2], line: 'Four, please. Dolores knows.' }, { id: 'hoist-ride-b', trade: 'electrical', ground: [10.6, 39.25], spot: [-.1, .95], up: [16.8, 33.7], line: 'Going up with no tools again. They are on the other floor.' }];
+  const R = [{ id: 'hoist-ride-a', trade: 'pipefitting', ground: [13.35, 37.8], spot: [-.72, .3], up: [15.8, 34.2], line: 'Four, please. Dolores knows.' }, { id: 'hoist-ride-b', trade: 'electrical', ground: [10.55, 39.4], spot: [-.1, .95], up: [16.8, 33.7], line: 'Going up with no tools again. They are on the other floor.' }];
   for (const r of R) { n(r.id, r.trade, r.ground[0], G + .035, r.ground[1], -90, 'idle', { talkLine: r.line, solid: false }); hoist.riders.push(r.id); r.where = 'ground'; r.due = { level: 'l1', t: 3 + R.indexOf(r) }; }
   const home = (r) => (r.where === 'ground' ? [r.ground[0], G + .035, r.ground[1]] : [r.up[0], sim.cfg.LEVELS[r.where].y, r.up[1]]);
   const release = () => { hoist.S.boarding = Math.max(0, (hoist.S.boarding || 0) - 1); };

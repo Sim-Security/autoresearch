@@ -50,7 +50,7 @@ function create(sim) {
   // Near miss: a short card, nothing is lost but the lesson is
   function nearMiss(kind, ctx = {}) {
     kind = caseOf(kind); const C = CASES[kind]; if (busy || ui.blocking || !ready('near:' + kind, 240)) return false; if (today !== sim.time.day) { today = sim.time.day; cool.delete('count'); } const count = cool.get('count') || 0; if (count >= 5) return false; cool.set('count', count + 1);
-    busy = true; pend.delete(kind); const c = { where: spot(sim.player.pos), h: 4, us: us(), thing: 'Something', ...ctx }, n = record(kind, C.title, 'near-miss', c); bus.emit('near-miss', { kind, title: C.title, n }); sim.score?.kpi?.('safety', -3, 'Near miss: ' + low(C.title)); sim.audio.play('alert'); sim.player.vel.set(0, 0, 0); let right = null;
+    busy = true; pend.delete(kind); const c = { where: spot(sim.player.pos), h: 4, us: us(), thing: 'Something', ...ctx }, n = record(kind, C.title, 'near-miss', c); bus.emit('near-miss', { kind, title: C.title, n }); sim.score?.kpi?.('safety', -3, 'Near miss: ' + low(C.title)); sim.audio.play('alert'); sim.player.vel.set(0, 0, 0); ui.layers.toast.replaceChildren(); let right = null;
     const m = ui.modal({ class: 'inc inc-near', wide: true, dismiss: false, body: [ui.titleBlock({ title: C.title, sub: 'Near miss card', noLabel: 'No.', no: 'NM-' + String(n).padStart(3, '0'), cells: [{ k: 'Where', v: cap(c.where) }, { k: 'Severity', v: 'Nobody hurt' }] }), h('div', { class: 'inc-art', html: C.art(c) }), h('p', { class: 'inc-p' }, C.what(c)), C.could && h('p', { class: 'inc-p' }, C.could), rungs(C), question(C, (ok) => { right = ok; m.actions.replaceChildren(h('button', { class: 'btn btn-primary', type: 'button', onClick: () => m.close() }, 'Back to work')); })].filter(Boolean), actions: [], onClose: () => { busy = false; grace = GRACE + 2; if (right) { sim.score?.kpi?.('safety', 1, 'Named the right control'); sim.score?.xp?.(10, 'Near miss reported'); } bus.emit('incident:closed', { kind, right, near: true }); } }); return true;
   }
 
@@ -58,7 +58,7 @@ function create(sim) {
   function incident(kind, ctx = {}) {
     kind = caseOf(kind); const C = CASES[kind]; if (busy) return false; busy = true; pend.clear(); const c = { where: spot(ctx.at || from), h: 3, us: us(), thing: 'A machine', ...ctx }, was = daysSince(), n = record(kind, C.title, 'lost-time', c); sim.player.frozen = true; sim.player.vel.set(0, 0, 0); if (sim.player.held) sim.player.drop();
     sim.audio.play('thud', { volume: 1 }); bus.emit('incident', { kind, title: C.title, severity: 'lost-time', n, height: ctx.h }); sim.score?.kpi?.('safety', -8, C.title); sim.score?.kpi?.('schedule', -2, 'Work stopped after an incident'); sim.score?.kpi?.('team', -1, 'The crew saw it happen');
-    ui.fade(() => new Promise((r) => setTimeout(r, 1300)), 'Everything stops.').then(() => report(C, c, kind, n, was)); return true;
+    ui.layers.toast.replaceChildren(); ui.fade(() => new Promise((r) => setTimeout(r, 1300)), 'Everything stops.').then(() => report(C, c, kind, n, was)); return true;
   }
   function report(C, c, kind, n, was) {
     let page = 0, right = null; const body = h('div'), m = ui.modal({ class: 'inc', wide: true, dismiss: false, body, actions: [], onClose: () => back(C, kind, right) });
@@ -94,10 +94,11 @@ function create(sim) {
   // Is there an open drop within a metre? A floor that ends, and nothing solid at rail height on the way there. Returns the drop in metres
   function edge() {
     const pl = sim.player, p = pl.pos; if (pl.ladders.some((l) => Math.hypot(l.x - p.x, l.z - p.z) < 1.8 && p.y > l.y0 - 1 && p.y < l.y1 + 1)) return 0;
+    let sx = 0, sz = 0, worst = 0;
     for (let i = 0; i < 8; i++) {
       const t = i * Math.PI / 4, dx = Math.sin(t), dz = Math.cos(t); a.set(p.x + dx * 1.05, p.y + .7, p.z + dz * 1.05); const g = ph.ray(a, DOWN, 40, { groups: ph.GROUPS.solidRay }), drop = g ? g.dist - .7 : 40; if (drop < 2.4) continue;
-      turnQ.setFromAxisAngle(UP, t); b.set(p.x + dx * .62, p.y + .95, p.z + dz * .62); if (world.intersectionWithShape(b, turnQ, slim, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, ph.GROUPS.player, undefined, pl.body)) continue; edgeSide.copy(a); return drop;
-    } return 0;
+      turnQ.setFromAxisAngle(UP, t); b.set(p.x + dx * .62, p.y + .95, p.z + dz * .62); if (world.intersectionWithShape(b, turnQ, slim, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, ph.GROUPS.player, undefined, pl.body)) continue; sx += dx; sz += dz; worst = Math.max(worst, drop);
+    } if (worst) edgeSide.set(p.x + sx, p.y, p.z + sz); return worst;
   }
   const LIVE = /panel|\blive\b|wire|energi[sz]ed|conductor|switchgear|bus ?bar/i; function live() { const p = sim.player.pos; for (const d of sim.inspect.items.values()) { if (!(d.live || (d.trade === 'electrical' && d.category === 'safety' && d.severity === 3 && d.kind !== 'good' && LIVE.test(d.title)))) continue; if (Math.abs(d.pos.y - p.y - 1.1) > 1.7 || Math.hypot(d.pos.x - p.x, d.pos.z - p.z) > .95 || sim.inspect.found(d.id)) continue; return d; } return null; }
   const inside = (z, p) => (z.box ? p.x >= z.box[0] && p.x <= z.box[3] && p.y >= z.box[1] && p.y <= z.box[4] && p.z >= z.box[2] && p.z <= z.box[5] : Math.hypot(p.x - z.at[0], p.z - z.at[2]) < z.r && p.y > z.at[1] - 1 && p.y < z.at[1] + (z.h ?? 4));
