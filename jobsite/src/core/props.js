@@ -15,7 +15,7 @@ export function createProps(sim) {
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
   // Growable InstancedMesh pool for dynamic props of one prototype
   function pool(p) { let q = pools.get(p.key); if (!q) { q = { p, cap: 0, n: 0, free: [], meshes: [] }; pools.set(p.key, q); } return q; }
-  function grow(q) { const cap = Math.max(16, q.cap * 2), old = q.meshes; q.meshes = q.p.parts.map((part, i) => { const m = new THREE.InstancedMesh(part.geometry, part.material, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = part.cast; m.receiveShadow = true; m.frustumCulled = false; for (let j = 0; j < cap; j++) m.setMatrixAt(j, HIDE); if (old[i]) { for (let j = 0; j < q.cap; j++) { old[i].getMatrixAt(j, M); m.setMatrixAt(j, M); } sim.scene.remove(old[i]); old[i].dispose(); } m.count = q.n; sim.scene.add(m); return m; }); q.cap = cap; }
+  function grow(q) { const cap = Math.max(16, q.cap * 2), old = q.meshes; q.meshes = q.p.parts.map((part, i) => { const m = new THREE.InstancedMesh(part.geometry, sim.mats.twin(part.material, sim.mats.kindOf({ isInstancedMesh: true, geometry: part.geometry })), cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = part.cast; m.receiveShadow = true; m.frustumCulled = false; for (let j = 0; j < cap; j++) m.setMatrixAt(j, HIDE); if (old[i]) { for (let j = 0; j < q.cap; j++) { old[i].getMatrixAt(j, M); m.setMatrixAt(j, M); } sim.scene.remove(old[i]); old[i].dispose(); } m.count = q.n; sim.scene.add(m); return m; }); q.cap = cap; }
   const setAt = (q, i, m) => { for (const k of q.meshes) { k.setMatrixAt(i, m); k.instanceMatrix.needsUpdate = true; } };
   const api = {
     defs, missing, active: new Set(),
@@ -25,7 +25,7 @@ export function createProps(sim) {
       if (o.inst && !kit.noPhysics) { const p = proto(name, o); let g = kit.inst.get(p.key); if (!g) { g = { p, mats: [] }; kit.inst.set(p.key, g); } g.mats.push(kit.M.clone()); } else d.build(kit, oo);
       if (o.solid !== false) for (const s of solidsOf(d, o)) kit.collider(s[0], s[1], s[2], s[3], s[4], s[5], { ry: s[6] || 0, tag: o.tag || 'prop:' + name, surface: d.surface }); kit.pop();
     },
-    buildInstances(g, group) { for (const part of g.p.parts) { const m = new THREE.InstancedMesh(part.geometry, part.material, g.mats.length); g.mats.forEach((mm, i) => m.setMatrixAt(i, mm)); m.castShadow = part.cast; m.receiveShadow = true; m.computeBoundingSphere(); m.matrixAutoUpdate = false; m.name = g.p.key; group.add(m); } },
+    buildInstances(g, group) { for (const part of g.p.parts) { const m = new THREE.InstancedMesh(part.geometry, sim.mats.twin(part.material, sim.mats.kindOf({ isInstancedMesh: true, geometry: part.geometry })), g.mats.length); g.mats.forEach((mm, i) => m.setMatrixAt(i, mm)); m.castShadow = part.cast; m.receiveShadow = true; m.computeBoundingSphere(); m.matrixAutoUpdate = false; m.name = g.p.key; group.add(m); } },
     // Dynamic rigid-body prop. Returns {name, body, pos(), remove(), setPose(p,q), carried}
     spawn(name, x, y, z, o = {}) {
       const p = proto(name, o), d = p.def, q = pool(p); let i = q.free.pop(); if (i === undefined) { i = q.n++; if (i >= q.cap) grow(q); for (const m of q.meshes) m.count = q.n; }

@@ -8,10 +8,10 @@
 //   sim.hoist.startFault()        a landing gate is propped open on Level 4 and the car is dead; clearFault() ends it. Pulling the lumber out by hand
 //                                 (interact 'hoist-prop-l4') reports machine:task { machine:'material-hoist', task:'interlock' } like the seated job does.
 import * as THREE from '../../vendor/three.js';
-import { CAR, DOOR, MAST, FENCE, FLOORS, Y, RATED, buildCar, buildGate, buildCable, buildProp, buildGround } from './hoist_mesh.js';
+import { CAR, DOOR, MAST, FENCE, FLOORS, Y, RATED, PANEL_Z, hxCable, buildCar, buildGate, buildCable, buildProp, buildGround } from './hoist_mesh.js';
 import { createHoistUi } from './hoist_ui.js';
 import { createHoistTasks } from './hoist_tasks.js';
-import { DEFICIENCIES, people, readables } from './hoist_people.js';
+import { DEFICIENCIES, OP, people, readables } from './hoist_people.js';
 export { DEFICIENCIES };
 
 export const VMAX = 1.1, ACC = .62, DOOR_V = .85;                              // m/s, m/s2, door travels per second
@@ -35,21 +35,21 @@ function createHoist(sim) {
   const S = { y: 0, v: 0, at: 'l1', phase: 'open', open: 1, base: 1, queue: [], manual: false, lever: 0, estop: false, load: 0, held: 0, fault: null, aboard: false, idle: 0, trips: 0, dead: '' };
   // ---- bodies and pictures ---------------------------------------------------------
   const car = buildCar(sim), doorN = buildGate(sim, DOOR.nw, '#f2c40f', 'KEEP HANDS CLEAR'), doorW = buildGate(sim, DOOR.ww, '#f2c40f', 'KEEP HANDS CLEAR'), gate = buildGate(sim, DOOR.ww + .02, '#f0641e', 'CAR NOT HERE'), cable = buildCable(sim), prop = buildProp(sim), screen = createScreen(sim);
-  prop.position.set(17, Y('l4'), 36.5); prop.visible = false; cable.position.set(17.94, .3, 39.6); car.add(screen.mesh); const parts = [car, doorN, doorW, gate, cable, prop, screen.base];
+  prop.position.set(17, Y('l4'), 36.5); prop.visible = false; cable.position.set(CAR.x + hxCable.x, .3, CAR.z + hxCable.z); car.add(screen.mesh); const parts = [car, doorN, doorW, gate, cable, prop, screen.base];
   const { hx, hz, roof } = CAR, wall = (x0, z0, x1, z1, h = roof) => ({ box: [Math.max(.03, Math.abs(x1 - x0) / 2), h / 2, Math.max(.03, Math.abs(z1 - z0) / 2)], at: [(x0 + x1) / 2, h / 2, (z0 + z1) / 2] }), n0 = DOOR.nx - DOOR.nw / 2, n1 = DOOR.nx + DOOR.nw / 2, w0 = DOOR.wz - DOOR.ww / 2, w1 = DOOR.wz + DOOR.ww / 2, q90 = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI / 2);
-  const kin = ph.kinematic(car, { pos: V(CAR.x, 0, CAR.z), platform: true, tag: 'hoist-car', info: { surface: 'metal' }, colliders: [{ box: [hx, .06, hz + .04], at: [0, -.06, -.04], friction: 1 }, { box: [hx, .04, hz], at: [0, roof + .04, 0] }, wall(-hx, hz - .03, hx, hz - .03), wall(hx - .03, -hz, hx - .03, hz), wall(-hx + .03, -hz, -hx + .03, w0), wall(-hx + .03, w1, -hx + .03, hz), wall(-hx, -hz + .03, n0, -hz + .03), wall(n1, -hz + .03, hx, -hz + .03), { box: [.12, .25, .31], at: [hx - .12, 1.25, .86] }] });
+  const kin = ph.kinematic(car, { pos: V(CAR.x, 0, CAR.z), platform: true, tag: 'hoist-car', info: { surface: 'metal' }, colliders: [{ box: [hx, .06, hz + .04], at: [0, -.06, -.04], friction: 1 }, { box: [hx, .04, hz], at: [0, roof + .04, 0] }, wall(-hx, hz - .03, hx, hz - .03), wall(hx - .03, -hz, hx - .03, hz), wall(-hx + .03, -hz, -hx + .03, w0), wall(-hx + .03, w1, -hx + .03, hz), wall(-hx, -hz + .03, n0, -hz + .03), wall(n1, -hz + .03, hx, -hz + .03), { box: [.12, .25, .31], at: [hx - .12, 1.25, PANEL_Z] }] });
   const leaf = (obj, w, q, y = 0, x = 0, z = 0) => ph.kinematic(obj, { pos: V(x, y, z), quat: q, tag: 'hoist-gate', colliders: [{ box: [w / 2, DOOR.h / 2, .03], at: [0, DOOR.h / 2, 0] }] });
-  const bN = leaf(doorN, DOOR.nw, null, 0, CAR.x + DOOR.nx, CAR.z + DOOR.nz), bW = leaf(doorW, DOOR.ww, q90, 0, CAR.x + DOOR.wx, CAR.z + DOOR.wz), bB = leaf(gate, DOOR.ww, q90, 0, FENCE.x0, 38.35);
+  const bN = leaf(doorN, DOOR.nw, null, 0, CAR.x + DOOR.nx, CAR.z + DOOR.nz), bW = leaf(doorW, DOOR.ww, q90, 0, CAR.x + DOOR.wx, CAR.z + DOOR.wz), bB = leaf(gate, DOOR.ww, q90, 0, FENCE.x0, CAR.z + DOOR.wz);
   const p = V(), ease = (k) => k * k * (3 - 2 * k);
   let shownY = null, shownO = null, shownB = null;
   function place() { // bodies follow the numbers; nothing is sent to the physics while the car stands still
     const o = ease(S.open) * DOOR.lift, w = S.at === 'l1' ? o : 0, b = ease(S.base) * DOOR.lift;
-    if (S.y !== shownY) kin.move(p.set(CAR.x, S.y, CAR.z)); if (S.y !== shownY || o !== shownO) { bN.move(p.set(CAR.x + DOOR.nx, S.y + o, CAR.z + DOOR.nz)); bW.move(p.set(CAR.x + DOOR.wx, S.y + w, CAR.z + DOOR.wz), q90); } if (b !== shownB) bB.move(p.set(FENCE.x0, MAST.base + b, 38.35), q90); shownY = S.y; shownO = o; shownB = b;
+    if (S.y !== shownY) kin.move(p.set(CAR.x, S.y, CAR.z)); if (S.y !== shownY || o !== shownO) { bN.move(p.set(CAR.x + DOOR.nx, S.y + o, CAR.z + DOOR.nz)); bW.move(p.set(CAR.x + DOOR.wx, S.y + w, CAR.z + DOOR.wz), q90); } if (b !== shownB) bB.move(p.set(FENCE.x0, MAST.base + b, CAR.z + DOOR.wz), q90); shownY = S.y; shownO = o; shownB = b;
   }
 
   // ---- who is on it, who is in the way ------------------------------------------------
   const pl = sim.player, inCar = (q, m = 0) => Math.abs(q.x - CAR.x) < hx - .05 + m && Math.abs(q.z - CAR.z) < hz - .02 + m && q.y > S.y - .45 && q.y < S.y + 2.2;
-  const inGate = () => { const q = pl.pos; if (!pl.enabled || Math.abs(q.y - S.y) > .9) return false; return (q.x > CAR.x + n0 - .3 && q.x < CAR.x + n1 + .3 && q.z > 36.32 && q.z < CAR.z + DOOR.nz + .36) || (S.at === 'l1' && q.z > 37.1 && q.z < 39.6 && q.x > FENCE.x0 - .36 && q.x < CAR.x + DOOR.wx + .36); };
+  const inGate = () => { const q = pl.pos; if (!pl.enabled || Math.abs(q.y - S.y) > .9) return false; return (q.x > CAR.x + n0 - .3 && q.x < CAR.x + n1 + .3 && q.z > 36.32 && q.z < CAR.z + DOOR.nz + .36) || (S.at === 'l1' && Math.abs(q.z - CAR.z) < DOOR.ww / 2 + .25 && q.x > FENCE.x0 - .36 && q.x < CAR.x + DOOR.wx + .36); };
   function weigh() { let kg = 90; if (S.aboard || S.manual) kg += 95; for (const it of sim.props.active) { const q = it.pos(); if (inCar(q)) kg += it.body.mass(); } for (const id of riders) { const n = sim.npc.get(id); if (n && !n.hidden && inCar(n.pos)) kg += 95; } S.load = kg; }
   const riders = [];
 
@@ -92,7 +92,7 @@ function createHoist(sim) {
   const rand = sim.rng('hoist-service'); let wait = 14, tick = 0, told = 0, motor = null; const P = V();
   const sound = (name, o) => sim.audio.play(name === 'bell' ? 'hoist-bell' : name, { at: P.set(CAR.x, S.y + 1.2, CAR.z), ...o });
   function service() { // between calls the operator keeps working: people up, empties down
-    if (S.manual || S.fault || S.queue.length || S.phase !== 'open' || S.aboard || sim.machines.active) { return; } const q = pl.pos, close = Math.abs(q.y - S.y) < 1 && Math.hypot(q.x - 16.4, q.z - (S.at === 'l1' ? 38.4 : 35.8)) < 6.5; if (close) { S.idle = Math.min(S.idle, wait - 7); return; }
+    if (S.manual || S.fault || S.queue.length || S.phase !== 'open' || S.aboard || sim.machines.active) { return; } const q = pl.pos, close = Math.abs(q.y - S.y) < 1 && Math.hypot(q.x - 16.4, q.z - (S.at === 'l1' ? CAR.z : 35.8)) < 6.5; if (close) { S.idle = Math.min(S.idle, wait - 7); return; }
     if (S.idle < wait) return; wait = 13 + rand() * 12; const up = ['l6', 'l4', 'l5', 'l3', 'l6', 'l4']; call(S.at === 'l1' ? (rand() < .4 && api.fetch?.()) || up[rand() * up.length | 0] : rand() < .72 ? 'l1' : (rand() < .6 && api.fetch?.()) || up[rand() * up.length | 0], { auto: true }); S.byPlayer = false;
   }
   // the landing gate answers to anything flat at floor height, and the car roof is flat too: keep every gate shut except the one the car floor is level with
@@ -101,7 +101,7 @@ function createHoist(sim) {
   function update(dt) {
     gateFix(); if ((tick += dt) > .25) { api.step?.(tick); tick = 0; weigh(); service(); calls(); screen.draw(S, near()); }
     const y = car.position.y; cable.scale.y = Math.max(.05, y - .4); const n = Math.abs(S.v) / VMAX; if (n > .02 && sim.camera.position.distanceToSquared(car.position) < 4900) { motor ||= sim.audio.loop('hoist-car', { volume: 0, at: car.position }); motor.set?.({ volume: .12 + n * .4, rate: .7 + n * .35, at: car.position }); } else if (motor) { motor.stop(); motor = null; }
-    const op = sim.npc.get('hoist-op'); if (op) { op.hidden = S.manual; op.pos.set(CAR.x + .86, y, CAR.z + 1.02); } for (const id of riders) { const r = sim.npc.get(id); if (r && r.riding) r.pos.set(CAR.x + r.riding[0], y, CAR.z + r.riding[1]); }
+    const op = sim.npc.get('hoist-op'); if (op) { op.hidden = S.manual; op.pos.set(CAR.x + OP[0], y, CAR.z + OP[1]); } for (const id of riders) { const r = sim.npc.get(id); if (r && r.riding) r.pos.set(CAR.x + r.riding[0], y, CAR.z + r.riding[1]); }
     if (S.aboard && S.dead && S.phase !== 'open' && !S.manual && sim.elapsed - told > 9) { told = sim.elapsed; sim.ui.toast(`${S.dead}. The car will not move until it is shut.`, { kind: 'warn', title: 'Interlock' }); }
     ui.update(dt);
   }
@@ -110,7 +110,7 @@ function createHoist(sim) {
   const points = [];
   function calls() { for (const c of points) { const coming = S.queue.includes(c.level), d = Math.abs(S.y - Y(c.level)); c.def.label = S.fault ? 'Call the hoist' : coming ? `Hoist coming, ${Math.max(3, Math.round(d / VMAX + 4))} s` : 'Call the hoist'; } }
   for (const id of FLOORS) { const w = { level: id }; w.def = { id: 'hoist-call-' + id, at: [16.35, Y(id) + 1.25, 36.1], r: 2.5, fov: .3, priority: 1.5, icon: 'up', label: 'Call the hoist', when: () => !(S.at === id && S.phase === 'open') && Math.abs(pl.pos.y - Y(id)) < 1.2 && pl.pos.z < 36.7, use: () => press(id) }; points.push(w); sim.interact.add(w.def); }
-  { const w = { level: 'l1' }; w.def = { id: 'hoist-call-base', at: [14.55, 1.1, 39.3], r: 2.6, fov: .3, priority: 1.5, icon: 'up', label: 'Call the hoist', when: () => !(S.at === 'l1' && S.phase === 'open') && pl.pos.y < 1 && pl.pos.z > 36.7 && pl.pos.x < 15, use: () => press('l1') }; points.push(w); sim.interact.add(w.def); }
+  { const w = { level: 'l1' }; w.def = { id: 'hoist-call-base', at: [14.55, 1.2, 39.2], r: 2.6, fov: .3, priority: 1.5, icon: 'up', label: 'Call the hoist', when: () => !(S.at === 'l1' && S.phase === 'open') && pl.pos.y < 1 && pl.pos.z > 36.7 && pl.pos.x < 15, use: () => press('l1') }; points.push(w); sim.interact.add(w.def); }
   function press(id) {
     sound('ui-tap'); if (S.fault) { sim.ui.toast('No answer from the car. The safety circuit is open: one of the landing gates is not shut. Walk the landings and find it.', { kind: 'warn', title: 'Hoist is dead', ms: 7000 }); sim.score?.learn?.(TOPIC.id); return; }
     if (S.queue.includes(id)) { sim.ui.toast('Already on its way. Pressing again does not make it faster. Everybody tries.'); return; } call(id, { first: !S.byPlayer }); const s = Math.round(Math.abs(S.y - Y(id)) / VMAX + 5); sim.ui.toast(`Car is at ${lang(S.at || near())}. About ${s} seconds. Stand back from the gate.`); calls();
@@ -132,7 +132,7 @@ function createHoist(sim) {
 // Floor display, one picture shown in the car and over the base gate
 function createScreen(sim) {
   const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }); mat.name = 'hoist-display'; let was = '';
-  const plane = (w, h) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat), mesh = plane(.26, .13), base = plane(.5, .25); mesh.position.set(CAR.hx - .175, 1.4, .92); mesh.rotation.y = -Math.PI / 2; base.position.set(FENCE.x0 - .11, 2.93, 38.35); base.rotation.y = -Math.PI / 2;
+  const plane = (w, h) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat), mesh = plane(.26, .13), base = plane(.5, .25); mesh.position.set(CAR.hx - .175, 1.4, PANEL_Z + .06); mesh.rotation.y = -Math.PI / 2; base.position.set(FENCE.x0 - .11, 2.93, CAR.z); base.rotation.y = -Math.PI / 2;
   return { mesh, base, draw(S, near) { const s = `${near.toUpperCase()}|${S.fault || S.estop ? 'X' : S.v > .02 ? 'U' : S.v < -.02 ? 'D' : '-'}`; if (s === was) return; was = s; const [l, d] = s.split('|'); g.fillStyle = '#0d1210'; g.fillRect(0, 0, 128, 64); g.fillStyle = d === 'X' ? '#ff4a2e' : '#ffb21f'; g.font = '800 50px "Barlow Condensed", Arial'; g.textBaseline = 'middle'; g.fillText(l, 14, 35); g.beginPath(); if (d === 'U') { g.moveTo(84, 44); g.lineTo(100, 18); g.lineTo(116, 44); } else if (d === 'D') { g.moveTo(84, 20); g.lineTo(100, 46); g.lineTo(116, 20); } else if (d === 'X') g.rect(84, 28, 32, 9); g.fill(); tex.needsUpdate = true; } };
 }
 

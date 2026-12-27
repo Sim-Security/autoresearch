@@ -44,22 +44,24 @@ async function start() {
   progress(.9, 'Walking the site');
   const pq = params.get('pos')?.split(',').map(Number); const sp = cfg.SITE.spawn; if (pq) sim.player.teleport(pq[0], pq[1], pq[2], (Number(params.get('yaw')) || 0) * Math.PI / 180, (Number(params.get('pitch')) || 0) * Math.PI / 180); else sim.player.teleport(sp.x, cfg.GRADE + .1, sp.z, sp.yaw * Math.PI / 180);
   for (const z of sim.zones.list) if (z.lazy === false || z.exterior || !z.bounds) { sim.zones.ensure(z); await breathe(); }
-  sim.physics.step(1 / 60, () => {}); sim.zones.update(0); progress(.97, 'Toolbox talk'); // one step so that rays find everything that was just built
+  sim.physics.step(1 / 60, () => {}); sim.zones.update(0); progress(.93, 'Toolbox talk'); // one step so that rays find everything that was just built
+  // Everything the first picture needs goes to the graphics chip a little at a time, with the bar moving, instead of all inside the first frame
+  sim.mats.fit(sim.scene); await sim.engine.precompile((k) => { progress(.93 + .03 * k); return breathe(); }); { const kinds = sim.engine.warm(sim.scene, true), all = sim.engine.cold; for (let left = all; left;) { left = sim.engine.warmStep(30, all - left < kinds); progress(.96 + .04 * (1 - left / all)); await breathe(); } }
   if (sim.modules.has('title') && !params.get('skip')) sim.bus.emit('boot:title'); else { sim.input.setMode('walk'); sim.bus.emit('boot:play'); }
   let last = performance.now(), held = 0;
-  function tick(now, forced, quiet, drawDt) {
+  function tick(now, forced, quiet, drawDt, many) {
     const raw = Math.min(100, now - last); last = now; const dt = Math.min(.05, raw / 1000); sim.elapsed += dt;
     const covered = sim.ui.openApp && !document.body.classList.contains('see-through');
     try {
       if (!sim.time.paused && !sim.ui.blocking) sim.time.minutes += dt * sim.time.scale * .5; // 1 real second = 0.5 site minutes
       if (!sim.ui.blocking) { sim.player.update(dt); sim.physics.step(dt, (h) => { for (const [id, m] of live) if (m.fixed) { try { m.fixed(h, sim); } catch (e) { sim.fault('fixed ' + id, e); m.fixed = null; } } sim.player.fixed(h); }); sim.player.syncCamera(sim.physics.alpha, dt); sim.interact.update(dt); sim.zones.update(dt); }
       for (const [id, m] of live) if (m.update) { try { m.update(dt, sim); } catch (e) { sim.fault('update ' + id, e); m.faults = (m.faults || 0) + 1; if (m.faults > 5) m.update = null; } }
-      sim.ui.update(dt); sim.input.endFrame(); sim.signs.sweep(); if (!forced && !quiet) sim.guard.update(dt, sim); if (quiet) { sim.scene.updateMatrixWorld(); sim.camera.updateMatrixWorld(); } else if (!covered || forced) sim.engine.render(drawDt || dt); if (!forced && !quiet) sim.engine.govern(raw);
+      sim.ui.update(dt); sim.input.endFrame(); sim.signs.sweep(); if (!forced && !quiet) sim.guard.update(dt, sim); if (quiet) { sim.scene.updateMatrixWorld(); sim.camera.updateMatrixWorld(); } else { if (sim.engine.cold) sim.engine.warmStep(covered ? 8 : 4, false, 8); if (!covered || forced) { if (many) sim.signs.look(sim.scene, sim.camera); sim.engine.render(drawDt || dt); sim.signs.work(7); } } if (!forced && !quiet) sim.engine.govern(raw);
     } catch (e) { sim.fault('frame', e); }
   }
   const loop = (t) => { if (!sim.frozen) tick(t); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   // test hooks (used by tools/)
-  sim.step = (frames = 1, dt = 1 / 60) => { for (let i = 0; i < frames; i++) { const end = i === frames - 1; last = performance.now() - dt * 1000; tick(last + dt * 1000, end, !end, Math.min(3, dt * frames)); } };
+  sim.step = (frames = 1, dt = 1 / 60) => { for (let i = 0; i < frames; i++) { const end = i === frames - 1; last = performance.now() - dt * 1000; sim.zones.rush = frames > 1; tick(last + dt * 1000, end, !end, Math.min(3, dt * frames), frames > 1); sim.zones.rush = false; } }; // one frame behaves like play; many frames in one go show the finished result
   sim.goto = (x, y, z, yaw = 0, pitch = 0) => { sim.player.teleport(x, y, z, yaw * Math.PI / 180, pitch * Math.PI / 180); sim.zones.update(0); };
   // The graphics chip was taken away. Vertices and pictures live only there, so the way back is a fresh start: by itself, with a lighter picture.
   const again = () => { sim.guard.close(sim); location.reload(); };

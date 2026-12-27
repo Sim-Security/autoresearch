@@ -65,7 +65,7 @@ export const CSS = `
 .app-safety .sf-inner{max-width:1080px;margin:0 auto;padding:var(--m);display:grid;gap:var(--m);grid-template-columns:minmax(0,1fr)}
 .app-safety .sf-lead{display:grid;gap:8px}.app-safety .sf-lead:empty{display:none}
 .app-safety .sf-foot{background:var(--paper);border-top:1.5px solid var(--ink);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 14px calc(8px + var(--sb))}
-.app-safety .sf-hint{font-size:15px;color:var(--ink-2);line-height:1.3}.app-safety .sf-go{min-width:128px;flex:none}.app-safety .btn:disabled{opacity:.32}
+.app-safety .sf-hint{font-size:15px;color:var(--ink-2);line-height:1.3}.app-safety .sf-go{min-width:128px;flex:none}
 .app-safety .sf-split{display:grid;gap:var(--m);grid-template-columns:minmax(0,1fr)}.app-safety .sf-left,.app-safety .sf-right{display:grid;gap:12px;align-content:start}
 .app-safety .has-scene .sf-left{margin:0 calc(var(--m)*-1);border-block:1.5px solid var(--ink);background:#fff;gap:0}.app-safety .has-scene>.sf-split:first-of-type:nth-child(2){margin-top:0}
 /* form rows */
@@ -85,7 +85,6 @@ export const CSS = `
 .app-safety .sf-why p{padding:8px 12px 12px 47px;font-size:15px;line-height:1.4;color:var(--ink-2)}.app-safety .sf-why p.bad,.app-safety .sf-reply p.bad{color:#b32014}.app-safety .sf-why p.missed,.app-safety .sf-reply p.missed{color:var(--blue)}
 .app-safety .sf-decide{display:grid;gap:8px}.app-safety .sf-q{font-weight:600;font-size:17px;line-height:1.35}
 .app-safety .sf-reply{display:grid;gap:8px}.app-safety .sf-reply p{line-height:1.45}.app-safety .sf-reply:empty{display:none}.app-safety .sf-reply p.good{color:#14683a}
-.app-safety .sf-inline{justify-self:end}
 .app-safety .sf-verdict{background:var(--paper);border:1.5px solid var(--ink);padding:12px 14px 13px;display:grid;gap:7px}.app-safety .sf-verdict.good{border-color:var(--green)}.app-safety .sf-verdict.bad{border-color:var(--red)}
 .app-safety .sf-decide+.sf-verdict{margin-top:14px}.app-safety .sf-verdict-h{display:flex;gap:8px;align-items:center}
 .app-safety .sf-note{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;padding:8px 0;line-height:1.4;font-size:15px}.app-safety .sf-note.good .ico{color:var(--green)}.app-safety .sf-note.bad .ico{color:var(--red)}.app-safety .sf-note .ico{margin-top:1px}

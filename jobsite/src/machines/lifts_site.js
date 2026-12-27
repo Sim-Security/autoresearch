@@ -3,6 +3,7 @@
 import { GRADE } from '../config.js';
 import { boardShape, crateShape } from './lifts_loaders.js';
 import { JUNK } from './lifts_mesh_load.js';
+import { local } from './units.js';
 const G = GRADE, { PI, sin, cos } = Math, HP = PI / 2, N = { cast: false }, INK = '#15181a', RED = '#c8102e', YEL = '#f2c40f', WOOD = '#cdb48a', WHITE = '#f1f0e8', ORANGE = '#f0641e';
 // One place for every coordinate the machines, tasks and tests share. The mobile crane, its lorry and its next beam own x 76..96, z 12..30: this lot goes round them.
 const PD = [-5, 3], pd = ([x, z, ...r]) => [x + PD[0], z + PD[1], ...r];                    // the pad is drawn around its old corner and moved as one piece
@@ -104,7 +105,7 @@ export function people(k) {
 }
 const sim_h = (k, x, z) => k.sim.terrain?.height?.(x, z) ?? G;
 export function readables(k, sim) {
-  const h = sim.ui.h, card = (id, at, label, title, kicker, paras, learn, r = 2) => k.interact({ id: 'lifts-' + id, at, r, label, icon: 'doc', use: () => { sim.ui.modal({ title, kicker, body: paras.map((p) => (Array.isArray(p) ? h('ul', null, p.map((x) => h('li', null, x))) : h('p', null, p))) }); if (learn) sim.score?.learn?.(learn); } });
+  const h = sim.ui.h, card = (id, at, label, title, kicker, paras, learn, r = 2) => k.interact({ id: 'lifts-' + id, at, r, label, icon: 'doc', use: () => { sim.ui.modal({ title, kicker, body: local(sim, paras).map((p) => (Array.isArray(p) ? h('ul', null, p.map((x) => h('li', null, x))) : h('p', null, p))) }); if (learn) sim.score?.learn?.(learn); } });
   card('chart', [72.1, G + 1.45, 39.2], 'Read the load chart', 'How far out, how much', 'Telehandler UA-T4', ['The machine is rated 3,600 kg, but only with the load close to the front tires. At 3 m it may carry 1,700 kg. At 5 m it may carry 800 kg, less than a quarter.', 'One lift of 15.9 mm board weighs 1,540 kg. So the middle of the load must stay within about 3.2 m of the tires. Driving half a metre closer is free. Extending half a metre is not.', 'Height changes the chart too, and so does the attachment. A hook, a bucket and a man basket each have a chart of their own.'], 'machine-telehandler');
   card('keys', [71.1, G + 1.5, 39.2], 'Look into the key box', 'Six keys, eight hooks', 'Machine keys', ['Every machine key hangs here, with a name against it. It is the cheapest safety device on the site: no ticket on file, no key.', 'Two hooks are empty. The skid steer is out with Queenie. The other one belongs to scissor lift UA-23 on Level 4, held since 06:50 because its gate will not close.', 'A key left in the ignition is an invitation. Somebody will only want to move it two metres.'], 'process-preuse-inspection');
   card('waybill', [67.45, G + 1.3, 29.95], 'Read the delivery ticket', 'Board for Level 3', 'Trailer T3', [['4 lifts, 48 sheets each, 15.9 mm type X, 1,220 by 2,440', '6,160 kg in total, stacked two high. Top ones come off first', 'Dropped 06:40, collect by 10:00'], 'Forty-eight sheets sounds like a lot. Level 3 hangs about 220 sheets a day, so this trailer is most of one day of work. It arrives now because the floor has no room for two days of board.', 'Before you sign: count the lifts, look at the corners, look for wet bottoms. After you sign, broken corners are ours.'], 'trade-drywall');

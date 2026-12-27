@@ -3,6 +3,7 @@
 import { GRADE } from '../config.js';
 import { SPEC, PICK, STAND, capacity, gross, pressure, MATS, GROUND } from './mobilecrane_chart.js';
 import { truck, batch, chartSign } from './mobilecrane_mesh.js';
+import { local } from './units.js';
 
 const P = 'paint', HP = Math.PI / 2, N = { cast: false }, Y = GRADE, DK = '#26292c', OR = '#f26a1b';
 export const NEXT = { x: 94.6, y: GRADE + .1, z: 25.6 }, TEST = { x: 80.7, y: GRADE, z: 12.9 }, TRUCK = { x: 85.2, z: 27.6 }, BOARD = { x: 92.3, z: 23.9 };
@@ -75,8 +76,8 @@ function people(k) {
 }
 
 // ---- things to read ------------------------------------------------------------------------------
-const card = (sim, d) => { for (const t of d.learn || []) sim.score?.learn?.(t); const body = typeof d.body === 'function' ? d.body(sim) : d.body; return sim.ui.modal({ kicker: d.kicker, title: d.title, body, actions: d.actions?.(sim) }); };
-const say = (sim, title, text) => ({ onClick: () => { sim.ui.modal({ title, body: text }); } }), CLOSE = { label: 'Close', kind: 'primary' }, T = 'machine-mobile-crane';
+const card = (sim, d) => { for (const t of d.learn || []) sim.score?.learn?.(t); const body = typeof d.body === 'function' ? d.body(sim) : d.body; return sim.ui.modal({ kicker: d.kicker, title: d.title, body: local(sim, body), actions: d.actions?.(sim) }); };
+const say = (sim, title, text) => ({ onClick: () => { sim.ui.modal({ title, body: local(sim, text) }); } }), CLOSE = { label: 'Close', kind: 'primary' }, T = 'machine-mobile-crane';
 const pad = MATS[2], tim = MATS[3], kN = Math.round(GROUND.load * 9.81);
 const NOTES = [
   { id: 'mobilecrane-plan', at: [BOARD.x + .15, Y + 1.4, BOARD.z], r: 2.4, label: 'Read the lift plan', icon: 'clipboard', kicker: 'Lift plan 27', title: 'The nameplate says 60 t. The plan says 1.6 t', learn: [T, 'process-steel-erection'],

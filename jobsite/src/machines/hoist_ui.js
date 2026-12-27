@@ -26,7 +26,7 @@ const WAYS = [['hoist', 'Hoist'], ['stairs', 'Stairs'], ['crane', 'Crane'], ['la
 export function judge(plan) {
   const notes = [], rows = []; let t = START, score = 100, lost = 0; const cut = (n, text) => { score -= n; notes.push({ good: false, text }); }, ok = (text) => notes.push({ good: true, text });
   for (const id of plan.order) {
-    const r = REQUESTS.find((x) => x.id === id); let min = r.min; if (id === 'pipe') { min = 6; cut(12, 'The 6.1 m pipe does not fit a 2.8 m car. Six minutes gone and it is back in the yard. Long material is crane work.'); } if (r.split && !plan.split) { min = 32; cut(16, '3,200 kg on a 2,700 kg car. The overload bell rang and the pallet was broken down in the ramp, with everybody watching.'); }
+    const r = REQUESTS.find((x) => x.id === id); let min = r.min; if (id === 'pipe') { min = 6; cut(12, 'The 6.1 m pipe does not fit a 4 m car. Six minutes gone and it is back in the yard. Long material is crane work.'); } if (r.split && !plan.split) { min = 32; cut(16, '3,200 kg on a 2,700 kg car. The overload bell rang and the pallet was broken down in the ramp, with everybody watching.'); }
     t += min; const late = Math.max(0, t - r.by); rows.push({ id, from: t - min, to: t, late }); if (late > 0 && r.late) { const n = Math.min(r.w, Math.ceil(2 + late * .55)); lost += late; cut(n, `${r.late}: up at ${at(t)}, wanted by ${at(r.by)}.`); }
   }
   for (const r of REQUESTS) {

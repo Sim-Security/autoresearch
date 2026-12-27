@@ -1,5 +1,6 @@
 // The signal person and the operator's instrument: standard crane hand signals drawn as a moving figure, and the swing scope.
 // Directions are as the operator sees them. For trolley signals the mast is on the left of the picture.
+import { isUS, toUS } from './units.js';
 const D = Math.PI / 180;
 export const SIGNALS = {
   hoist: { name: 'Hoist', axis: 'hoist', dir: 1, how: 'Forearm up, finger pointing up, small circles.', do: 'Right stick up' },
@@ -11,7 +12,7 @@ export const SIGNALS = {
   slow: { name: 'Hoist slowly', axis: 'hoist', dir: 1, slow: true, how: 'The other hand held still over the signal means do it slowly.', do: 'Right stick up, less than half way' },
   stop: { name: 'Stop', axis: null, how: 'One arm out, palm down, swung back and forth.', do: 'Let go of everything' },
   estop: { name: 'Emergency stop', axis: null, how: 'Both arms out, palms down. Anybody on site can give this one.', do: 'Let go of everything, now' },
-  dog: { name: 'Dog everything', axis: null, how: 'Hands clasped in front. Brakes on, nothing moves, wait.', do: 'Hands off until the next signal' },
+  dog: { name: 'Dog everything', axis: null, how: 'Clenched fists clasped in front of the waist. Brakes on, nothing moves, wait.', do: 'Hands off until the next signal' },
 };
 // pose: [side (-1 left of picture), upper arm deg, forearm deg, hand, dx, dy, length scale]. 0 deg = straight out from the body, 90 = up
 const POSES = {
@@ -36,16 +37,16 @@ export function createFigure(h) {
 }
 
 // Swing scope: looking straight down the hoist rope. Up = out along the jib, right = slew right. Cross = trolley, disc = hook, box = where it has to go.
-export function createScope(h) {
+export function createScope(h, sim) {
   const N = 132, cv = h('canvas', { width: N * 2, height: N * 2, class: 'tcs-c', role: 'img', 'aria-label': 'Swing scope' }), line = h('div', { class: 'tcs-t' }), el = h('div', { class: 'tcs' }, cv, line), g = cv.getContext('2d'); g.scale(2, 2); let tick = 0, txt = '';
   return { el, draw(dt, S, aim) {
     if ((tick += dt) < .05) return; tick = 0; const far = aim ? Math.hypot(aim.side, aim.out) : 0, R = N / 2 - 5, span = far > 4.5 ? 6 : 3.2, k = R / span, c = N / 2, dot = (x, y, r, f) => { g.fillStyle = f; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }; g.clearRect(0, 0, N, N); dot(c, c, R + 3, '#15181a'); dot(c, c, R, '#fff'); g.save(); g.beginPath(); g.arc(c, c, R, 0, 7); g.clip();
     g.strokeStyle = '#c3c8c9'; g.lineWidth = 1; for (let r = 1; r < span; r++) { g.beginPath(); g.arc(c, c, r * k, 0, 7); g.stroke(); } g.beginPath(); g.moveTo(c, 0); g.lineTo(c, N); g.moveTo(0, c); g.lineTo(N, c); g.stroke();
     const hx = c + S.swingSide * k, hy = c - S.swingOut * k; if (aim) { const tx = c + aim.side * k, ty = c - aim.out * k; g.strokeStyle = '#1d57cf'; g.lineWidth = 3; if (far < span) { g.save(); g.translate(tx, ty); g.strokeRect(-9, -9, 18, 18); g.restore(); } else { const a = Math.atan2(ty - c, tx - c), x = c + Math.cos(a) * (R - 6), y = c + Math.sin(a) * (R - 6); g.fillStyle = '#1d57cf'; g.beginPath(); g.moveTo(x + Math.cos(a) * 5, y + Math.sin(a) * 5); g.lineTo(x + Math.cos(a + 2.4) * 14, y + Math.sin(a + 2.4) * 14); g.lineTo(x + Math.cos(a - 2.4) * 14, y + Math.sin(a - 2.4) * 14); g.fill(); } }
     g.strokeStyle = '#15181a'; g.lineWidth = 2; g.beginPath(); g.moveTo(c, c); g.lineTo(hx, hy); g.stroke(); g.beginPath(); g.moveTo(c - 6, c); g.lineTo(c + 6, c); g.moveTo(c, c - 6); g.lineTo(c, c + 6); g.stroke(); const hot = S.swing > 1.6 ? '#d92b1c' : S.swing > .8 ? '#e8a800' : '#1a8a4c'; dot(hx, hy, 8, '#15181a'); dot(hx, hy, 6, hot); g.strokeStyle = hot; g.lineWidth = 2.5; g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx + S.swingVs * k * .7, hy - S.swingVo * k * .7); g.stroke(); g.restore();
-    const s = `Swing ${S.swing.toFixed(1)} m`; if (s !== txt) { txt = s; line.textContent = s; }
+    const s = isUS(sim) ? toUS(`Swing ${S.swing.toFixed(1)} m`) : `Swing ${S.swing.toFixed(1)} m`; if (s !== txt) { txt = s; line.textContent = s; }
   } };
 }
 export const CSS = `.tcs{width:132px;pointer-events:none;text-align:center}.tcs-c{width:132px;height:132px;display:block}.tcs-t{background:var(--ink);color:#fff;font:700 14px/1 var(--body);padding:5px 6px;border-radius:4px;margin-top:3px;font-variant-numeric:tabular-nums}
-.tcg{background:#fff;border:2px solid var(--ink);border-radius:5px;overflow:hidden;width:min(176px,40vw)}.tcg svg{display:block;width:100%}.tcg div{background:var(--ink);color:#fff;font:700 15px/1.15 var(--body);padding:6px 8px;text-align:center;min-height:30px}.tcg.ok div{background:var(--green)}.tcg.bad div{background:var(--red)}
+.tcg{background:#fff;border:2px solid var(--ink);border-radius:5px;overflow:hidden;width:min(176px,calc(38vw - 24px))}.tcg svg{display:block;width:100%}.tcg div{background:var(--ink);color:#fff;font:700 15px/1.15 var(--body);padding:6px 8px;text-align:center;min-height:30px}.tcg.ok div{background:var(--green)}.tcg.bad div{background:var(--red)}
 @media (orientation:landscape){.tcs,.tcs-c{width:116px}.tcs-c{height:116px}.tcg{width:158px}}`;

@@ -75,8 +75,8 @@ export const QC = [
       { type: 'choice', title: 'OR 6, west wall', text: 'The board is up. Medical gas and backing were never signed. The taper is waiting. What do you ask for?', options: [
         { t: 'Eli swears it was fine and has photos on his phone. Accept those', fx: { quality: -2, schedule: 1 }, say: 'Two photos, one of them of the wrong wall. He is not lying. He has done thirty walls this month.' },
         { t: 'Strip the whole wall so we can see everything', fx: { cost: -2, schedule: -2, quality: 1 }, say: 'You would see everything, including the data and power that were signed last week. Half the board came off for nothing.' },
-        { t: 'Hold the tape. Take off the sheets over the gas and the backing, inspect, sign, close', best: true, fx: { quality: 3, schedule: -1 }, say: 'Two sheets, one hour. The gas is fine. The boom backing is one stud too far left. That was worth an hour.' },
-        { t: 'Let it go. The pressure test will show if the gas leaks', fx: { quality: -3 }, say: 'It would show a leak. It would not show a boom hanging on backing that is not there.' } ] },
+        { t: 'Hold the tape. Take off the sheets over the gas and the backing, inspect, sign, close', best: true, fx: { quality: 3, schedule: -1 }, say: 'Two sheets, one hour. The gas is fine. The monitor arm backing is one stud too far left. That was worth an hour.' },
+        { t: 'Let it go. The pressure test will show if the gas leaks', fx: { quality: -3 }, say: 'It would show a leak. It would not show a monitor arm hanging on backing that is not there.' } ] },
       { type: 'use', interact: 'l3-itp', text: 'See a hold point that worked, Level 3' },
       { type: 'quiz', text: 'Two questions about the plan', ids: ['q-qc-hold', 'q-qc-witness'] },
     ],
@@ -108,9 +108,9 @@ export const QC = [
     },
   },
   {
-    id: 'qc-3-pre-pour', order: 3, title: 'Before five on Thursday', time: '08:00', giver: 'form-luis', minutes: 12,
+    id: 'qc-3-pre-pour', order: 3, title: 'Before five on Thursday', time: '08:00', giver: 'form-luis', minutes: 16,
     brief: 'Pour 14 is 210 cubic metres of concrete on Thursday at 05:00. After that nobody will ever see the steel again. Five lines on the sheet are still open.',
-    learn: ['process-pre-pour', 'trade-rebar', 'trade-concrete'], kpi: { quality: 4 },
+    learn: ['process-pre-pour', 'trade-rebar', 'trade-concrete', 'process-concrete-testing'], kpi: { quality: 4 },
     steps: [
       { type: 'talk', npc: 'form-luis', dialogue: 'ms-q3-luis', text: 'Find Luis on the Level 6 deck' },
       { type: 'use', interact: 'l6-itp', text: 'Read the pre-pour sign-off sheet' },
@@ -126,8 +126,9 @@ export const QC = [
       { type: 'talk', npc: 'struct-wes', dialogue: 'ms-q3-wes', text: 'Catch Wes on Level 5' },
       { type: 'app', app: 'field', task: 'pour-plan', text: 'Plan the pour and run it' },
       { type: 'quiz', text: 'Two questions before the pump starts', ids: ['q-qc-chairs', 'q-qc-prepour'] },
+      { type: 'machine', machine: 'concrete-test', task: 'test-truck', text: 'Thursday, half past six. Truck 7: test it and decide', hint: 'The test table stands beside the pump, south of the tower. Ticket, slump, air, temperature. Then you say yes or no.' },
     ],
-    debrief: 'Concrete is the only inspector that cannot be asked to come back. So the work happens before: read the sheet, learn what the drawing asks for, then walk the mat and look for what is different from the row beside it.\n\nA strong coordinator sorts what they find. Chairs, cover and short laps are repairs the crew can do today, with you looking at them again afterwards. A congested joint is the engineer\'s decision, so he gets photos and numbers now, not a question tomorrow.\n\nAnd you hold a joint, not a pour. Calling the whole thing off is a real option, but it has a time: Wednesday noon, when the plant needs to know.',
+    debrief: ({ steps = [] } = {}) => { const truck = steps.find((s) => s?.type === 'machine')?.score; return 'Concrete is the only inspector that cannot be asked to come back. So the work happens before: read the sheet, learn what the drawing asks for, then walk the mat and look for what is different from the row beside it.\n\nA strong coordinator sorts what they find. Chairs, cover and short laps are repairs the crew can do today, with you looking at them again afterwards. A congested joint is the engineer\'s decision, so he gets photos and numbers now, not a question tomorrow.\n\nAnd you hold a joint, not a pour. Calling the whole thing off is a real option, but it has a time: Wednesday noon, when the plant needs to know.\n\n' + (truck != null && truck < 85 ? 'Do truck 7 once more. A load that is too wet, too old or the wrong mix stays in the floor for fifty years, and no test afterwards takes it out again. The ticket says what it should be, the cone and the meters say what it is. If the two do not agree, the truck goes back, however loud the pump gets.' : 'Then truck 7: ticket, slump, air, temperature, and only then a decision. The ticket says what it should be, the cone and the meters say what it is. If the two do not agree, the truck goes back, however loud the pump gets.'); },
     talk: {
       'ms-q3-luis': {
         a: ['Thursday, five in the morning, 210 cubes. If I do not have signatures by Wednesday noon I call the plant and cancel. So. What are you going to cost me?',
@@ -238,7 +239,7 @@ export const QC = [
       { type: 'app', app: 'drawings', task: 'read-plan', text: 'Answer the crew from the drawing set' },
       { type: 'quiz', text: 'Two questions while the wall is open', ids: ['q-qc-inwall', 'q-qc-pressure'] },
     ],
-    debrief: 'For about ninety minutes that wall was an open book. A missing piece of plywood was a ten minute job. Behind board, tile and paint it is a week and an argument about who pays.\n\nYou read the wall against the drawing and the mock-up, not against "looks fine". You read a gauge that had dropped and did not accept the weather as an answer, because a damp patch on the slab does not come from the weather.\n\nThe hard part was Raj and Tasha. Board early is a planning failure, so you did not punish it. You asked for the sheets that mattered and brought everybody to one wall at one time. That keeps the hold point alive: people respect it when it does not cost them a day.',
+    debrief: 'For about ninety minutes that wall was an open book. A missing piece of plywood was a ten minute job. Behind board, tile and paint it is a week and an argument about who pays.\n\nRead the wall against the drawing and the mock-up, not against "looks fine". When a gauge has dropped, do not take the weather for an answer. A damp patch on the slab does not come from the weather.\n\nThe hard part is Raj and Tasha. Board early is a planning failure, so punishing it changes nothing, and four emails that say "our part is fine" change nothing either. A strong coordinator asks for the sheets that matter and brings everybody to one wall at one time. That keeps the hold point alive: people respect it when it does not cost them a day.',
     talk: {
       'ms-q5-tasha': {
         a: ['My boarders start in 3-106 at ten. Twenty-four sheets on the floor. If you are going to make me cry, do it now.',
@@ -296,7 +297,7 @@ export const QC = [
         { t: 'Put a drip pan above the new tile', fx: { quality: -2 }, say: 'Now you own a hidden pan of standing water in an emergency department.' } ] },
       { type: 'quiz', text: 'Two questions, looking up', ids: ['q-qc-ceiling', 'q-qc-access'] },
     ],
-    debrief: 'A ceiling hides more expensive decisions than any other surface in a hospital. Once it is shut, a missing seal, a buried valve or a slow leak belongs to the owner until something goes wrong.\n\nA strong coordinator asks two questions of everything above the grid. Is it right? And can somebody reach it in ten years, on a ladder, with a patient next door?\n\nThen comes the skill nobody teaches: releasing work in pieces. Everybody around you had a fair reason to want it closed. You gave them thirty-two metres and held two bays, with a name and a time on each. And the stained tile was never about the tile. Water in a hospital ceiling grows things.',
+    debrief: 'A ceiling hides more expensive decisions than any other surface in a hospital. Once it is shut, a missing seal, a buried valve or a slow leak belongs to the owner until something goes wrong.\n\nA strong coordinator asks two questions of everything above the grid. Is it right? And can somebody reach it in ten years, on a ladder, with a patient next door?\n\nThen comes the skill nobody teaches: releasing work in pieces. Everybody here has a fair reason to want it closed. Close thirty-two metres and hold two bays, with a name and a time on each, and they can all work. And the stained tile was never about the tile. Water in a hospital ceiling grows things.',
     stage: [{ from: 1, who: { 'mill-saoirse': [26.6, 0, 11.4, -90, 'idle'] } }],
     talk: {
       'ms-q6-saoirse': {
@@ -314,7 +315,7 @@ export const QC = [
           ['Which rooms do you need closed first?', 'first', best({ schedule: 1, team: 1 })],
           ['You will have to wait until the ceiling is done.', 'wait', fx({ schedule: -1 })]],
         close: ['Lovely. And the damper I have to turn is above that tile, with no access door. Close it and I need Colt to open it again.', ['Then tell me what you need closed, and what you need to reach.', 'first', fx({ quality: 1 })]],
-        wait: ['I am good at waiting. Commissioning is not. It starts on 5 April with or without me.', ['Then let us sort it. Which rooms first?', 'first', fx({ team: 1 })]],
+        wait: ['I am good at waiting. Commissioning is not. It starts on 20 April with or without me.', ['Then let us sort it. Which rooms first?', 'first', fx({ team: 1 })]],
         first: ['The trauma room and the four bays beside it. And I have to reach nine dampers afterwards. Three of them have no access door above the ceiling that is going in.',
           ['Mark those three on the tile. They get a door before the tile goes in.', 'door', best({ quality: 2 })],
           ['Can you not reach through the next tile?', 'reach']],
@@ -388,7 +389,7 @@ export const QC = [
   },
   {
     id: 'qc-8-level-one', order: 8, title: 'Room by room', time: '07:15', giver: 'qc-lena', minutes: 12,
-    brief: 'The owner takes over Level 1 on 27 November. Walk it like a patient, a nurse and a cleaner. Then decide what to say about the list.',
+    brief: 'Ruth walks Level 1 with us on 9 December. It is not a handover. Every item we find now is one she does not find next autumn. Walk it like a patient, a nurse and a cleaner, then decide what to say about the list.',
     learn: ['process-punch-list', 'process-occupancy'], kpi: { quality: 4, team: 1 },
     steps: [
       { type: 'talk', npc: 'qc-lena', dialogue: 'ms-q8-lena', text: 'Start the walk with Lena' },
@@ -403,9 +404,9 @@ export const QC = [
         { t: 'Send all 79 in room order and let her read', fx: { quality: 1 }, say: 'Complete and honest. The oxygen outlet is number 47, between a scuffed base and a missing screw cap.' },
         { t: 'All 79. The four holds on top, each with an owner and a date. We call her before she opens it', best: true, fx: { quality: 3, team: 2 }, say: 'Ruth reads the first page while you are on the phone. "Four things that matter and seventy-five that get done. Fine. See you Friday."' },
         { t: 'Wait until we are under fifty', fx: { quality: -1, schedule: -2 }, say: 'She asked for four o\'clock. A list that is late sounds longer than a list that is long.' } ] },
-      { type: 'quiz', text: 'Two questions before turnover', ids: ['q-qc-item', 'q-qc-substantial'] },
+      { type: 'quiz', text: 'Two questions before Ruth walks the floor', ids: ['q-qc-item', 'q-qc-substantial'] },
     ],
-    debrief: 'A deficiency walk is looking with somebody else\'s eyes. A patient sees the ceiling. A cleaner sees the seam. A nurse reaches for oxygen without looking. Each one finds things a builder walks past.\n\nAn item is worth writing when a stranger could fix it: room, wall, what, which trade, by when. "Touch up as required" is a wish.\n\nAnd a list is not a verdict. Substantial completion means the owner can use the floor for what it was built for, with the rest small and written down. An unsealed fire wall, swapped gas outlets or a gap in the lead are not small, however tidy the room looks. Put them on top, say them out loud, and the other 75 become ordinary work.',
+    debrief: 'A deficiency walk is looking with somebody else\'s eyes. A patient sees the ceiling. A cleaner sees the seam. A nurse reaches for oxygen without looking. Each one finds things a builder walks past.\n\nAn item is worth writing when a stranger could fix it: room, wall, what, which trade, by when. "Touch up as required" is a wish.\n\nAnd a list is not a verdict. Substantial completion means the owner can use the floor for what it was built for, with the rest small and written down. Level 1 is still about a year away from that, and that is why this walk is cheap. An unsealed fire wall, swapped gas outlets or a gap in the lead are not small, however tidy the room looks. Put them on top, say them out loud, and the other 75 become ordinary work.',
     stage: [{ from: 1, who: { 'qc-lena': [39.8, 0, 21.6, 0, 'tablet'], 'arch-tomas': [36.9, 0, 11.4, 0, 'point'] } }],
     talk: {
       'ms-q8-lena': {

@@ -7,10 +7,10 @@ export function createHoistTasks(sim, hoist) {
   const S = hoist.S, V = new THREE.Vector3(), run = () => sim.machines.impl, radio = (who, text, o) => run()?.radio?.(who, text, o), cap = (s) => s[0].toUpperCase() + s.slice(1); let from = null, start = 'l1', T = null;
   const view = (c, x, y, z, yaw, pitch) => { c.position.set(x, y, z); c.rotation.set(pitch, yaw, 0); }, aim = (c, x, y, z, tx, ty, tz) => { c.position.set(x, y, z); c.lookAt(V.set(tx, ty, tz)); };
   const cameras = [
-    { id: 'cab', label: 'Lever', get: (c) => view(c, CAR.x + .5, hoist.car.position.y + 1.62, CAR.z + .75, .62, -.12) },
-    { id: 'sill', label: 'Sill', get: (c) => view(c, CAR.x - .1, hoist.car.position.y + 1.6, CAR.z + .5, 0, -.5) },
-    { id: 'out', label: 'Over the site', get: (c) => view(c, CAR.x + .2, hoist.car.position.y + 1.75, CAR.z + 1.75, Math.PI * .93, -.16) },
-    { id: 'yard', label: 'From the yard', get: (c) => { const y = hoist.car.position.y; aim(c, 8.5, 2.2 + y * .8, 53 + y * .15, 16.5, y * .92 + 1.4, 37); } },
+    { id: 'cab', label: 'Lever', get: (c) => view(c, CAR.x + 1.25, hoist.car.position.y + 1.62, CAR.z + .42, 1.0, -.12) },
+    { id: 'sill', label: 'Sill', get: (c) => view(c, CAR.x - .78, hoist.car.position.y + 1.6, CAR.z + .6, 0, -.68) },
+    { id: 'out', label: 'Over the site', get: (c) => view(c, CAR.x + .2, hoist.car.position.y + 1.75, CAR.z + 1.95, Math.PI * .93, -.16) },
+    { id: 'yard', label: 'From the yard', get: (c) => { const y = hoist.car.position.y; aim(c, 9.5, 4.4 + y * .75, 52 + y * .15, 17, y * .92 + 1.4, 37); } },
     { id: 'mast', label: 'Up the mast', get: (c) => aim(c, 13.4, .9, 45.6, 17.1, 13.4, 36.7) },
     { id: 'board', label: 'Run sheet', get: (c) => aim(c, 12.35, 1.42, 38.3, 12.35, 1.38, 37.1) },
     { id: 'level4', label: 'Level 4 gate', get: (c) => aim(c, 14.6, Y('l4') + 2.4, 42.6, 17.1, Y('l4') + .95, 36.6) },
@@ -24,7 +24,7 @@ export function createHoistTasks(sim, hoist) {
 
   // ---- 1. the morning run sheet ------------------------------------------------------------
   const planTask = { id: 'hoist-plan', title: 'Plan the 06:45 rush', brief: 'Fourteen crews and loads want the hoist between 06:45 and 09:00. It does about ten people runs or five material runs an hour. Decide who rides, who walks and who waits.', camera: 'board',
-    tips: ['People first, highest floors first.', 'Ask what stops if this load is late. If the answer is nothing, it waits until after nine.', 'Read the size as well as the weight. The car is 2.8 m long inside.'],
+    tips: ['People first, highest floors first.', 'Ask what stops if this load is late. If the answer is nothing, it waits until after nine.', 'Read the size as well as the weight. The car is 4.0 m long and 1.5 m wide inside.'],
     start() { T = { kind: 'plan', plan: { order: [], way: {}, split: false }, result: null, open: null }; setTimeout(sheet, 500); }, stop() { T?.open?.close?.(); T = null; },
     check() { if (T?.kind !== 'plan') return null; const n = T.plan.order.length + Object.keys(T.plan.way).length, r = T.result; if (!r) return { done: false, progress: n / REQUESTS.length * .95, text: n ? `${n} of ${REQUESTS.length} answered. Open the run sheet to go on.` : 'Open the run sheet and answer every request.' }; return { done: true, progress: 1, score: r.score, notes: r.notes.slice(0, 9), text: r.score >= 85 ? 'Ray reads it twice, says nothing, and pins it over the old one. That is praise.' : r.score >= 60 ? 'It works, with a few people standing at the gate who should not be.' : 'At 07:40 there are thirty people in the line and Ray is walking over.' }; } };
   function sheet() { if (T?.kind !== 'plan' || T.result || sim.ui.modalCount) return; T.open = hoist.ui.planner(T.plan, (r) => { if (T) T.result = r; sim.score?.learn?.('machine-material-hoist'); sim.score?.learn?.('trade-hoist'); }); }
@@ -65,7 +65,7 @@ export function createHoistTasks(sim, hoist) {
   return {
     id: 'material-hoist', name: 'Material hoist', kind: 'hoist', topic: 'machine-material-hoist', icon: 'up', foreman: 'Dolores', enterText: 'Dolores hands you the lever', r: 1.4, seatLabel: 'Take the lever',
     blurb: `Rack and pinion car on the south face. ${RATED.toLocaleString('en-CA')} kg or 20 persons, ${Math.round(Y('l6') - Y('l1'))} m of travel, and it does not move while any gate is open.`,
-    seat: () => (S.at ? V2.set(CAR.x + .7, S.y + 1.2, CAR.z + .5) : null), cameras, controls: { left: 'Lever', hints: { left: { up: 'Up', down: 'Down' } } },
+    seat: () => (S.at ? V2.set(CAR.x + 1.3, S.y + 1.2, CAR.z + .2) : null), cameras, controls: { left: 'Lever', hints: { left: { up: 'Up', down: 'Down' } } },
     buttons: [{ id: 'gates', icon: 'hand', key: 'use', label: () => (S.phase === 'open' ? 'Shut the gates' : 'Open the gates'), press: gates, warn: () => S.phase === 'open' && Math.abs(S.lever) > .1 }, { id: 'sheet', icon: 'list', label: 'Open the run sheet', when: () => T?.kind === 'plan', press: sheet }, { id: 'meter', icon: 'gauge', label: 'Open the controller', when: () => T?.kind === 'fault' && T.stage === 1, press: meter }, { id: 'estop', icon: 'x', label: () => (S.estop ? 'Pull stop out' : 'Emergency stop'), active: () => S.estop, warn: () => S.estop, press: () => { S.estop = !S.estop; if (S.estop) S.v = 0; hoist.sound('clank'); } }],
     enter() { from = S.aboard ? 'car' : 'ground'; if (from === 'ground' && S.at !== 'l1') hoist.reset('l1'); start = S.at; hoist.clearRiders?.(); S.manual = true; S.queue.length = 0; if (S.phase !== 'open') S.phase = S.at ? 'closed' : 'run'; },
     exit() { S.manual = false; S.lever = 0; S.estop = false; S.dead = ''; S.boarding = 0; const same = from === 'ground' && S.at === start; if (S.at && Math.abs(S.y - Y(S.at)) < .005) { S.phase = 'open'; S.v = 0; sim.facade?.setGate?.(S.at, true); } else hoist.reset(hoist.near()); return same ? null : [CAR.x - .5, S.y + .04, CAR.z - .1, 0]; },

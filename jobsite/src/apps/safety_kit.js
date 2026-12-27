@@ -49,7 +49,7 @@ export function createKit(sim) {
       if (done) return; done = true; box.classList.add('locked');
       btns.forEach((b, j) => { const p = options[j].pts; if (j === i) { b.classList.add(p >= .8 ? 'is-good' : p > 0 ? 'is-part' : 'is-bad'); b.setAttribute('aria-checked', 'true'); b.lastChild.append(mark(p >= .5)); } else if (p >= 1 && o.pts < 1) { b.classList.add('is-missed'); b.lastChild.append(mark(true)); } else b.classList.add('is-off'); });
       reply.append(h('p', { class: o.pts >= .8 ? 'good' : o.pts > 0 ? 'part' : 'bad' }, o.say)); if (o.pts < 1) { const best = options.find((x) => x.pts >= 1); if (best?.say && best !== o) reply.append(h('p', { class: 'missed' }, best.short || best.say)); }
-      onPick?.(o, i); requestAnimationFrame(() => reply.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+      onPick?.(o, i); requestAnimationFrame(() => { const end = box.querySelector('.sf-verdict') || (box.nextElementSibling?.matches('.sf-verdict') && box.nextElementSibling); (end || reply).scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }); // after the last question the marker's note counts
     } }, h('i', { class: 'sf-dot' }), h('span', null, o.t), h('span', { class: 'sf-margin' })));
     const box = h('div', { class: 'sf-decide' }, who && h('div', { class: 'sf-who' }, who), q && h('p', { class: 'sf-q' }, q), h('div', { class: 'sf-pick' }, btns.map((b) => h('div', { class: 'sf-row' }, b))), reply);
     return { el: box };
@@ -97,7 +97,7 @@ export function createKit(sim) {
 
   // Run a task: steps are factories called on entry with ctx, so later steps can depend on earlier answers.
   function run(host, task, { onExit, onDone, setTitle }) {
-    const ctx = { state: {}, log: [], sim, kit, timers: [] }; let i = -1, cur = null, phase = 'work', dead = false;
+    const ctx = { state: {}, log: [], sim, kit, timers: [] }; let i = -1, cur = null, phase = 'work', dead = false, onward = null;
     const ticks = h('ol', { class: 'sf-ticks', 'aria-label': 'Progress' }, task.steps.map((s, k) => h('li', { title: s.title }, h('span', null, k + 1))));
     const headText = h('div', { class: 'sf-steptitle' }); const hint = h('div', { class: 'sf-hint' }); const btn = h('button', { type: 'button', class: 'btn btn-primary sf-go', data: { go: '1' } }, 'Check');
     const main = h('div', { class: 'sf-main' }); const inner = h('div', { class: 'sf-inner' }); main.append(inner);
@@ -105,6 +105,9 @@ export function createKit(sim) {
     const clean = () => { ctx.timers.forEach(clearInterval); ctx.timers.length = 0; };
     ctx.every = (ms, fn) => { const t = setInterval(fn, ms); ctx.timers.push(t); return () => clearInterval(t); };
     ctx.ready = (ok, text) => { if (phase !== 'work') return; btn.disabled = !ok; hint.textContent = text ?? ''; };
+    // Several questions in one step: after an answer the footer button leads on to the next one, so the way on is always in the same place.
+    ctx.goOn = (text, fn, label = 'Next') => { if (phase !== 'work') return; onward = fn; btn.disabled = false; btn.replaceChildren(label); hint.textContent = text; };
+    const further = () => { const fn = onward; onward = null; btn.disabled = true; btn.replaceChildren(cur.cta || 'Check'); fn(); const q = innerHeight <= 500 && innerWidth < 760 && [...main.querySelectorAll('.sf-decide')].at(-1); if (q) q.scrollIntoView({ block: 'start' }); else main.scrollTop = 0; };
     // result: {pts, max, title, note} -> prints the marker's note and turns the button into Next
     ctx.finish = (r) => {
       if (phase !== 'work' || dead) return; phase = 'done'; clean(); inner.classList.remove('pin'); ctx.log.push({ step: task.steps[i].title, pts: r.pts, max: r.max, note: r.line || r.title });
@@ -114,12 +117,12 @@ export function createKit(sim) {
       if (r.into) requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest', behavior: 'smooth' })); else main.scrollTop = 0; // marked work reads from the top
     };
     const enter = () => {
-      phase = 'work'; clean(); const f = task.steps[i]; headText.textContent = f.title; [...ticks.children].forEach((t, k) => t.setAttribute('aria-current', k === i ? 'step' : 'false'));
+      phase = 'work'; onward = null; clean(); const f = task.steps[i]; headText.textContent = f.title; [...ticks.children].forEach((t, k) => t.setAttribute('aria-current', k === i ? 'step' : 'false'));
       btn.className = 'btn btn-primary sf-go'; btn.disabled = false; btn.style.display = ''; inner.replaceChildren(); main.scrollTop = 0; hint.textContent = '';
       cur = f.make(ctx); btn.replaceChildren(cur.cta || 'Check'); inner.append(...[h('div', { class: 'sf-lead' }, (Array.isArray(cur.lead) ? cur.lead : [cur.lead]).filter(Boolean).map((t) => t.nodeType ? t : h('p', null, t))), ...[].concat(cur.body)].filter(Boolean));
       inner.classList.toggle('has-scene', !!cur.scene); inner.classList.toggle('pin', !!cur.pin);
       const right = cur.scene && inner.querySelector('.sf-right'), lead = inner.querySelector('.sf-lead'); if (right && lead.childNodes.length) right.prepend(lead); // the drawing comes first, the words beside or below it
-      btn.onclick = () => { if (phase !== 'work') return; const r = cur.check?.(); if (r) ctx.finish(r); }; cur.start?.();
+      btn.onclick = () => { if (phase !== 'work') return; if (onward) return further(); const r = cur.check?.(); if (r) ctx.finish(r); }; cur.start?.();
     };
     const next = () => { i++; if (i >= task.steps.length) finish(); else enter(); };
     const finish = () => {

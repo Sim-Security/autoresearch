@@ -50,7 +50,8 @@ export function addFlagger(sim, api, H) {
   sim.machines.add({
     id: 'flagger', name: 'Flagger, gate B', kind: 'traffic control', topic: 'safety-traffic', icon: 'stop', seatLabel: 'Take over as flagger', enterText: 'Taking the paddle', foreman: 'Priscilla',
     blurb: 'You run the painted crossing before gate B. Trucks obey the paddle. People on foot wait for your hand. Never let both go at once, and never stand in the road.',
-    seat: () => off.set(66.7, G + 1.2, 61.3), r: 2.4, inspection: KITLIST, controls: { left: null, right: null },
+    seat: () => off.set(66.7, G + 1.2, 61.3), r: 2.4, inspection: KITLIST, walkWords: { title: 'Check your gear', name: 'Gear check', todo: 'Five things before you step out to the road', tag: 'Not good', ask: 'Who checked your gear this morning?', skipped: 'Took the paddle without checking the gear', ready: 'Ready for the road',
+      miss: (n) => `You went out with ${n === 1 ? 'one thing' : 'two things'} wrong. Priscilla saw it before the first truck did. Your name is on the card.`, caught: 'It took 12 minutes to put right. The trucks waited, and that is all they lost.', cried: 'There was nothing wrong with it. Asking costs a minute.', fine: 'All good today, and now you know it instead of hoping it.' }, controls: { left: null, right: null },
     buttons: [
       { id: 'paddle', key: 'use', icon: 'stop', label: () => (api.paddle === 'slow' ? 'Turn to STOP' : 'Turn to SLOW'), active: () => api.paddle === 'slow', press() { api.paddle = api.paddle === 'slow' ? 'stop' : 'slow'; if (S) S.flips++; sim.audio.play('click'); } },
       { id: 'people', key: 'jump', icon: 'walk', label: () => (api.cross ? 'Hold people' : 'Let people cross'), active: () => !!api.cross, press() { api.cross = !api.cross; sim.audio.play(api.cross ? 'click' : 'shout', { volume: .5 }); } },

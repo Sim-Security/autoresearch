@@ -1,4 +1,4 @@
-// The Riverbend schedule: 190 activities, planned from award to substantial completion and statused to the data date.
+// The Riverbend schedule: 192 activities, planned from award to substantial completion and statused to the data date.
 // Pure data plus small helpers. Dates, money and names follow docs/PROJECT_BIBLE.md. Tests in tests/cpm.test.mjs pin the story dates.
 import { TRADES } from '../../config.js';
 import { schedule, makeBaseline, calendarOf, dayNum } from './cpm.js';
@@ -148,7 +148,7 @@ EN-410 | Roof parapets, curbs and drains | 10 | roofing | roof | roofing | roofi
 EN-420 | Roof vapour barrier, insulation and membrane | 27 | roofing | roof | roofing | 12 | 980 | EN-410
 EN-430 | Roof flashings and penetrations | 13 | roofing | roof | roofing | 8 | 260 | EN-420
 EN-440 | Roof flood test and repairs | 4 | roofing | roof | inspection | roofing 4, consultant 1 | 25 | EN-430
-EN-450 | Enclosure inspection and sign-off | 3 | consultant | all | inspection | 3 | 15 | EN-440, EN-240, EN-610
+EN-450 | Enclosure inspection and sign-off | 3 | consultant | all | inspection | 3 | 15 | EN-440, EN-240, EN-610, L1-93
 EN-510 | Remove hoist and close the hoist bay | 18 wx | hoist | all | hoist | hoist 6, curtain-wall 8 | 420 | EL-030
 EN-610 | Link bridge steel, deck, glazing and roof | 95 wx | structural-steel | l2 | link-bridge | structural-steel 4, curtain-wall 5 | 1420 | ST-L3-20
 EN-620 | Break through to the hospital under infection control | 15 | labour | l2 | finishes | labour 5, drywall 4, doors 2 | 210 | EN-610, L2-70
@@ -178,7 +178,8 @@ L1-50 | Ceilings, flooring, millwork and doors, L1 | 52 | ceilings | l1 | finish
 L1-60 | Devices, fixtures and deficiency walk, L1 | 26 | electrical | l1 | equipment | electrical 6, plumbing 3, low-voltage 4 | 1390 | L1-50
 L1-90 | MRI room: RF shield, chilled water and floor | 30 | medical-equipment | l1 | equipment | medical-equipment 4, pipefitting 3, electrical 2 | 860 | L1-40
 L1-92 | Rig MRI magnet through the east wall opening | 1 | medical-equipment | l1 | equipment | medical-equipment 5, crane-rigging 5 | 95 | PC-520, L1-90
-L1-94 | Close the wall, install and calibrate MRI | 44 | medical-equipment | l1 | equipment | medical-equipment 4, masonry 3 | 640 | MS-080, MS-060
+L1-93 | Close the east wall behind the magnet | 8 | masonry | l1 | envelope | masonry 3, curtain-wall 4 | 70 | MS-080
+L1-94 | Install and calibrate MRI | 36 | medical-equipment | l1 | equipment | medical-equipment 4, electrical 2 | 570 | L1-93, MS-060
 # RB.IN.L2
 L2-10 | Strip, layout and overhead rough-in, L2 | 44 | hvac | l2 | overhead-rough | hvac 12, pipefitting 7, plumbing 5, electrical 8, sprinkler 3 | 3250 | ST-L3-20, L1-10
 L2-20 | Frame walls and in-wall rough-in, L2 | 40 | steel-studs | l2 | framing | steel-studs 10, plumbing 5, electrical 7, medical-gas 4 | 2280 | L2-10, L1-20
@@ -249,8 +250,8 @@ EL-050 | Finish, adjust, test and inspect cars 3 to 6 | 40 | elevators | all | e
 CX-010 | Commissioning plan, checklists and test scripts | 90 | commissioning | all | commissioning | 2 | 190 | PC-060
 CX-015 | Set roof AHU-3 and AHU-4 and connect duct | 24 | hvac | roof | roof-plant | hvac 8, electrical 3, crane-rigging 3 | 420 | PC-230, EN-410, L6-10
 CX-020 | Start air handlers on permanent power and run in | 13 | hvac | all | startup | hvac 6, commissioning 3, controls 3 | 150 | MS-060, B1-090, B1-100, CX-010, CX-015
-CX-030 | Heating and chilled water functional tests | 20 | commissioning | b1 | commissioning | commissioning 3, controls 3, pipefitting 2 | 170 | MS-070, B1-050
-CX-040 | Fire alarm and smoke control verification | 14 | electrical | all | commissioning | electrical 4, controls 2, sprinkler 2 | 160 | L6-90, MS-090
+CX-030 | Heating and chilled water functional tests | 20 | commissioning | b1 | commissioning | commissioning 3, controls 3, pipefitting 2 | 170 | MS-070, B1-090
+CX-040 | Fire alarm and smoke control verification | 14 | electrical | all | commissioning | electrical 4, controls 2, sprinkler 2 | 160 | L6-90, MS-090, B1-050
 CX-050 | Air system and room pressure functional tests | 15 | commissioning | all | commissioning | commissioning 4, controls 3, hvac 3 | 210 | L6-95, CX-030, L2-70, SW-090
 CX-060 | Medical gas verification by independent verifier | 10 | medical-gas | all | commissioning | medical-gas 3, commissioning 1 | 85 | L6-90, B1-070, L2-55
 CX-070 | Nurse call, security and network acceptance | 14 | low-voltage | all | commissioning | low-voltage 5 | 130 | L6-90, L1-60
@@ -259,7 +260,8 @@ CX-090 | Operating manuals, record drawings and staff training | 30 | gc | all |
 CX-100 | Authority inspections and occupancy permit | 9 | consultant | all | inspection | consultant 3, gc 3 | 60 | CX-080, EN-620
 CX-110 | Deficiency review and correction | 19 | gc | all | closeout | gc 4, labour 8, painting 4, drywall 3 | 380 | CX-100, L1-60
 CX-120 | Terminal clean and air sampling | 8 | labour | all | closeout | 14 | 190 | CX-110
-CX-200 | Site management and general conditions | loe | gc | all | closeout | 22 | 16500 | MS-020 SS, MS-100 FF
+CX-200 | Site management and general conditions | loe | gc | all | closeout | 22 | 16080 | MS-020 SS, MS-100 FF
+CX-210 | Temporary heat and dehumidifiers for finishes, L1 to L3 | loe | hvac | l1+l2+l3 | startup | | 420 | L1-50 SS, CX-020 FF
 `;
 // Progress to the data date from the daily reports: id: [actual start, actual finish] or [actual start, working days left].
 const STATUS = {
@@ -284,13 +286,13 @@ const STATUS = {
   'L2-40': ['2026-08-14', '2026-09-22'], 'L2-50': ['2026-09-23', 33], 'L2-55': ['2026-09-23', 15], 'L3-10': ['2026-06-04', '2026-06-22'], 'L3-20': ['2026-06-23', '2026-08-17'],
   'L3-30': ['2026-08-18', 6], 'L3-40': ['2026-08-28', 11], 'L4-10': ['2026-08-21', '2026-09-09'], 'L4-20': ['2026-09-10', 23], 'L5-10': ['2026-10-05', 11],
   'SW-010': ['2026-03-12', '2026-05-01'], 'SW-020': ['2026-08-11', '2026-08-27'], 'SW-030': ['2026-08-28', '2026-09-18'], 'SW-040': ['2026-09-21', '2026-10-02'], 'SW-050': ['2026-10-05', 27],
-  'CX-010': ['2026-02-06', '2026-07-03'], 'CX-200': ['2025-03-03', null], 'L3-60': ['2026-10-01', 33],
+  'CX-010': ['2026-02-06', '2026-07-03'], 'CX-200': ['2025-03-03', null], 'CX-210': ['2026-08-17', null], 'L3-60': ['2026-10-01', 33],
 };
 /** One-line background for the activities people ask about. */
 export const NOTES = {
-  'PC-120': 'PO-0117. The factory has moved the ship date twice, five weeks in total. It is not critical yet, but there is almost no float left before the contract date.', 'PC-330': 'Three weeks late from the fabricator. Units for Level 4 and Level 5 are now due on site in mid October.', 'EN-310': 'Rain cover for Level 3 while the Level 4 curtain wall is missing. Board on Level 3 should wait for it.',
+  'PC-120': 'PO-0117. The factory has moved the ship date twice, five weeks in total. It is already 5 calendar days late against the contract date. It is not on the longest path, which is 11 working days late, so 8 working days separate the two.', 'PC-330': 'Three weeks late from the fabricator. Units for Level 4 and Level 5 are now due on site in mid October.', 'EN-310': 'Rain cover for Level 3 while the Level 4 curtain wall is missing. Board on Level 3 should wait for it.',
   'ST-L6-50': 'Pour 14: 210 m3, 05:00 start on Thursday 8 October. Needs the pre-pour sign-offs, the pump and a weather window.', 'ST-L6-40': 'Formwork, rebar, embeds, sleeves and post-pour shoring plan all signed before the first truck.', 'L3-60': 'The crew started the south rooms on 1 October before the in-wall inspections were closed and before the cover on Level 4 was finished. That is out-of-sequence work.',
-  'L1-92': 'The delivery slot is fixed with the vendor, so this start date is a real outside constraint. The east wall stays open until the magnet is in.', 'B1-150': 'The bus riser has to be dry before it can be energised, which is why power waits for the building to be enclosed.', 'CX-020': 'Permanent power turns into conditioned air here. Ceilings, flooring and millwork on Levels 4 to 6 wait for it.', 'L4-20': 'Duct, a 200 mm drain and cable tray want the same ceiling space. See RFI-0412.', 'CX-080': 'The building is taken off normal power on purpose to prove that every system comes back in the right order.', 'EN-420': 'Winter roofing. The plan holds only if the deck is dry and the wind stays within the membrane limits.',
+  'L1-92': 'The delivery slot is fixed with the vendor, so this start date is a real outside constraint. The east wall stays open until the magnet is in.', 'L1-93': 'The hole the magnet came through. Until it is shut and sealed the building is not enclosed, so the enclosure sign-off waits for it.', 'L1-50': 'Finished before the building has its own air. The floor is dry under the slabs above and runs on temporary heat and dehumidifiers, CX-210. Temperature and humidity are logged every day, and the ceiling, flooring and millwork suppliers have accepted that in writing.', 'L2-50': 'Closed in under Level 3 and on temporary air, CX-210. The boom and ceiling suppliers get the humidity log every week. If the log goes out of range, the ceiling crew stops.', 'L3-80': 'This one runs through the winter before the air handlers start. It holds only with the temporary heat and dehumidifiers of CX-210, a daily log, and the suppliers’ written acceptance. Without them the tiles and cabinets take up water and move.', 'CX-210': 'Stands in for the building’s own air on Levels 1 to 3 until the air handlers run on permanent power. Levels 4 to 6 wait for the real thing.', 'B1-150': 'The bus riser has to be dry before it can be energised, which is why power waits for the building to be enclosed.', 'CX-020': 'Permanent power turns into conditioned air here. Ceilings, flooring and millwork on Levels 4 to 6 wait for it.', 'L4-20': 'Duct, a 200 mm drain and cable tray want the same ceiling space. See RFI-0412.', 'CX-080': 'The building is taken off normal power on purpose to prove that every system comes back in the right order.', 'EN-420': 'Winter roofing. The plan holds only if the deck is dry and the wind stays within the membrane limits.',
 };
 
 const LINK = /^(\S+)(?: (FS|SS|FF|SF)([+-]\d+)?)?$/;

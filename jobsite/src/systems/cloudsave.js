@@ -85,7 +85,8 @@ function firstConfirmed(ref, onLater, onDead) {
 }
 
 // Read once at import time, before any module can touch the save and refresh its date.
-const atStart = typeof localStorage === 'undefined' ? null : (() => { const s = readJSON(LOCAL); return isSave(s) ? s : null; })();
+// With site data blocked, merely naming localStorage throws, typeof included. Only the guarded readers above may touch it
+const atStart = (() => { const s = readJSON(LOCAL); return isSave(s) ? s : null; })();
 const link = typeof window !== 'undefined' && typeof window.claude?.use === 'function' ? connect().catch(() => null) : null;
 
 export default {

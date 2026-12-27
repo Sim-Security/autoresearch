@@ -8,6 +8,7 @@
 //
 // TIME MODEL Dates are whole days. Inside the engine a date is an "instant": the midnight at the START of that day number. A task that works Monday to Friday has
 // ES = Monday and EF = Saturday 00:00, shown as Friday. A start milestone shows the morning of its day, a finish milestone the evening. That is how P6-style tools behave.
+// A finish milestone has no work in it, so it keeps the exact instant it is given: a seven day cure that ends on Sunday finishes the milestone on Sunday.
 
 const MS_DAY = 86400000, FAR = 1 << 30;
 const isoCache = new Map(), numCache = new Map();
@@ -76,11 +77,12 @@ export const isWorkday = (project, iso, cal) => calendarOf(project, cal).isWork(
 
 // ---------------------------------------------------------------- network
 export const LINK_TYPES = ['FS', 'SS', 'FF', 'SF'];
-export const HARD_CONSTRAINTS = ['MSO', 'MFO', 'SNLT', 'FNLT'];             // can hold back or override logic in the backward pass
+export const HARD_CONSTRAINTS = ['MSO', 'MFO', 'SO', 'FO', 'SNLT', 'FNLT'];  // change the float: mandatory dates overrule logic, the others cap the late dates
 export const CONSTRAINTS = {
   SNET: { name: 'Start on or after', hard: false, note: 'Holds the early start. Fine for a real external date such as a delivery slot.' }, FNET: { name: 'Finish on or after', hard: false, note: 'Holds the early finish.' },
+  SO: { name: 'Start on', hard: true, note: 'Not before this day, and late after it. Logic still counts: if the work before it slips, it slips too and shows negative float.' }, FO: { name: 'Finish on', hard: true, note: 'Not done before this day, and late after it. Logic still counts, so a slip shows as negative float.' },
   SNLT: { name: 'Start on or before', hard: true, note: 'Caps the late start, so it can create negative float.' }, FNLT: { name: 'Finish on or before', hard: true, note: 'Caps the late finish. Used for contract dates.' },
-  MSO: { name: 'Mandatory start', hard: true, note: 'Overrides logic in both passes. The network stops telling the truth past this point.' }, MFO: { name: 'Mandatory finish', hard: true, note: 'Overrides logic in both passes.' },
+  MSO: { name: 'Mandatory start', hard: true, note: 'Overrules logic. The date stays where you put it even when the work before it is late, so the slip disappears.' }, MFO: { name: 'Mandatory finish', hard: true, note: 'Overrules logic. The finish stays where you put it even when the work before it is late.' },
   ALAP: { name: 'As late as possible', hard: false, note: 'Uses up the free float so the work lands just in time.' }, 'AS-LATE': { name: 'As late as possible', hard: false, note: 'Same as ALAP.' },
 };
 const KIND = { task: 0, 'start-ms': 1, 'finish-ms': 2, loe: 3, 'wbs-summary': 4 };
@@ -105,9 +107,10 @@ function compile(project) {
     net.rem[i] = net.done[i] ? 0 : Math.max(0, Math.ceil(a.remaining ?? (net.prog[i] && a.pct ? net.dur[i] * (1 - a.pct / 100) : net.dur[i]))); if (k === 1 || k === 2) net.rem[i] = 0;
   }
   project.relationships.forEach((l, li) => {
-    const p = index.get(l.pred), s = index.get(l.succ), t = LINK_TYPES.indexOf(l.type || 'FS'); const r = { li, p, s, t, lag: Math.round(l.lag || 0), cal: null, skip: false, dead: false };
+    const p = index.get(l.pred), s = index.get(l.succ), t = LINK_TYPES.indexOf(l.type || 'FS'); const r = { li, p, s, t, lag: Math.round(l.lag || 0), cal: null, am: false, skip: false, dead: false };
     if (p === undefined || s === undefined || t < 0) { issues.push({ level: 'error', code: 'link', id: l.succ, text: `Link ${linkKey(l)} points at an activity that does not exist` }); r.dead = true; } else {
       const lc = l.lagCal || project.options?.lagCal || 'pred'; r.cal = lc === 'pred' ? net.cals[p] : lc === 'succ' ? net.cals[s] : lc === '24h' ? net.day : cal(lc);
+      r.am = t >= 2 && morning(r, net.kind[p], net.done[p], net.rem[p]);
       if (net.kind[p] >= 3 || net.kind[s] >= 3) r.skip = true; net.into[s].push(r); net.out[p].push(r); // level-of-effort links are followed for dates but never drive
     }
     net.links.push(r);
@@ -139,19 +142,25 @@ function loopsIn(net, deg, acts) {
 }
 // The two ends of a link: which date of the predecessor counts, and whether it pushes the start or the finish of the successor.
 const fromFinish = (t) => t === 0 || t === 2, toStart = (t) => t < 2;
+// A link that holds a FINISH can be fed by a morning: "one day before Monday evening" and "the start of Monday" are both Monday 00:00. Work that has to be done by a morning is done the
+// evening before, so those pushes are moved back to the end of the successor's last working day. Going backward, the same finish leaves room up to the next working morning.
+const morning = (r, kindP, doneP, remP) => r.lag < 0 || (r.lag === 0 && kindP !== 2 && (r.t === 3 || kindP === 1 || (!doneP && remP === 0)));
+const pushOf = (r, base, succCal) => { const t = r.cal.shift(base, r.lag); return r.am ? succCal.endBy(t) : t; };
+const roomOf = (r, late, succCal) => r.cal.unshift(r.am ? succCal.next(late) : late, r.lag);
 
 // Early dates of one activity from the dates of its predecessors. Shared by the forward pass and the leveler.
 function early(net, i, a, o, ES, EF, SR, out) {
   const cal = net.cals[i], k = net.kind[i], started = net.prog[i], floor = net.dd; let s = floor, f = -FAR, why = 'data date';
   for (const r of net.into[i]) {
     if (r.skip) continue; r.off = false; const p = r.p; if (o.progress === 'override' && started && !net.done[p]) { r.off = true; continue; }
-    const base = fromFinish(r.t) ? EF[p] : (net.prog[p] && o.ssLagFrom === 'early' ? SR[p] : ES[p]); r.push = r.cal.shift(base, r.lag);
+    const base = fromFinish(r.t) ? EF[p] : (net.prog[p] && o.ssLagFrom === 'early' ? SR[p] : ES[p]); r.push = pushOf(r, base, cal);
     if (toStart(r.t)) { if (r.push > s) { s = r.push; why = 'logic'; } } else if (r.push > f) f = r.push;
   }
   if (a.levelStart && !started) { const t = dayNum(a.levelStart); if (t > s) { s = t; why = 'leveling'; } }
-  let must = null; for (const c of [a.constraint, a.constraint2]) { if (!c) continue; if (c.type === 'SNET' && !started) { const t = dayNum(c.date); if (t > s) { s = t; why = 'constraint'; } } else if (c.type === 'FNET') { const t = dayNum(c.date) + 1; if (t > f) { f = t; why = 'constraint'; } } else if ((c.type === 'MSO' && !started) || c.type === 'MFO') must = c; }
+  let must = null; for (const c of [a.constraint, a.constraint2]) { if (!c) continue; if ((c.type === 'SNET' || c.type === 'SO') && !started) { const t = dayNum(c.date) + (k === 2 ? 1 : 0); if (t > s) { s = t; why = 'constraint'; } } else if (c.type === 'FNET' || c.type === 'FO') { const t = dayNum(c.date) + (k === 1 ? 0 : 1); if (t > f) { f = t; why = 'constraint'; } } else if ((c.type === 'MSO' && !started) || c.type === 'MFO') must = c; }
   const rem = net.rem[i]; let S, E;
-  if (k === 2) { E = cal.endFrom(Math.max(s, f)); if (E < floor) E = floor; S = E; } else if (rem === 0) { S = cal.next(Math.max(s, f)); E = S; } else { S = cal.next(s); E = cal.add(S, rem); if (f > E) { E = cal.endFrom(f); S = cal.sub(E, rem); if (why !== 'constraint') why = 'logic'; } }
+  if (k === 2) S = E = Math.max(s, f); // s is never before the data date
+  else if (rem === 0) { S = cal.next(Math.max(s, f)); E = S; } else { S = cal.next(s); E = cal.add(S, rem); if (f > E) { E = cal.endFrom(f); S = cal.sub(E, rem); if (why !== 'constraint') why = 'logic'; } }
   out.broken = false; if (must) { const t = dayNum(must.date); let S2, E2; if (must.type === 'MSO') { S2 = k === 2 ? t + 1 : t; E2 = k === 2 || !rem ? S2 : cal.add(cal.next(S2), rem); } else { E2 = k === 1 ? t : t + 1; S2 = k || !rem ? E2 : cal.sub(cal.endBy(E2), rem); } out.broken = S > S2; S = S2; E = E2; why = 'constraint'; }
   out.S = S; out.E = E; out.why = why;
 }
@@ -170,25 +179,26 @@ export function schedule(project, options = {}) {
   let PF = dd; for (const i of seq) {
     if (kind[i] >= 3) continue; if (done[i]) { ES[i] = SR[i] = net.as[i]; EF[i] = net.af[i]; why[i] = 'actual'; if (EF[i] > PF) PF = EF[i]; continue; }
     early(net, i, acts[i], o, ES, EF, SR, tmp); SR[i] = tmp.S; ES[i] = prog[i] ? net.as[i] : tmp.S; EF[i] = tmp.E; why[i] = tmp.why; broken[i] = tmp.broken ? 1 : 0; if (EF[i] > PF) PF = EF[i];
-    for (const r of into[i]) if (!r.skip) { r.drives = !r.off && !done[r.p] && r.push >= dd && (kind[i] === 2 ? cals[i].endFrom(r.push) === EF[i] : toStart(r.t) || rem[i] === 0 ? cals[i].next(r.push) === SR[i] : cals[i].endFrom(r.push) === EF[i]) && why[i] !== 'constraint'; }
+    for (const r of into[i]) if (!r.skip) { r.drives = !r.off && !done[r.p] && r.push >= dd && (kind[i] === 2 ? r.push === EF[i] : toStart(r.t) || rem[i] === 0 ? cals[i].next(r.push) === SR[i] : cals[i].endFrom(r.push) === EF[i]) && why[i] !== 'constraint'; }
   }
   // backward pass
   const MF = project.mustFinishBy ? dayNum(project.mustFinishBy) + 1 : PF;
   for (let q = seq.length - 1; q >= 0; q--) {
     const i = seq[q]; if (kind[i] >= 3) continue; if (done[i]) { LS[i] = ES[i]; LF[i] = EF[i]; continue; }
     const cal = cals[i]; let f = MF, s = FAR, tied = false;
-    for (const r of out[i]) { if (r.skip || r.off || done[r.s]) continue; tied = true; const j = r.s, t = r.cal.unshift(toStart(r.t) ? LS[j] : LF[j], r.lag); if (fromFinish(r.t)) { if (t < f) f = t; } else if (!prog[i] && t < s) s = t; }
+    for (const r of out[i]) { if (r.skip || r.off || done[r.s]) continue; tied = true; const j = r.s, t = roomOf(r, toStart(r.t) ? LS[j] : LF[j], cals[j]); if (fromFinish(r.t)) { if (t < f) f = t; } else if (!prog[i] && t < s) s = t; }
     if (!tied && o.openEndsCritical) f = EF[i];
-    let pin = null; for (const c of [acts[i].constraint, acts[i].constraint2]) { if (!c) continue; const t = c.date ? dayNum(c.date) : 0; if (c.type === 'FNLT') f = Math.min(f, kind[i] === 1 ? t : t + 1); else if (c.type === 'SNLT' && !prog[i]) s = Math.min(s, kind[i] === 2 ? t + 1 : t); else if ((c.type === 'MSO' && !prog[i]) || c.type === 'MFO') pin = c; }
+    let pin = null; for (const c of [acts[i].constraint, acts[i].constraint2]) { if (!c) continue; const t = c.date ? dayNum(c.date) : 0; if (c.type === 'FNLT' || c.type === 'FO') f = Math.min(f, kind[i] === 1 ? t : t + 1); else if ((c.type === 'SNLT' || c.type === 'SO') && !prog[i]) s = Math.min(s, kind[i] === 2 ? t + 1 : t); else if ((c.type === 'MSO' && !prog[i]) || c.type === 'MFO') pin = c; }
     if (pin) { LS[i] = SR[i]; LF[i] = EF[i]; continue; }
-    if (kind[i] === 2) { LF[i] = cal.endBy(Math.min(f, s)); LS[i] = LF[i]; } else if (rem[i] === 0) { LF[i] = LS[i] = cal.startBy(Math.min(f, s)); } else { LF[i] = cal.endBy(f); LS[i] = cal.sub(LF[i], rem[i]); if (s < LS[i]) { LS[i] = cal.startBy(s); LF[i] = cal.add(LS[i], rem[i]); } }
+    if (kind[i] === 2) LF[i] = LS[i] = Math.min(f, s); else if (rem[i] === 0) { LF[i] = LS[i] = cal.startBy(Math.min(f, s)); } else { LF[i] = cal.endBy(f); LS[i] = cal.sub(LF[i], rem[i]); if (s < LS[i]) { LS[i] = cal.startBy(s); LF[i] = cal.add(LS[i], rem[i]); } }
   }
   // free float per link and per activity, last to first so "as late as possible" work can slide against dates that are already final
+  // am: no work in it and it sits on a morning. held: something waits for its finish. Nothing may slide past the finish of the project.
   const FF = new Int32Array(n);
   for (let q = seq.length - 1; q >= 0; q--) {
-    const i = seq[q]; if (kind[i] >= 3 || done[i]) continue; const cal = cals[i], cE = cal.c(EF[i]), cS = cal.c(SR[i]); let ff = FAR, tied = false;
-    for (const r of out[i]) { if (r.skip) continue; if (r.off || done[r.s]) { r.float = null; continue; } tied = true; const j = r.s, x = r.cal.unshift(toStart(r.t) ? SR[j] : EF[j], r.lag); r.float = fromFinish(r.t) ? cal.c(x) - cE : prog[i] ? null : cal.c(x + 1) - 1 - cS; if (r.float !== null && r.float < ff) ff = r.float; }
-    if (!tied || ff === FAR) ff = cal.c(Math.min(PF, MF)) - cE; FF[i] = Math.max(0, ff); const ct = acts[i].constraint?.type;
+    const i = seq[q]; if (kind[i] >= 3 || done[i]) continue; const cal = cals[i], cE = cal.c(EF[i]), cS = cal.c(SR[i]); const am = kind[i] === 1 || (!kind[i] && !rem[i]); let ff = FAR, held = false;
+    for (const r of out[i]) { if (r.skip) continue; if (r.off || done[r.s]) { r.float = null; continue; } if (fromFinish(r.t)) held = true; const j = r.s, x = roomOf(r, toStart(r.t) ? SR[j] : EF[j], cals[j]); r.float = kind[i] === 2 || (fromFinish(r.t) && !am) ? cal.c(x) - cE : prog[i] && !fromFinish(r.t) ? null : cal.c(x + 1) - 1 - cS; if (r.float !== null && r.float < ff) ff = r.float; }
+    const end = held ? PF : Math.min(PF, MF); ff = Math.min(ff, am ? cal.c(end + 1) - 1 - cS : cal.c(end) - cE); FF[i] = Math.max(0, ff); const ct = acts[i].constraint?.type;
     if ((ct === 'ALAP' || ct === 'AS-LATE') && !prog[i] && FF[i] > 0) { const by = FF[i]; if (rem[i]) { EF[i] = cal.at(cE + by - 1) + 1; SR[i] = ES[i] = cal.sub(EF[i], rem[i]); } else if (kind[i] === 2) SR[i] = ES[i] = EF[i] = cal.at(cE + by - 1) + 1; else SR[i] = ES[i] = EF[i] = cal.at(cS + by); FF[i] = 0; why[i] = 'constraint'; for (const r of out[i]) if (r.float != null) r.float -= by; }
   }
   // level of effort: spans whatever it is tied to, never drives, never critical
@@ -198,7 +208,8 @@ export function schedule(project, options = {}) {
     for (const r of out[i]) { const j = r.s; if (kind[j] >= 3) continue; if (r.t === 0) F(ES[j], LS[j]); else if (r.t === 1) S(ES[j], LS[j]); else if (r.t === 2) F(EF[j], LF[j]); else S(EF[j], LF[j]); }
     if (net.as[i]) s = ls = net.as[i]; if (s === FAR) s = ls = cals[i].next(dd); if (done[i]) f = lf = net.af[i]; if (f <= s) f = lf = cals[i].add(cals[i].next(s), Math.max(1, net.dur[i])); ES[i] = s; EF[i] = f; LS[i] = ls; LF[i] = lf; SR[i] = Math.max(s, dd); rem[i] = done[i] ? 0 : Math.max(0, cals[i].between(SR[i], f)); why[i] = 'span';
   }
-  // rows
+  // rows. A finish milestone can wait until the next working morning, which reads better as the last working evening before it
+  for (let i = 0; i < n; i++) if (kind[i] === 2 && !done[i]) { const e = cals[i].endBy(LF[i]); LF[i] = LS[i] = EF[i] <= LF[i] ? Math.max(e, EF[i]) : e; }
   const crit = o.critical || {}, thr = crit.threshold ?? 0; let started = 0, finished = 0, critical = 0;
   for (let i = 0; i < n; i++) {
     const a = acts[i], cal = cals[i], k = kind[i]; if (k === 4) { res.list.push(null); continue; } const zero = k === 1 || (k === 0 && EF[i] === SR[i] && !done[i]);
@@ -246,7 +257,7 @@ export function outOfSequence(project) {
   for (const l of project.relationships) {
     const p = by.get(l.pred), s = by.get(l.succ); if (!p || !s || p.type === 'loe' || s.type === 'loe' || p.type === 'wbs-summary' || s.type === 'wbs-summary') continue; const type = l.type || 'FS', t = LINK_TYPES.indexOf(type), have = toStart(t) ? st(s) : fi(s); if (!have) continue; const need = fromFinish(t) ? fi(p) : st(p);
     const verb = toStart(t) ? 'started' : 'finished', what = fromFinish(t) ? 'finished' : 'started'; let text = null;
-    if (!need) text = `${s.id} ${verb} but ${p.id} has not ${what}`; else { const cal = calendarOf(project, p.cal), base = dayNum(need) + (fromFinish(t) && p.type !== 'start-ms' ? 1 : 0), when = dayNum(have) + (toStart(t) ? 0 : 1) + (s.type === 'finish-ms' && toStart(t) ? 1 : 0); if (cal.shift(base, Math.round(l.lag || 0)) > when) text = `${s.id} ${verb} ${formatDate(have, 'short')}, before ${p.id} ${what} ${formatDate(need, 'short')}${l.lag ? ` plus ${l.lag} d lag` : ''}`; }
+    if (!need) text = `${s.id} ${verb} but ${p.id} has not ${what}`; else { const own = calendarOf(project, s.cal), lc = l.lagCal || project.options?.lagCal || 'pred', cal = lc === 'pred' ? calendarOf(project, p.cal) : lc === 'succ' ? own : lc === '24h' ? compileCalendar('24h') : calendarOf(project, lc), k = KIND[p.type || 'task'], r = { t, cal, lag: Math.round(l.lag || 0) }; r.am = t >= 2 && morning(r, k, true, 0); const base = dayNum(need) + (k === 2 || (fromFinish(t) && k !== 1) ? 1 : 0), when = dayNum(have) + (toStart(t) ? 0 : 1) + (s.type === 'finish-ms' && toStart(t) ? 1 : 0); if (pushOf(r, base, own) > when) text = `${s.id} ${verb} ${formatDate(have, 'short')}, before ${p.id} ${what} ${formatDate(need, 'short')}${l.lag ? ` plus ${l.lag} d lag` : ''}`; }
     if (text) out.push({ pred: p.id, succ: s.id, type, open: !need, text });
   }
   return out;
@@ -270,13 +281,15 @@ export function scheduleLog(project, result) {
   s.push({ title: 'Scheduling settings', rows: [['Project', project.name], ['Data date', formatDate(r.dataDate, 'p6')], ['Must finish by', project.mustFinishBy ? formatDate(project.mustFinishBy, 'p6') : 'None'], ['Progressed activities use', o.progress === 'override' ? 'Progress override' : 'Retained logic'], ['Critical activities', o.critical?.mode === 'longest' ? 'Longest path' : `Total float <= ${o.critical?.threshold ?? 0} d`], ['Total float', { start: 'Start float', min: 'Smallest of start and finish float' }[o.floatMode] || 'Finish float'], ['Open ends critical', yes(o.openEndsCritical)], ['Default lag calendar', { pred: 'Predecessor', succ: 'Successor', '24h': '24-hour' }[o.lagCal || 'pred'] || o.lagCal]], items: [] });
   if (!r.ok) s.push({ title: 'Errors', rows: [['Loops', r.loops.length]], items: r.loops.map((l) => 'Loop: ' + l.text) }, { title: 'Result', rows: [['Schedule', 'Not calculated: break the loop and run it again']], items: [] });
   else {
-    const e = r.openEnds, cons = project.activities.filter((a) => a.constraint), hard = cons.filter((a) => HARD_CONSTRAINTS.includes(a.constraint.type)), neg = r.list.filter((x) => x.tf !== null && x.tf < 0 && x.kind !== 'loe' && x.kind !== 'wbs-summary');
+    // The first activity has nothing before it and the last one nothing after it. P6-style logs count both, so they are counted here too and named, so nobody goes looking for a fault.
+    const bare = (side, listed) => { const tied = new Set(project.relationships.filter((l) => r.acts[l.pred] && r.acts[l.succ] && ![l.pred, l.succ].some((id) => /^(loe|wbs-summary)$/.test(activityOf(project, id).type))).map((l) => l[side])), one = project.activities.find((a) => !/^(loe|wbs-summary)$/.test(a.type || 'task') && !tied.has(a.id) && !listed.includes(a.id)); return [listed.length + (one ? 1 : 0), one && { ok: !listed.length, note: `${listed.length ? 'One of them is' : 'This is'} the ${side === 'succ' ? 'first' : 'last'} one, ${one.id}. That is normal.` }]; };
+    const e = r.openEnds, cons = project.activities.filter((a) => a.constraint), hard = project.activities.filter((a) => [a.constraint, a.constraint2].some((c) => c && HARD_CONSTRAINTS.includes(c.type))), neg = r.list.filter((x) => x.tf !== null && x.tf < 0 && x.kind !== 'loe' && x.kind !== 'wbs-summary');
     s.push({ title: 'Statistics', rows: [['Activities', r.stats.activities], ['Not started', r.stats.planned], ['In progress', r.stats.active], ['Completed', r.stats.complete], ['Relationships', r.stats.links], ['Constraints', cons.length], ['Critical activities', r.stats.critical]], items: [] });
     s.push({ title: 'Errors', rows: [['Loops', 0]], items: r.issues.filter((i) => i.level === 'error').map((i) => i.text) });
-    s.push({ title: 'Warnings', rows: [['Activities without predecessors', e.noPred.length], ['Activities without successors', e.noSucc.length], ['Dangling starts and finishes', e.startOpen.length + e.finishOpen.length], ['Out-of-sequence links', r.outOfSequence.length], ['Hard constraints', hard.length], ['Constraints that break logic', r.list.filter((x) => x.broken).length], ['Activities with negative float', neg.length]], items: [...names(e.noPred).map((t) => 'No predecessor: ' + t), ...names(e.noSucc).map((t) => 'No successor: ' + t), ...names(e.startOpen).map((t) => 'Start not driven: ' + t), ...names(e.finishOpen).map((t) => 'Finish drives nothing: ' + t), ...r.outOfSequence.map((x) => 'Out of sequence: ' + x.text), ...hard.map((a) => `Hard constraint: ${a.id} ${CONSTRAINTS[a.constraint.type].name} ${formatDate(a.constraint.date, 'p6')}`), ...r.issues.filter((i) => i.level === 'warn').map((i) => i.text)] });
+    s.push({ title: 'Warnings', rows: [['Activities without predecessors', ...bare('succ', e.noPred)], ['Activities without successors', ...bare('pred', e.noSucc)], ['Dangling starts and finishes', e.startOpen.length + e.finishOpen.length], ['Out-of-sequence links', r.outOfSequence.length], ['Hard constraints', hard.length], ['Constraints that break logic', r.list.filter((x) => x.broken).length], ['Activities with negative float', neg.length]], items: [...names(e.noPred).map((t) => 'No predecessor: ' + t), ...names(e.noSucc).map((t) => 'No successor: ' + t), ...names(e.startOpen).map((t) => 'Start not driven: ' + t), ...names(e.finishOpen).map((t) => 'Finish drives nothing: ' + t), ...r.outOfSequence.map((x) => 'Out of sequence: ' + x.text), ...hard.map((a) => { const c = [a.constraint, a.constraint2].find((x) => x && HARD_CONSTRAINTS.includes(x.type)); return `Hard constraint: ${a.id} ${CONSTRAINTS[c.type].name} ${formatDate(c.date, 'p6')}`; }), ...r.issues.filter((i) => i.level === 'warn').map((i) => i.text)] });
     s.push({ title: 'Result', rows: [['Earliest start', formatDate(r.start, 'p6')], ['Latest finish', formatDate(r.finish, 'p6')], ...(project.mustFinishBy ? [['Float to must finish by', `${r.projectFloat} d`]] : []), ['Lowest total float', neg.length ? Math.min(...neg.map((x) => x.tf)) + ' d' : '0 d or more']], items: [] });
   }
-  const w = 34; return { sections: s, text: s.map((x) => [x.title, '-'.repeat(x.title.length), ...x.rows.map(([k, v]) => k.padEnd(w, '.') + ' ' + v), ...x.items.map((i) => '  ' + i)].join('\n')).join('\n\n') };
+  const w = 34; return { sections: s, text: s.map((x) => [x.title, '-'.repeat(x.title.length), ...x.rows.map(([k, v, more]) => k.padEnd(w, '.') + ' ' + v + (more?.note ? '  ' + more.note : '')), ...x.items.map((i) => '  ' + i)].join('\n')).join('\n\n') };
 }
 
 // ---------------------------------------------------------------- resources and cost
@@ -365,8 +378,10 @@ export function healthCheck(project, result, baseline, limits = {}) {
   add('leads', 'Leads (negative lag)', links.filter((l) => l.lag < 0).map(lk), links.length, L.leads, 'A lead says work starts before its predecessor is done but does not say what makes that possible.', 'Split the predecessor and link from the part that really releases the work.');
   add('lags', 'Lags', links.filter((l) => l.lag > 0).map(lk), links.length, L.lags, 'A lag is time with no name, no owner and no way to report progress.', 'Turn cure, delivery and review time into activities on the right calendar.');
   const notFS = links.filter((l) => (l.type || 'FS') !== 'FS'); add('types', 'Finish-to-start links', notFS.map(lk), links.length, 0, 'Finish-to-start is the easiest logic to check and to defend. Overlaps are real, but each one needs a reason.', 'Keep overlaps for truly continuous work and pair each start-to-start link with a finish-to-finish link.', { value: +(100 - pct(notFS.length, links.length)).toFixed(1), goal: `${L.fsShare}% or more`, pass: 100 - pct(notFS.length, links.length) >= L.fsShare });
-  add('hard', 'Hard constraints', openA.filter((a) => [a.constraint, a.constraint2].some((c) => c && HARD_CONSTRAINTS.includes(c.type))).map((a) => at(a, hardText(a))), openA.length, L.hardConstraints, 'A hard constraint holds a date even when the logic says it cannot be met.', 'Replace it with the link that really controls the date.');
-  add('high-float', 'High total float', tasks.filter((a) => floatOf(a) > L.highFloatDays).map((a) => at(a, floatOf(a) + ' d float')), tasks.length, L.highFloat, `More than ${L.highFloatDays} working days of float often means the real successor is missing.`, 'Look for the activity that will be waiting for this one.');
+  // both numbers are given when the activity counts on another calendar than the schedule: 158 working days is 227 calendar days for a factory
+  const floatText = (a) => { const n = floatOf(a), own = row(a.id).tf, day = (x) => (x === 1 ? ' day' : ' days'); return `${n} working${day(n)} of float${own !== n ? `, ${own}${day(own)} on its own calendar` : ''}`; };
+  add('hard', 'Hard constraints', openA.filter((a) => [a.constraint, a.constraint2].some((c) => c && HARD_CONSTRAINTS.includes(c.type))).map((a) => at(a, hardText(a))), openA.length, L.hardConstraints, 'Mandatory dates overrule the logic and hide the slip. “Start on”, “finish on” and “on or before” dates do not move the work: they pull the late dates in and show negative float when the logic is later. The check counts both kinds, because both change the float.', 'Replace it with the link that really controls the date. Keep one only for a date that comes from outside, such as the contract.');
+  add('high-float', 'High total float', tasks.filter((a) => floatOf(a) > L.highFloatDays).map((a) => at(a, floatText(a))), tasks.length, L.highFloat, `More than ${L.highFloatDays} working days of float often means the real successor is missing.`, 'Look for the activity that will be waiting for this one.');
   const neg = openA.filter((a) => row(a.id).tf < 0); add('negative-float', 'Negative float', neg.map((a) => at(a, row(a.id).tf + ' d')), openA.length, L.negativeFloat, 'Negative float is the number of days the plan is already late against a fixed date.', 'Build a recovery plan or ask for time you are entitled to. Do not hide it by cutting durations.');
   add('long', 'Long activities', tasks.filter((a) => row(a.id).remaining > L.longDays && !/procure/.test(a.codes?.phase || '')).map((a) => at(a, row(a.id).remaining + ' d')), tasks.length, L.longTasks, 'You cannot tell whether a long activity is on time until it is too late to help.', 'Split it by area, floor or step until each piece can be measured in a few weeks.');
   const bad = real.filter((a) => (a.actualStart && dayNum(a.actualStart) >= dd) || (a.actualFinish && dayNum(a.actualFinish) >= dd) || (!a.actualFinish && !a.actualStart && row(a.id).es < dd && row(a.id).status === 'planned' && !isMilestone(a))); add('invalid', 'Invalid dates', bad.map((a) => at(a, 'actual date after the data date, or forecast before it')), real.length, L.invalidDates, 'Actual dates belong before the data date and forecasts after it.', 'Correct the status with the person who did the work.');

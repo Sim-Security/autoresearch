@@ -8,7 +8,7 @@ import { QC } from './missions_safety_qc.js';
 import { registerLearning } from './missions_safety_learn.js';
 
 // Typewriter quotes are easy to write and ugly to read
-const curl = (v) => (typeof v === 'string' ? v.replace(/'/g, '\u2019').replace(/(^|[\s(])"/g, '$1\u201c').replace(/"/g, '\u201d') : Array.isArray(v) ? v.map(curl) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, curl(x)])) : v);
+const curl = (v) => (typeof v === 'string' ? v.replace(/'/g, '\u2019').replace(/(^|[\s(])"/g, '$1\u201c').replace(/"/g, '\u201d') : Array.isArray(v) ? v.map(curl) : typeof v === 'function' ? (...a) => curl(v(...a)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, curl(x)])) : v);
 const nodes = (def) => ({ start: Object.keys(def)[0], nodes: Object.fromEntries(Object.entries(def).map(([id, [say, ...options]]) => [id, { say, options: options.map(([t, to = 'end', extra]) => ({ t, to, ...extra })), ...(options.length ? {} : { end: true }) }])) });
 // Interiors are built when somebody walks in. This says on which floor to look for a person or a finding whose id does not tell.
 const FLOOR = { 'qc-lena': 'l1', 'arch-tomas': 'l1', 'paint-dee': 'l1', 'mill-saoirse': 'l1', 'asuper-noor': 'l2', 'icp-helen': 'l2', 'medgas-eli': 'l2', 'dry-tasha': 'l3', 'lv-kim': 'l3', 'insp-carl': 'l3', 'plumb-rosa': 'l3', 'super-ray': 'l4', 'struct-wes': 'l5', 'fire-ola': 'l5', 'form-luis': 'l6', 'rebar-kofi': 'l6' };

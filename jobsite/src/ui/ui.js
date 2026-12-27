@@ -1,15 +1,18 @@
 // UI layer: DOM on top of the canvas. Builders use sim.ui.* only; look & feel lives in src/ui/styles.css.
 // Everything a module may call:
-//   h(tag, attrs, ...children) · icon(name, size) · toast(text, {title, kind:'good|bad|warn', icon, ms}) · modal({...}) · sheet({...}) tall modal · choice({...}) · confirm(...)
+//   h(tag, attrs, ...children) · icon(name, size) · toast(text, {title, kind:'good|bad|warn', icon, ms, now}) · modal({...}) · sheet({...}) tall modal · choice({...}) · confirm(...)
 //   tabs(defs, initial) · table(cols, rows, {onRow}) · meter(value, max, kind) · tag(text, 'red|green|blue|hl') · fade(fn, text)
 //   titleBlock({title, sub, no, noLabel, cells:[{k, v, kind}]}) drawing title block · log([{when, who, text, kind}]) · stamp(text, 'red|green|blue', {sub, tilt})
 //   cloud(content, n) revision cloud with delta n · delta(n) revision triangle · mark(text) highlighter · empty({icon, title, text, action})
 //   field(label, control, hint) · segmented([{value, label, sub}], value, onChange) · toggle(on, onChange, label) · range({min, max, step, value, onInput, format, label}) · input({...})
 //   hat(colour, code, size) hard hat with a sticker · press(el, fn) button handler that also works while the other thumb is on the stick
 //   spent() call it when you act on pointerup yourself, so that the click which follows does not press what you have just opened
+//   A message that comes by itself while a screen or a dialog is open waits until it closes; one that answers a tap, a warning or now:true shows at once, at the bottom
 //   fullscreen(on?) and wake(): only from a click, failures are caught · apps.* · hud.* (see ui/hud.js)
 import { ICONS } from './icons.js';
 
+// Room 3-107 and mock-up stay on one line: an invisible joiner after the hyphen forbids the break and changes nothing you can see
+const RAW = /^(style|script|textarea|option|title)$/i, glue = (s) => (s.includes('-') ? s.replace(/(\d-)(?=\d)|(\bmock-)(?=up)/gi, '$&\u2060') : s);
 export function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
   if (attrs) for (const k in attrs) {
@@ -21,16 +24,17 @@ export function h(tag, attrs, ...kids) {
     else if (k === 'text') el.textContent = v; else if (k === 'html') el.innerHTML = v; else if (k === 'data') Object.assign(el.dataset, v);
     else if (k in el && k !== 'list' && typeof v !== 'string') el[k] = v; else el.setAttribute(k, v === true ? '' : v);
   }
-  const add = (c) => { if (c == null || c === false) return; if (Array.isArray(c)) c.forEach(add); else el.append(c.nodeType ? c : document.createTextNode(String(c))); }; kids.forEach(add); return el;
+  const add = (c) => { if (c == null || c === false) return; if (Array.isArray(c)) c.forEach(add); else el.append(c.nodeType ? c : document.createTextNode(RAW.test(tag) ? String(c) : glue(String(c)))); }; kids.forEach(add); return el;
 }
 export function icon(name, size = 22) { const s = document.createElement('span'); s.className = 'ico'; s.style.width = s.style.height = size + 'px'; s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.dot}</svg>`; return s; }
 
 // One tap, one press. After a finger lifts the browser still sends a click to whatever is under it by then, which may be a screen that the same tap has
 // just opened. `spent()` uses up that click; the guard also drops any click that lands in another screen than the one the finger went down on.
-let used = 0, lastTap = -1e4; export function spent() { used = performance.now() + 450; }
+let used = 0, lastTap = -1e4, lastAct = -1e4; export function spent() { used = performance.now() + 450; }
 const scopeOf = (n) => n?.closest?.('.modal-wrap,.app,.tt-root,.layer') || n?.ownerDocument?.body || null;
 function tapGuard() {
   let from = null, at = 0; const drop = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
+  for (const t of ['pointerdown', 'click', 'keydown']) addEventListener(t, () => { lastAct = performance.now(); }, true);
   addEventListener('pointerdown', (e) => { used = 0; from = scopeOf(e.target); at = lastTap = performance.now(); }, true);
   addEventListener('click', (e) => { if (!e.detail || !e.isTrusted) return; if (performance.now() < used) { used = 0; return drop(e); } if (from && performance.now() - at < 1500 && scopeOf(e.target) !== from) drop(e); }, true);
 }
@@ -52,8 +56,11 @@ export function createUI(sim) {
   tapGuard();
   const root = document.getElementById('ui'), layers = {};
   for (const n of ['hud', 'notes', 'screen', 'modal', 'toast', 'fade']) { layers[n] = h('div', { class: 'layer layer-' + n }); root.append(layers[n]); }
-  const apps = new Map(), modals = []; let open = null, lock = null, wantLock = false, serial = 0;
-  const sync = () => { const block = !!open || modals.length > 0; document.body.classList.toggle('ui-open', block); document.body.classList.toggle('app-open', !!open); if (block !== sync.last) { sync.last = block; sim.bus.emit('ui:blocking', block); } };
+  const apps = new Map(), modals = []; let open = null, lock = null, wantLock = false, noLock = false, serial = 0; const waiting = [];
+  const sync = () => { const block = !!open || modals.length > 0; document.body.classList.toggle('ui-open', block); document.body.classList.toggle('app-open', !!open); seat(); if (block !== sync.last) { sync.last = block; sim.bus.emit('ui:blocking', block); if (!block && waiting.length) setTimeout(later, 500); } };
+  // Messages keep off the headline of what you are reading: at the bottom while a screen or a tall dialog is open, else at the top
+  const seat = () => { const top = modals[modals.length - 1]?.card; layers.toast.classList.toggle('low', open || top ? innerWidth > innerHeight || !top || top.offsetHeight > innerHeight - 190 : false); };
+  const later = () => { if (open || modals.length || document.body.classList.contains('at-title')) return; const m = waiting.shift(); if (!m) return; if (performance.now() - m.t < 120000) ui.toast(m.text, m.o); if (waiting.length) setTimeout(later, 2600); };
   const still = () => !!sim.state?.get('settings.reducedMotion');
   const focusables = (el) => [...el.querySelectorAll('button,input,select,textarea,[tabindex="0"]')].filter((x) => !x.disabled && x.offsetParent !== null);
 
@@ -65,7 +72,8 @@ export function createUI(sim) {
     toast(text, o = {}) {
       const ic = o.icon || { good: 'check', bad: 'x', warn: 'warn' }[o.kind];
       const el = h('div', { class: 'toast toast-' + (o.kind || 'info'), role: 'status' }, ic && h('i', { class: 'toast-i' }, icon(ic, 20)), h('div', { class: 'toast-t' }, o.title && h('strong', null, o.title), h('span', null, text)));
-      const same = [...layers.toast.children].find((x) => x.textContent === el.textContent && !x.classList.contains('out')); if (same) same.remove();
+      if ((open || modals.length) && !o.now && !/bad|warn/.test(o.kind) && performance.now() - lastAct > 2500) { if (!waiting.some((m) => m.text === text)) waiting.push({ text, o, t: performance.now() }); if (waiting.length > 3) waiting.shift(); return el; }
+      seat(); const same = [...layers.toast.children].find((x) => x.textContent === el.textContent && !x.classList.contains('out')); if (same) same.remove();
       layers.toast.append(el); while (layers.toast.children.length > (innerHeight > 600 && innerWidth > innerHeight ? 3 : 2)) layers.toast.firstChild.remove(); setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 350); }, o.ms || Math.max(3800, 1600 + String(text).length * 45)); return el;
     },
     // {title, kicker, body: Node|string|Node[], actions:[{label, kind:'primary|danger|plain|go', value, onClick, keep:true}], wide, tall, dismiss:true, onClose}
@@ -125,7 +133,7 @@ export function createUI(sim) {
       } catch { return false; }
     },
     // Keeps the screen on while you play. The browser drops the lock when the page is hidden, so it is asked for again on return.
-    async wake() { wantLock = true; try { if (!navigator.wakeLock || lock || document.hidden) return !!lock; lock = await navigator.wakeLock.request('screen'); lock.addEventListener?.('release', () => { lock = null; }); return true; } catch { lock = null; return false; } },
+    async wake() { wantLock = true; try { if (noLock || !navigator.wakeLock || lock || document.hidden) return !!lock; if (document.featurePolicy?.allowsFeature?.('screen-wake-lock') === false) { noLock = true; return false; } lock = await navigator.wakeLock.request('screen'); lock.addEventListener?.('release', () => { lock = null; }); return true; } catch (e) { lock = null; if (e?.name === 'NotAllowedError' && !document.hidden) noLock = true; return false; } }, // a page that may not do this is not asked again
 
     // ---- tablet ---------------------------------------------------------------
     // Screens: full-screen app host. App = {id, name, icon, group, order, blurb, roles?:[ids], badge?():number, mount(el, {sim, close, params}) -> {unmount?, startTask?(id)}}

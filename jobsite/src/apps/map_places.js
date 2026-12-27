@@ -1,6 +1,7 @@
-// Named places for the site map and fast travel, plus the search for a safe place to stand next to them.
+// Named places for the site map and fast travel. The way there is worked out in map_ways.js, where you stand on arrival in map_stand.js.
 // `at` is feet position. `yaw` is in degrees like everywhere else: 0 north, 90 west, 180 south, -90 east.
-import { LEVELS, GRADE, GRID, PLAN, SITE, inRect } from '../config.js';
+import { LEVELS, GRADE, GRID, SITE } from '../config.js';
+export { viewAt, isInside, onBridge, compass, route, BRIDGE } from './map_ways.js'; export { safeSpot, arrive, aimOf } from './map_stand.js';
 
 const G = GRADE, Y = (id) => LEVELS[id].y;
 export const PLACES = [
@@ -32,6 +33,8 @@ export const PLACES = [
   // L2
   { id: 'l2-or', view: 'l2', name: 'Operating room corridor', at: [12.5, Y('l2'), 11.55], yaw: -90, text: 'Look at the wall beside each operating room door: that is where the gas shut-off for the room goes.' },
   { id: 'l2-bridge', view: 'l2', name: 'Link bridge end', at: [27, Y('l2'), 9.4], yaw: 0, text: 'Patients are on the other side of this barrier. Dust, noise and air pressure are controlled here, all day.' },
+  { id: 'bridge', view: 'l2', name: 'Link bridge', at: [26.8, Y('l2'), -14], yaw: 0, text: 'Our end of the way into the hospital. Everything that crosses is vacuumed, covered and wiped down before the plastic wall.' },
+  { id: 'hospital', view: 'l2', name: 'Hospital corridor', at: [27.4, Y('l2'), -31.9], yaw: -90, text: 'A working ward. Patients, visitors and nurses use this corridor all day. Boots covered, voices down, no dust on the floor.' },
   { id: 'l2-south', view: 'l2', name: 'Recovery corridor', at: [40, Y('l2'), 24.45], yaw: 90, text: 'Ceilings are open. This is the last chance to check what is above them.' },
   // L3
   { id: 'l3-north', view: 'l3', name: 'Patient rooms, north', at: [20, Y('l3'), 11.55], yaw: -90, text: 'Framing, pipes, boxes, backing, inspection, then board. Every wall here is somewhere in that order.' },
@@ -50,80 +53,5 @@ export const PLACES = [
 ];
 export const placeById = new Map(PLACES.map((p) => [p.id, p]));
 
-// ---- where is a point -----------------------------------------------------
-export const isInside = (x, z) => inRect(PLAN.building, x, z, .4);
-export function viewAt(x, y, z) { // 'site', or the level a point is on
-  if (!isInside(x, z)) return 'site'; let best = 'l1'; for (const id of Object.keys(LEVELS)) if (y > LEVELS[id].y - 1) best = id; return best;
-}
 const nearest = (arr, v) => arr.reduce((b, g, i) => (Math.abs(g - v) < Math.abs(arr[b] - v) ? i : b), 0);
 export const gridName = (x, z) => `${GRID.zNames[nearest(GRID.z, z)]}-${GRID.xNames[nearest(GRID.x, x)]}`;
-const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
-export const compass = (dx, dz) => COMPASS[(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8];
-
-// ---- how to walk there ----------------------------------------------------
-const DOOR = [42.9, 37.5], STAIRS = [{ name: 'stair A', line: '2', at: [8, 15.4] }, { name: 'stair B', line: '6', at: [46, 15.4] }], RAMP = [-34, 41];
-const inPit = (p) => inRect(SITE.pit, p[0], p[2]) && p[1] < -2;
-// Outdoor footpaths. People stay off the truck road except at two crossings, the same rule as sheet C-101.
-const NODES = { gate: [69, 68], office: [69, 52], corner: [69, 39.2], east: [57.5, 39.2], door: DOOR, front: [43, 39.2], hoist: [21.5, 39.2], hoistE: [20.4, 40.7], hoistW: [7.6, 40.7], sw: [-2, 39.2], west: [-9.5, 38.6], ramp: RAMP, m1: [-45, 44.5], rim: [-4, 8], crane: [60, 25.5], steel: [76.5, 14.2], east2: [94, 26], yard: [43, 47.6], yardE: [58.4, 64], yardW: [-1.4, 64] };
-const PATHS = [['gate', 'office', 'walk'], ['office', 'corner', 'walk'], ['corner', 'east', 'walk'], ['east', 'front', 'walk'], ['front', 'door'], ['front', 'hoist', 'walk'], ['hoist', 'hoistE', 'walk'], ['hoistE', 'hoistW', 'walk'], ['hoistW', 'sw'], ['sw', 'west'], ['west', 'ramp'], ['ramp', 'm1'], ['west', 'rim'], ['sw', 'rim'], ['east', 'crane'], ['crane', 'steel'], ['corner', 'steel'], ['corner', 'east2'], ['steel', 'east2'], ['front', 'yard', 'cross'], ['gate', 'yardE', 'cross'], ['yard', 'yardE'], ['yard', 'yardW']];
-const SOLID = [PLAN.building, SITE.pit, SITE.roadIn, SITE.apron, SITE.roadOut, SITE.gcTrailer.rect, [70, 60, 89.5, 64], SITE.steelWing];
-const cuts = (r, a, b) => { let t0 = 0, t1 = 1; for (const k of [0, 1]) { const d = b[k] - a[k], lo = r[k] - a[k], hi = r[k + 2] - a[k]; if (Math.abs(d) < 1e-6) { if (lo > 0 || hi < 0) return false; continue; } const u = lo / d, v = hi / d; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); } return t0 < t1; };
-const open = (a, b) => !SOLID.some((r) => !inRect(r, ...a, .1) && !inRect(r, ...b, .1) && cuts(r, a, b));
-const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-function outside(a, b) { // shortest footpath from a to b: [{ p:[x,z], how }]
-  if (open(a, b)) return [{ p: b, how: '' }];
-  const pts = { ...NODES, A: a, B: b }, edges = PATHS.map(([u, v, how]) => [u, v, how || '']); for (const end of ['A', 'B']) { const near = Object.keys(NODES).filter((n) => open(pts[end], NODES[n])); for (const n of near.length ? near : Object.keys(NODES)) edges.push([end, n, '']); }
-  const cost = { A: 0 }, from = {}, done = new Set(); for (;;) {
-    let u = null; for (const k of Object.keys(cost)) if (!done.has(k) && (u === null || cost[k] < cost[u])) u = k; if (u === null || u === 'B') break; done.add(u);
-    for (const [p, q, how] of edges) { const v = p === u ? q : q === u ? p : null; if (!v) continue; const c = cost[u] + far(pts[u], pts[v]) * (how === 'walk' ? .9 : how === 'cross' ? 1.6 : 1); if (!(v in cost) || c < cost[v]) { cost[v] = c; from[v] = [u, how]; } }
-  }
-  const out = []; for (let k = 'B'; k !== 'A' && from[k]; k = from[k][0]) out.unshift({ p: pts[k], how: from[k][1] }); return out.length ? out : [{ p: b, how: '' }];
-}
-export function route(from, to) { // from/to: [x, y, z]. Returns { steps:[text], points:[[view, x, z]], metres }
-  const steps = [], a = viewAt(...from), b = viewAt(...to); let at = [from[0], from[2]], view = a, metres = 0; const points = [[view, ...at]];
-  const go = (p) => { metres += far(p, at); at = p; points.push([view, ...at]); }, round = (d) => Math.max(1, Math.round(d));
-  const walk = (p, last) => { // outdoors, along footpaths
-    let green = 0, plain = 0, start = at; const flush = () => { if (green > 4) steps.push(`Follow the walkway for ${round(green)} m.`); if (plain > 4) steps.push(`${steps.length ? 'Then ' : ''}${round(plain)} m ${compass(at[0] - start[0], at[1] - start[1])}.`); green = plain = 0; start = at; };
-    for (const leg of outside(at, p)) { if (leg.how === 'cross') { flush(); go(leg.p); steps.push('Cross the truck road. Stop first, and wait until the driver has seen you.'); start = at; continue; } if ((leg.how === 'walk') !== (green > 0) && green + plain) flush(); if (leg.how === 'walk') green += far(leg.p, at); else plain += far(leg.p, at); go(leg.p); } if (last || green || plain > 15) flush();
-  };
-  const lvl = (id) => (id === 'site' ? 'l1' : id), n = (id) => Math.round((LEVELS[lvl(id)].y + 4.5) / 4.5);
-  if (inPit(from) && !inPit(to)) { go(RAMP); steps.push('Up the ramp on the south side of the excavation.'); }
-  if (a !== b) {
-    if (a === 'site') { walk(DOOR); view = 'l1'; steps.push('In by the main entrance, south face near line 6.'); points.push([view, ...at]); }
-    if (n(a) !== n(b)) {
-      const s = [...STAIRS].sort((p, q) => far(p.at, at) - far(q.at, at))[0]; go(s.at); view = lvl(b); const d = n(b) - n(a); metres += Math.abs(d) * 12;
-      steps.push(`${s.name[0].toUpperCase() + s.name.slice(1)}, by line ${s.line}, ${d > 0 ? 'up' : 'down'} ${Math.abs(d)} level${Math.abs(d) > 1 ? 's' : ''} to ${LEVELS[lvl(b)].name}.`); points.push([view, ...at]);
-    }
-    if (b === 'site') { go(DOOR); view = 'site'; steps.push('Out by the main entrance, south face near line 6.'); points.push([view, ...at]); }
-  }
-  const end = [to[0], to[2]];
-  if (view === 'site') { if (inPit(to) && !inPit(from)) { walk(RAMP); steps.push('Down the ramp on the south side of the excavation.'); go(end); } else walk(end, true); }
-  else { const last = far(end, at); if (last > 1) steps.push(`${steps.length ? 'Then ' : ''}${round(last)} m ${compass(end[0] - at[0], end[1] - at[1])}.`); go(end); }
-  return { steps, points, metres };
-}
-
-// ---- a safe place to stand ------------------------------------------------
-// Floors are built by other modules and get cluttered, so never trust the coordinate: look for clear floor around it.
-export function safeSpot(sim, at, yawDeg = 0, o = {}) {
-  const { physics: ph, zones } = sim, { RAPIER, world, GROUPS } = ph; const [x, y, z] = at;
-  const zone = zones.at({ x, y: y + 1, z }); if (zone) zones.ensure(zone); for (const q of zones.list) if (q.exterior && !q.built) zones.ensure(q);
-  ph.step(1 / 60); // new colliders can be queried only after a step
-  const shape = new RAPIER.Capsule(.5, .34), turn = { x: 0, y: 0, z: 0, w: 1 }, down = { x: 0, y: -1, z: 0 }, not = sim.player.body, chest = 1.2;
-  const floorAt = (px, pz) => { const h = ph.ray({ x: px, y: y + 1.1, z: pz }, down, 1.9, { groups: GROUPS.solidRay }); return h && h.dist > .02 && h.normal.y > .85 ? h.point.y : null; };
-  const room = (px, py, pz) => !world.intersectionWithShape({ x: px, y: py + .92, z: pz }, turn, shape, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, GROUPS.player, undefined, not);
-  const people = (px, py, pz) => sim.npc.list.some((n) => n.pos && Math.abs(n.pos.y - py) < 1.5 && Math.hypot(n.pos.x - px, n.pos.z - pz) < .9);
-  const reach = (px, py, pz) => { const d = Math.hypot(px - x, pz - z); if (d < .1) return true; const h = ph.ray({ x, y: y + chest, z }, { x: (px - x) / d, y: 0, z: (pz - z) / d }, d, { groups: GROUPS.solidRay, solid: false }); return !h || h.dist > d - .05; }; // stay on this side of the wall
-  const roads = o.roads ? [] : [SITE.roadIn, SITE.apron, SITE.roadOut];
-  const test = (px, pz, strict) => {
-    if (y > -1 && y < 1 && roads.some((r) => inRect(r, px, pz, .3))) return null; const f = floorAt(px, pz); if (f == null || Math.abs(f - y) > .7) return null;
-    for (const [a, b] of [[.4, 0], [-.4, 0], [0, .4], [0, -.4]]) { const g = floorAt(px + a, pz + b); if (g == null || Math.abs(g - f) > .2) return null; }
-    return room(px, f, pz) && !people(px, f, pz) && (!strict || reach(px, f, pz)) ? [px, f, pz] : null;
-  };
-  let spot = null;
-  for (const strict of [true, false]) for (let r = 0; r <= (o.reach || 6) && !spot; r += .4) { const n = r ? Math.max(6, Math.round(r * 7)) : 1; for (let i = 0; i < n && !spot; i++) { const t = i / n * Math.PI * 2 + r; spot = test(x + Math.cos(t) * r, z + Math.sin(t) * r, strict); } }
-  if (!spot) return null;
-  // do not arrive with your nose against a wall
-  const want = yawDeg * Math.PI / 180, view = (t) => ph.ray({ x: spot[0], y: spot[1] + 1.5, z: spot[2] }, { x: -Math.sin(t), y: 0, z: -Math.cos(t) }, 12, { groups: GROUPS.solidRay })?.dist ?? 12; let yaw = want, best = view(want);
-  if (best < 2) for (let i = 1; i < 16; i++) { const t = want + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8, d = view(t); if (d > best + .8) { best = d; yaw = t; } }
-  return { at: spot, yaw };
-}

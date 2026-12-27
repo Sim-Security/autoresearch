@@ -71,6 +71,7 @@ export const BADGES = [
   B('levels', 'People', 'map', 'Basement to deck', 'Set foot on all seven levels.', 'Seven floors, seven stages. Walking down is watching the job get finished.', 7, (c) => Object.keys(c.stats.zones || {}).filter((z) => /^(b1|l[1-6])$/.test(z)).length),
   B('boots', 'People', 'dot', 'Boots, not email', 'Walk ten kilometres on site.', 'Nobody ever ran a floor from a chair.', 10, (c) => Math.floor((c.stats.metres || 0) / 1000)),
 
+  B('first-lift', 'Machines', 'crane', 'First lift', 'Land a load with the tower crane.', 'That is what 214 people wait for every morning.', 1, (c) => (c.keys('machine:tower-crane/').some((k) => !k.endsWith('/signals')) ? 1 : 0)),
   B('seat', 'Machines', 'crane', 'Seat time', 'Finish a task on four different machines.', 'You plan a lift better once you have felt a load swing.', 4, (c) => new Set(c.keys('machine:').map((k) => k.split('/')[0])).size),
   B('operator', 'Machines', 'play', 'Smooth hands', 'Score 90 on any five machine tasks.', 'Good operators look slow. They only move once.', 5, (c) => c.keys('machine:').filter((k) => c.tasks[k] >= 90).length),
 
@@ -83,16 +84,17 @@ export const BADGES = [
 ];
 
 const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v)), CAP = 80;
-const newDay = (sim) => ({ day: sim.time.day, kpi: { ...sim.state.get('kpi') }, xp: sim.state.get('xp.total', 0), metres: 0, found: 0, right: 0, tasks: [], machines: [], missions: [], people: 0, learned: 0, incidents: [], nearMisses: [], warnings: 0, toolbox: false, beats: [], notes: [] });
+const newDay = (sim) => ({ day: sim.time.day, kpi: { ...sim.state.get('kpi') }, xp: sim.state.get('xp.total', 0), metres: 0, found: 0, right: 0, tasks: [], machines: [], missions: [], people: 0, learned: 0, incidents: [], nearMisses: [], warnings: 0, toolbox: false, beats: [], notes: [], rep: {} }); // rep: how often each good deed counted today, kept in the save so that a reload does not start the count again
 
 export default {
   id: 'score',
   init(sim) {
     const { state, bus } = sim, css = sim.ui.h('style', { id: 'css-score' }, CSS); document.head.append(css);
     const S = (k, d) => state.get('score.' + k, d); if (!state.get('score.tasks')) state.set('score', { log: [], tasks: {}, stats: {}, days: [], today: null });
-    let dirty = true, wait = 0, flush = 0, metres = 0, lastOut = -1e9, lastXpOut = -1e9, own = 0; const names = new Map(BADGES.map((b) => [b.id, b])), repeats = new Map();
+    let dirty = true, wait = 0, flush = 0, metres = 0, lastOut = -1e9, lastXpOut = -1e9, own = 0; const names = new Map(BADGES.map((b) => [b.id, b]));
     const today = () => { let t = S('today'); if (!t || t.day !== sim.time.day) { t = newDay(sim); state.set('score.today', t); } return t; };
-    const patchDay = (p) => state.set('score.today', { ...today(), ...p }), push = (k, v) => patchDay({ [k]: [...(today()[k] || []), v] });
+    // Free walk counts what you find, learn and practise. The five numbers, the day and its report stay as the working day left them
+    const strolling = () => sim.playMode === 'walk', patchDay = (p) => strolling() ? null : state.set('score.today', { ...today(), ...p }), push = (k, v) => patchDay({ [k]: [...(today()[k] || []), v] });
     const bump = (k, d = 1) => { state.set('score.stats.' + k, (S('stats.' + k, 0) || 0) + d); dirty = true; }, mark = (set, id) => { if (S(`stats.${set}`)?.[id]) return false; state.set('score.stats.' + set, { ...(S('stats.' + set) || {}), [id]: 1 }); dirty = true; return true; };
     const role = () => state.get('role') || 'project-coordinator';
     const byUs = (fn) => { own++; try { return fn(); } finally { own--; } };
@@ -100,8 +102,8 @@ export default {
     // ---- the five numbers --------------------------------------------------------------
     // The same good deed counts twice a day at most, and above 90 every step is one point: the last ten are the slow ones.
     function kpi(key, delta, reason = '') {
-      if (!own) lastOut = performance.now(); if (!KEYS.has(key) || !Number.isFinite(delta) || !delta) { if (!KEYS.has(key)) console.warn('unknown KPI', key, reason); return 0; }
-      const was = state.get('kpi.' + key, 70); if (delta > 0) { const k = `${sim.time.day}|${key}|${reason}`, n = (repeats.get(k) || 0) + 1; repeats.set(k, n); if (n > 2) return 0; if (was >= 90) delta = Math.min(1, delta); }
+      if (!own) lastOut = performance.now(); if (!KEYS.has(key) || !Number.isFinite(delta) || !delta) { if (!KEYS.has(key)) console.warn('unknown KPI', key, reason); return 0; } if (strolling()) return 0;
+      const was = state.get('kpi.' + key, 70); if (delta > 0) { const k = `${key}|${reason}`, rep = today().rep || {}, n = (rep[k] || 0) + 1; if (n > 2) return 0; patchDay({ rep: { ...rep, [k]: n } }); if (was >= 90) delta = Math.min(1, delta); }
       const now = Math.round(clamp(was + delta) * 10) / 10, d = Math.round((now - was) * 10) / 10; if (!d) return 0; state.set('kpi.' + key, now);
       state.set('score.log', [{ t: Math.round(absMinutes(sim.time)), key, delta: d, reason, value: now }, ...(S('log') || [])].slice(0, CAP)); dirty = true; bus.emit('kpi:change', { key, delta: d, reason, value: now }); return d;
     }
@@ -111,8 +113,10 @@ export default {
       bus.emit('xp:change', { delta: n, reason, role: r, total: state.get('xp.total'), roleXp: now.xp }); if (now.index > was.index) { bus.emit('rank:up', { role: r, rank: now.name, index: now.index }); sim.audio.play('success'); news('You are now ' + now.name + '.', { title: 'Promoted', kind: 'good', icon: 'hardhat', ms: 6500 }); } return n;
     }
     function learn(id) { if (!id) return false; if (Array.isArray(id)) return id.map(learn).some(Boolean); if (state.get('learned')?.[id]) return false; state.set('learned', { ...(state.get('learned') || {}), [id]: 1 }); patchDay({ learned: today().learned + 1 }); byUs(() => xp(4, 'Learned something new')); bus.emit('learn', { topic: id }); return true; }
-    // Promotions and badges wait until no dialog is in the way. hush() clears the messages when a dialog opens and brings back good news that nobody had time to read
-    const queue = []; let fresh = null; const news = (text, o) => queue.push({ text, o }), hush = () => { if (fresh && sim.elapsed - fresh.at < 3) queue.unshift(fresh.item); fresh = null; sim.ui.layers.toast.replaceChildren(); };
+    // Promotions and badges come one at a time and only while you look at the site: not over a dialog, a sheet, an app, a conversation, the camera or the controls of a machine.
+    // When one of those opens, the message goes away, and comes back later if nobody had time to read it. hush() does that and clears all other messages too
+    const queue = []; let fresh = null; const news = (text, o) => queue.push({ text, o }), busy = () => sim.ui.blocking || !!sim.npc.impl?.talking || !!sim.inspect.impl?.up || !!sim.machines.active, hold = () => { if (!fresh) return; if (fresh.el.isConnected && sim.elapsed - fresh.at < 3) queue.unshift(fresh.item); fresh.el.remove(); fresh = null; }, hush = () => { hold(); sim.ui.layers.toast.replaceChildren(); };
+    bus.on('ui:blocking', (on) => on && hold()); bus.on('inspect:up', hold); bus.on('machine:enter', hold);
     function badge(id) { const b = names.get(id); if (!b) { console.warn('unknown badge', id); return false; } if (state.get('badges')?.[id]) return false; state.set('badges', { ...(state.get('badges') || {}), [id]: Math.round(absMinutes(sim.time)) || 1 }); byUs(() => xp(25, 'Badge: ' + b.name)); push('notes', 'Earned the badge ' + b.name); sim.audio.play('success'); news(b.why, { title: 'Badge: ' + b.name, kind: 'good', icon: b.icon, ms: 7000 }); bus.emit('badge:earned', { id, name: b.name }); return true; }
 
     // ---- what badges can ask about ------------------------------------------------------
@@ -161,7 +165,7 @@ export default {
     // Files today's report and opens a new day on the calendar. missions.js decides when.
     function closeDay(next = sim.time.day + 1) {
       const r = dayReport(); if (!r.incidents.length) bump('cleanDays'); if (KPIS.every((k) => state.get('kpi.' + k.id) >= 75)) bump('balancedDays'); bump('days');
-      state.set('score.days', [...(S('days') || []), { day: r.day, date: r.date, grade: r.grade, kpi: { ...state.get('kpi') }, found: r.found, missions: r.missions.length, tasks: r.tasks.length + r.machines.length, metres: r.metres, incidents: r.incidents.length }].slice(-30)); bump('metres', metres); metres = 0; repeats.clear(); sim.time.day = next; state.set('score.today', newDay(sim)); return r;
+      state.set('score.days', [...(S('days') || []), { day: r.day, date: r.date, grade: r.grade, kpi: { ...state.get('kpi') }, found: r.found, missions: r.missions.length, tasks: r.tasks.length + r.machines.length, metres: r.metres, incidents: r.incidents.length }].slice(-30)); bump('metres', metres); metres = 0; sim.time.day = next; state.set('score.today', newDay(sim)); return r;
     }
     const { h, icon } = sim.ui, signed = (d) => (d > 0 ? '+' : d < 0 ? '\u2212' : '') + Math.abs(d);
     // Five rows: where each number stood, where it stands, and the biggest reason. rows as in dayReport().kpis
@@ -186,7 +190,7 @@ export default {
       dayReport, closeDay, showDay, ui: { kpiTable, stars, dayBody, signed }, count: bump, hush,
     };
     this.update = (dt) => {
-      if (queue.length && !sim.ui.blocking && (!fresh || sim.elapsed - fresh.at > 2)) { const item = queue.shift(); fresh = { item, at: sim.elapsed }; sim.ui.toast(item.text, item.o); }
+      if (queue.length && !busy() && !fresh?.el.isConnected) { const item = queue.shift(); fresh = { item, at: sim.elapsed, el: sim.ui.toast(item.text, item.o) }; } else if (fresh && busy()) hold();
       if ((flush += dt) > 20 && metres > 0) { flush = 0; bump('metres', metres); patchDay({ metres: (today().metres || 0) + metres }); metres = 0; }
       if (!dirty || (wait -= dt) > 0) return; dirty = false; wait = 1; const got = state.get('badges') || {}; for (const b of BADGES) if (!got[b.id] && have(b) >= b.goal) { badge(b.id); dirty = true; break; } // one at a time, so each can be read
     };

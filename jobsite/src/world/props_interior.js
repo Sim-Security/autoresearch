@@ -64,7 +64,7 @@ export function enableScreens(sim) {
   sim.mats.get = function get(name) { return lit.get(name) || base.call(sim.mats, name); };
 }
 function litMaterial(sim, page) {
-  enableScreens(sim); const name = 'lit-' + page.name; if (!sim.mats.litPages.has(name)) { const m = new THREE.MeshBasicMaterial({ map: page.map, vertexColors: true, toneMapped: false }); m.name = name; m.userData.tile = 1; sim.mats.litPages.set(name, m); }
+  enableScreens(sim); const name = 'lit-' + page.name; if (!sim.mats.litPages.has(name)) { const m = new THREE.MeshBasicMaterial({ map: page.map, vertexColors: true, toneMapped: false }); m.name = name; m.userData.tile = 1; m.userData.atlas = true; m.onBeforeRender = page.onBeforeRender; sim.mats.litPages.set(name, m); } // the page is painted when a screen on it is looked at, too
   return name;
 }
 export const ART = {}; // name: [pixels wide, pixels high, draw(g, w, h)]

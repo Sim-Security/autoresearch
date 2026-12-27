@@ -2,6 +2,8 @@
 // material.userData.tile = metres covered by one texture repeat (kit UVs are in metres and divided by it).
 // Tintable materials are near-white: pass {color:'#c8102e'} to any kit call to tint via vertex colours (no extra draw call).
 // Textures are painted on first use by world/materials.js. Every geometry needs a `color` attribute (the kit always writes one).
+// A plain, an instanced and a skinned mesh need three different shaders. One material shared between them makes three.js look its shader up again at
+// every change, so each kind gets a twin of the material: same textures, same settings, its own shader. fit(root) hands them out.
 import * as THREE from '../../vendor/three.js';
 import { paint, paintGrime, releaseNoise } from '../world/materials.js';
 // name: [base colour, roughness, metalness, tile metres, options]
@@ -36,6 +38,8 @@ const PACKED_ROUGH = 'float roughnessFactor = clamp( roughness * sampledDiffuseC
 const REFLECT = `#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
 	radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );
 #endif`;
+// The few real lamps would each burn a hard white disc into smooth glass that looks like a second sun: glass keeps the sun and the reflections, not those.
+const LAMP_END = '#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )', NO_LAMP_SPOT = THREE.ShaderChunk.lights_fragment_begin.replace(LAMP_END, 'reflectedLight.directSpecular *= .04;\n' + LAMP_END);
 function patch(m, f, u) {
   const key = 'site' + (f.packed ? 'R' : '') + (f.grime ? 'G' : '') + (f.grit ? 'D' : '') + (f.glare ? 'A' : '');
   m.customProgramCacheKey = () => key;
@@ -44,7 +48,7 @@ function patch(m, f, u) {
     if (f.grime) { sh.uniforms.grimeMap = u.map; sh.uniforms.grime = u.grime; swap('map_pars_fragment', '#include <map_pars_fragment>\n' + GRIME_HEAD); swap('map_fragment', '#include <map_fragment>' + grimeCode(f.packed, f.grit)); }
     if (f.packed) swap('roughnessmap_fragment', PACKED_ROUGH + (f.grime ? GLOSS_DRIFT : ''));
     if (m.isMeshStandardMaterial) swap('lights_fragment_maps', REFLECT);
-    if (f.glare) swap('opaque_fragment', 'diffuseColor.a = clamp( diffuseColor.a + dot( totalSpecular, vec3( .4 ) ), 0.0, 1.0 );\n#include <opaque_fragment>');
+    if (f.glare) { swap('lights_fragment_begin', NO_LAMP_SPOT); swap('opaque_fragment', 'diffuseColor.a = clamp( diffuseColor.a + dot( totalSpecular, vec3( .4 ) ), 0.0, 1.0 );\n#include <opaque_fragment>'); }
     sh.fragmentShader = s;
   };
 }
@@ -53,7 +57,7 @@ function texture(data, N, srgb, aniso) {
   t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; t.needsUpdate = true; return t; // the GPU copy is enough, free the JS one
 }
 export function createMaterials(initialQuality) {
-  const cache = new Map(), cost = new Map(); let tidy = 0, quality = null, env = null, level = 1, bytes = 0, painted = 0; const grimeMap = { value: null };
+  const cache = new Map(), cost = new Map(); let tidy = 0, quality = null, env = null, level = 1, bytes = 0, painted = 0; const grimeMap = { value: null }, bare = new Set(), twins = new WeakMap();
   const q = () => (quality ||= globalThis.__sim?.engine?.quality || initialQuality || { tex: 512, aniso: 4 }); const plain = (o) => q().tex <= 256;
   const sizeOf = (x) => Math.max(128, Math.round(q().tex * (x.res || 1)));
   // paint (or repaint) the textures of one material
@@ -67,7 +71,7 @@ export function createMaterials(initialQuality) {
     const packed = !!x.std && !x.blend, grime = !!x.drift; if (m.isMeshStandardMaterial) m.roughness = packed ? 1 : rough;
     if (grime && !grimeMap.value) { const s = low ? 128 : 256; grimeMap.value = texture(paintGrime(s), s, false, 1); }
     patch(m, { packed, grime, grit: grime && !!x.grit && !low, glare: !!x.std && !!x.blend }, { map: grimeMap, grime: { value: new THREE.Vector4(tile / (x.drift?.[0] || 1), x.drift?.[1] || 0, tile / (x.grit?.[0] || 1), x.grit?.[1] || 0) } });
-    m.needsUpdate = true; painted++; clearTimeout(tidy); tidy = setTimeout(releaseNoise, 4000); cost.set(m.name, +(performance.now() - t0).toFixed(1));
+    m.needsUpdate = true; for (const t of kin(m)) { for (const k of SAME) if (m[k] !== undefined) t[k] = m[k]; t.color.copy(m.color); if (m.normalMap) t.normalScale.copy(m.normalScale); t.needsUpdate = true; } painted++; clearTimeout(tidy); tidy = setTimeout(releaseNoise, 4000); cost.set(m.name, +(performance.now() - t0).toFixed(1));
   }
   function make(name) {
     const [c, rough, metal, tile, x = {}] = TABLE[name]; let m;
@@ -76,13 +80,24 @@ export function createMaterials(initialQuality) {
     else m = new THREE.MeshLambertMaterial({ color: c, vertexColors: true });
     if (x.side) m.side = x.side; if (x.alphaTest) m.alphaTest = x.alphaTest; if (x.glow) m.emissive.set(c).multiplyScalar(x.glow);
     if (x.blend) { m.transparent = true; m.opacity = x.opacity ?? 1; m.depthWrite = false; m.forceSinglePass = true; }
-    m.name = name; m.userData.tile = tile; dress(m); return m;
+    m.name = name; m.userData.tile = tile; if (api.later) bare.add(m); else dress(m); return m;
   }
-  const lit = (fn) => { for (const m of cache.values()) if (m.isMeshStandardMaterial) fn(m); };
+  const SAME = ['map', 'normalMap', 'roughness', 'envMap', 'envMapIntensity', 'onBeforeCompile', 'customProgramCacheKey'], kin = (m) => Object.values(twins.get(m) || {});
+  function twin(m, kind) {
+    if (!kind || !m?.isMaterial || m.isShaderMaterial || m.userData.twin) return m; let set = twins.get(m); if (!set) twins.set(m, set = {}); if (set[kind]) return set[kind];
+    const u = m.userData; m.userData = {}; const t = m.clone(); m.userData = u; t.userData = Object.assign(Object.create(u), { twin: true }); t.name = m.name; t.onBeforeCompile = m.onBeforeCompile; t.customProgramCacheKey = m.customProgramCacheKey; if (Object.hasOwn(m, 'onBeforeRender')) t.onBeforeRender = m.onBeforeRender; m.addEventListener('dispose', () => t.dispose()); return set[kind] = t;
+  }
+  const kindOf = (o) => (o.isInstancedMesh ? 'i' + (o.instanceColor ? 'c' : '') : o.isSkinnedMesh ? 's' : '') + (o.geometry?.attributes.color?.itemSize === 3 ? '3' : '');
+  const lit = (fn) => { for (const m of cache.values()) if (m.isMeshStandardMaterial) { fn(m); for (const t of kin(m)) fn(t); } };
   const api = {
     names: Object.keys(TABLE), get painted() { return painted; },
-    get(name) {
-      let m = cache.get(name); if (m) return m;
+    // later: materials asked for now get their textures afterwards, one at a time through dress() (a floor that is built ahead)
+    later: false, get bare() { return bare.size; }, dress(all) { for (const m of bare) { bare.delete(m); dress(m); if (!all) break; } return bare.size; },
+    twin, kindOf, all(fn) { for (const m of cache.values()) { fn(m); for (const t of kin(m)) fn(t); } },
+    // give every mesh below root the twin made for its kind, and draw see-through sheets once instead of twice
+    fit(root) { root.traverse((o) => { const m = o.material; if (!m || Array.isArray(m)) return; if (m.transparent && m.side === DS && !m.forceSinglePass) m.forceSinglePass = true; const k = kindOf(o); if (k) o.material = twin(m, k); }); },
+    get(name, kind) {
+      if (kind) return twin(api.get(name), kind); let m = cache.get(name); if (m) { if (!api.later && bare.delete(m)) dress(m); return m; }
       if (!TABLE[name]) { const page = /^signs\d+$/.test(name) && globalThis.__sim?.signs?.pages.find((p) => p.mat.name === name); if (page) return page.mat; console.warn('unknown material', name); globalThis.__sim?.errors?.push('unknown material ' + name + ' ' + ((new Error().stack || '').match(/src\/(?!core)[\w/]+\.js:\d+/) || [''])[0]); return api.get('concrete'); }
       cache.set(name, m = make(name)); return m;
     },
@@ -90,7 +105,7 @@ export function createMaterials(initialQuality) {
     setEnvironment(tex) { const first = !env !== !tex; env = tex; lit((m) => { m.envMap = tex; if (first) m.needsUpdate = true; }); },
     setEnvironmentLevel(k) { level = k; lit((m) => { m.envMapIntensity = m.userData.env * k; }); },
     // Quality changed while playing: repaint what exists at the new size, with or without normal maps
-    adopt(next) { const was = quality; quality = next; if (!was || was.tex === next.tex) return; grimeMap.value?.dispose(); grimeMap.value = null; for (const m of cache.values()) dress(m); },
+    adopt(next) { const was = quality; quality = next; if (!was || was.tex === next.tex) return; grimeMap.value?.dispose(); grimeMap.value = null; bare.clear(); for (const m of cache.values()) dress(m); },
     drift(dt) { const w = cache.get('water'); if (w?.normalMap) { w.normalMap.offset.x = (w.normalMap.offset.x + dt * .011) % 1; w.normalMap.offset.y = (w.normalMap.offset.y + dt * .007) % 1; } },
     stats: () => ({ count: cache.size, ms: Math.round([...cost.values()].reduce((a, b) => a + b, 0)), megabytes: +(bytes / 1048576).toFixed(1), slowest: [...cost].sort((a, b) => b[1] - a[1]).slice(0, 12) }),
   };

@@ -43,7 +43,7 @@ function create(sim) {
 
   const boards = boardsAt.map((at, i) => new Load(sim, uB[i], 'board', boardShape(), at)), crate = new Load(sim, uC, 'crate', crateShape(), crateAt), junk = junkAt.map((j, i) => new Load(sim, uJ[i], 'junk', junkShape(j[0]), j.slice(1)));
   const scissor = createScissor(sim, probe, { id: 'scissor-lift', name: 'Scissor lift', unit: u4, at: [31.7, Y4, 10.9, 0], zone: 'l4', target: ROD, defects: true, max: 4.6, over: [[40.2, 11.2, 47.8, 12.9, 17.18], [27.4, 10.6, 30.7, 12.7, 17.1]], blurb: 'Electric, 0.81 m wide, 227 kg on the deck. It goes straight up and down, and that is the danger: the slab does not move.', onFixed: () => {}, onFit: (v) => { set.fit = v; }, onStop: () => {} });
-  const scissorL1 = createScissor(sim, probe, { above: 'the ceiling grid', id: 'scissor-lift-l1', name: 'Scissor lift, Level 1', unit: u1, at: LOBBY.at, zone: 'l1', max: 1.55, sheets: LOBBY.sheets, blurb: 'UA-07, parked in the lobby for the last ceiling tiles. The floor under it is finished: stay on the protection sheets, and watch your hat on the grid.', over: LOBBY.over });
+  const scissorL1 = createScissor(sim, probe, { above: 'the ceiling grid', id: 'scissor-lift-l1', name: 'Scissor lift, Level 1', unit: u1, at: LOBBY.at, zone: 'l1', max: 1.55, sheets: LOBBY.sheets, blurb: 'UA-07, parked by the lobby wall for the last ceiling tiles. The floor under it is finished: stay on the protection sheets, and watch your hat on the grid.', over: LOBBY.over });
   const boom = createBoom(sim, probe, { unit: U.boom, at: LOT.boom, target: LOT.anchor, mats: LOT.mats, onDone() {} });
   const tele = createLoader(sim, probe, { id: 'telehandler', kind: 'tele', kindName: 'telehandler', name: 'Telehandler', unit: U.tele, at: [LOT.tele.x, LOT.tele.z, LOT.tele.yaw], loads: boards, foreman: 'Kev', blurb: 'A forklift with an arm: 3,600 kg up close, 800 kg at 5 m. All four wheels steer. The chart decides, not the engine.', inspection: ['forks', 'tire', 'hose', 'belt', 'alarm', 'leak', 'chart', 'extinguisher'], tasks: teleTasks(sim, { slots: LOT.slots, yaw: 0, start: LOT.tele }) });
   const knocked = () => L.cones.reduce((n, c) => { const t = c.track.cur, h = c.home; return n + (t.p.distanceTo(h) > .35 || Math.abs(1 - 2 * (t.q.x ** 2 + t.q.z ** 2)) < .85 ? 1 : 0); }, 0);
@@ -60,10 +60,12 @@ function create(sim) {
     } };
   return api;
 }
-const LOBBY = { at: [43.5, 0, 31.5, Math.PI / 2], sheets: [[42.35, 26.0, 44.65, 36.3]], over: [[36, 27, 46.4, 35.6, 3.2]] };
+// Beside the wall, not in the walking lane from the front door: its own strip of sheets, joined to the lane that Level 1 lays
+const LOBBY = { at: [46.35, 0, 30.6, Math.PI / 2], sheets: [[42.35, 26.0, 44.65, 36.3], [45.7, 28.4, 47.0, 33.4], [44.6, 32.0, 47.0, 33.4]], over: [[36, 27, 47.1, 35.6, 3.2]] };
 
-// The floor board in the lobby belongs to Level 1; this is the stencil that tells you where the wheels go
-function buildSheets(rig) { const [x0, z0, , z1] = LOBBY.sheets[0], u = rig.unit('sheets', 3); u.part('root', (k) => { k.sign({ text: 'LIFT LANE   SHEETS ONLY', fg: '#fff', bg: '#c8102e', px: 260 }, x0 + .16, .017, (z0 + z1) / 2, 1.5, .13, { ry: -Math.PI / 2, rx: -Math.PI / 2 }); }); return u; }
+// The lane from the door belongs to Level 1; this is the strip the lift stands on and the stencil that tells you where the wheels go
+function buildSheets(rig) { const u = rig.unit('sheets', 3); u.part('root', (k) => { const N = { cast: false, skip: '-y' }, [, a, b] = LOBBY.sheets; k.boxMM('paper', a[0], 0, a[1], a[2], .0085, a[3], { color: '#c8ab80', ...N }); k.boxMM('paper', b[0], 0, b[1], a[0], .0085, b[3], { color: '#cfb389', ...N }); for (const [p, q, r, s] of [[a[0], a[1], a[0] + .06, b[1]], [a[2] - .06, a[1], a[2], a[3]], [a[0], a[1], a[2], a[1] + .06], [b[0], b[3] - .06, a[2], b[3]], [b[0], b[1], a[0], b[1] + .06]]) k.boxMM('plastic', p, .0085, q, r, .0115, s, { color: '#2f8f5b', ...N });
+    k.sign({ text: 'LIFT LANE   SHEETS ONLY', fg: '#fff', bg: '#c8102e', px: 260 }, a[0] + .16, .013, 30.2, 1.5, .13, { ry: -Math.PI / 2, rx: -Math.PI / 2 }); }); return u; }
 
 // The next trapeze for the prefabricated racks: one end has its nut, the other hangs in tie wire. Origin = the end that needs the nut
 function buildTrapeze(rig) {

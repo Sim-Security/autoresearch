@@ -105,7 +105,7 @@ export const EVENTS = [
     why: 'Halve the system until the leak has nowhere left to hide: fourteen plugs take four tests, not fourteen. Rule out the gauge, the plugs and the temperature first. A test that you help along finds nothing but trouble.' },
 
   { id: 'low-breaks', title: 'The seven day break', from: 'qc-lena', via: 'text', place: 'gc-trailer', learn: ['process-concrete-testing', 'process-reshoring'], roles: ['qaqc', 'superintendent'],
-    when: { time: [450, 960], day: [2] }, say: 'Lab results, column C4, Level 5: 7 day cylinders at 56 percent. We usually see 70. Luis wants to strip the reshores under that bay tomorrow morning. The cylinders spent one night outside, it was 2 degrees.',
+    when: { time: [450, 960], day: [2] }, say: 'Lab results, column C4, Level 5: 7 day cylinders at 56 percent. We usually see 70. Luis wants to strip the reshores under that bay tomorrow morning. The cylinders spent one night outside, it was 2 °C, about 36 °F.',
     ask: [{ t: 'Then the cylinders are wrong?', say: 'Maybe. Cold cylinders come out low. Or the concrete is low. That is why one number is not an answer.' }],
     options: [
       { t: 'The reshores stay. Ask Wes, and check the column with a hammer.', best: true, say: 'Email to Wes is written. I will have the hammer readings by noon.', fx: { quality: 3, safety: 1, schedule: -1 }, after: { day: 1, from: 'struct-wes', say: 'The hammer readings match the columns next to it. The cylinders got cold. Reshores can go out on Friday, on the field cure.', fx: { schedule: 1, quality: 1 } } },

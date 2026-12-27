@@ -35,6 +35,30 @@ test('leads, SF links and lag calendars', () => {
 test('milestones show the evening before or the morning after', () => {
   const r = schedule(net('2026-06-01', '5d', [['A', 5], ['FIN', 0, { type: 'finish-ms' }], ['GO', 0, { type: 'start-ms' }], ['B', 1]], ['A>FIN', 'FIN>GO', 'GO>B'])); eq(r.acts.FIN.finish, '2026-06-05'); eq(r.acts.GO.start, '2026-06-08'); eq(dates(r, 'B'), '2026-06-08 2026-06-08'); eq(r.acts.FIN.tf, 0); eq(r.acts.GO.tf, 0);
 });
+test('a finish milestone keeps the evening it is given, also on a Saturday or Sunday', () => {
+  let r = schedule(net('2026-06-01', '5d', [['CURE', 7, { cal: '7d' }], ['M', 0, { type: 'finish-ms' }], ['STRIP', 2]], ['CURE>M', 'M>STRIP'])); eq(dates(r, 'CURE'), '2026-06-01 2026-06-07'); eq(r.acts.M.finish, '2026-06-07'); eq(dates(r, 'STRIP'), '2026-06-08 2026-06-09'); eq(r.acts.CURE.tf, 0); eq(r.acts.M.tf, 0); eq(r.acts.M.lateFinish, '2026-06-07'); eq(r.acts.CURE.longest, true); eq(r.rels[0].driving && r.rels[1].driving, true);
+  r = schedule(net('2026-06-01', '5d', [['A', 6, { cal: '6d' }], ['M', 0, { type: 'finish-ms' }]], ['A>M'])); eq(r.acts.M.finish, '2026-06-06'); eq(r.finish, '2026-06-06'); eq(r.acts.A.tf, 0);
+  r = schedule(net('2026-06-01', '5d', [['A', 5], ['M', 0, { type: 'finish-ms', constraint: { type: 'SNET', date: '2026-06-10' } }]], ['A>M'])); eq(r.acts.M.finish, '2026-06-10'); eq(r.acts.A.tf, 3);
+});
+test('leads and start-to-finish links that hold a finish mean the evening before', () => {
+  let r = schedule(net('2026-06-01', '5d', [['A', 6], ['B', 2]], ['A>B FF-1'])); eq(dates(r, 'A'), '2026-06-01 2026-06-08'); eq(dates(r, 'B'), '2026-06-04 2026-06-05'); eq(r.rels[0].float, 0); eq(r.rels[0].driving, true); eq(r.acts.A.tf, 0); eq(r.acts.B.tf, 1); // one working day before Monday evening is Friday evening
+  r = schedule(net('2026-06-01', '5d', [['X', 5], ['A', 3], ['B', 2]], ['X>A', 'A>B SF'])); eq(r.acts.A.start, '2026-06-08'); eq(dates(r, 'B'), '2026-06-04 2026-06-05'); eq(r.rels[1].float, 0);
+  r = schedule(net('2026-06-01', '5d', [['A', 7, { cal: '7d' }], ['B', 1]], ['A>B FF'])); eq(r.acts.A.finish, '2026-06-07'); eq(dates(r, 'B'), '2026-06-08 2026-06-08'); // work that ends on Sunday still holds a five day crew until Monday
+  const p = net('2026-06-01', '5d', [['A', 6, { actualStart: '2026-06-01', actualFinish: '2026-06-08' }], ['B', 2, { actualStart: '2026-06-04', actualFinish: '2026-06-05' }], ['C', 1]], ['A>B FF-1', 'B>C']); p.dataDate = '2026-06-10'; eq(schedule(p).outOfSequence.length, 0);
+});
+test('free float: a start-to-start tie does not free the finish', () => {
+  const r = schedule(net('2026-06-01', '5d', [['A0', 3], ['A1', 7], ['A2', 1]], ['A0>A2 FS+1', 'A1>A2 SS'])); eq(dates(r, 'A1'), '2026-06-01 2026-06-09'); eq(dates(r, 'A2'), '2026-06-05 2026-06-05'); eq(r.acts.A1.tf, 0); eq(r.acts.A1.ff, 0);
+});
+test('4,000 random activities: late dates and free float are the last day that does no harm, and one day more does', () => {
+  let seed = 11; const rnd = () => ((seed = (seed * 48271) % 2147483647) / 2147483647), pick = (a) => a[Math.floor(rnd() * a.length)]; let n = 0;
+  while (n < 4000) {
+    const N = 3 + Math.floor(rnd() * 5), acts = [], links = new Set(); for (let i = 0; i < N; i++) { const type = rnd() < .12 ? 'finish-ms' : rnd() < .1 ? 'start-ms' : 'task'; acts.push(['A' + i, type === 'task' ? 1 + Math.floor(rnd() * 7) : 0, { type, cal: pick(['5d', '5d', '6d', '7d']) }]); for (let k = 0; k < 2 && i; k++) if (rnd() < .8) { const g = pick([0, 0, 0, 1, 2, -1, -2]); links.add(`A${Math.floor(rnd() * i)}>A${i} ${pick(['FS', 'FS', 'SS', 'FF', 'SF'])}${g < 0 ? g : '+' + g}`); } }
+    const p = net('2026-06-01', '5d', acts, [...links]), r = schedule(p); for (const a of p.activities) {
+      n++; const x = r.acts[a.id], cal = C.calendarOf(p, a.cal), ms = a.type === 'finish-ms', hold = (d) => { const q = C.cloneProject(p); activityOf(q, a.id).constraint = ms ? { type: 'FNET', date: C.isoDate(d - 1) } : { type: 'SNET', date: C.isoDate(d) }; return schedule(q); }, late0 = ms ? x.lf : x.ls, after = (k) => (ms ? (k ? cal.at(cal.c(x.ef) + k - 1) + 1 : x.ef) : cal.at(cal.c(x.resume) + k)), same = (q) => q.finishN === r.finishN && r.list.every((y) => y.id === a.id || (q.acts[y.id].es === y.es && q.acts[y.id].ef === y.ef)), t = () => a.id + ' ' + JSON.stringify([p.activities.map((y) => [y.id, y.type, y.dur, y.cal]), [...links]]);
+      assert.ok(x.tf >= 0 && x.ff <= x.tf, t()); eq(hold(late0).finishN, r.finishN, t()); assert.ok(hold(ms ? cal.next(late0) + 1 : cal.next(late0 + 1)).finishN > r.finishN, t()); assert.ok(same(hold(after(x.ff))) && !same(hold(after(x.ff + 1))), t());
+    }
+  }
+});
 test('must finish by gives negative float on the whole path', () => {
   const p = net('2026-06-01', '5d', [['A', 5], ['B', 5], ['C', 2]], ['A>B', 'A>C'], { mustFinishBy: '2026-06-10' }), r = schedule(p); eq(r.finish, '2026-06-12'); eq(r.acts.A.tf, -2); eq(r.acts.B.tf, -2); eq(r.acts.C.tf, 1); eq(r.projectFloat, -2);
   eq(schedule(p, { critical: { mode: 'tf', threshold: 1 } }).acts.C.critical, true); eq(schedule(p, { critical: { mode: 'longest' } }).acts.C.critical, false);
@@ -45,6 +69,8 @@ test('constraints: soft, hard, mandatory and as late as possible', () => {
   r = base({ type: 'FNET', date: '2026-06-16' }); eq(dates(r, 'B'), '2026-06-10 2026-06-16');
   r = base({ type: 'FNLT', date: '2026-06-10' }); eq(r.acts.B.finish, '2026-06-12'); eq(r.acts.B.tf, -2); eq(r.acts.A.tf, -2); eq(r.acts.C.tf, 0);
   r = base({ type: 'SNLT', date: '2026-06-04' }); eq(r.acts.A.tf, -2);
+  r = base({ type: 'SO', date: '2026-06-10' }); eq(dates(r, 'B'), '2026-06-10 2026-06-16'); eq(r.acts.B.tf, 0); eq(r.acts.A.tf, 2); r = base({ type: 'SO', date: '2026-06-03' }); eq(r.acts.B.start, '2026-06-08'); eq(r.acts.B.tf, -3); eq(r.acts.A.tf, -3); eq(r.acts.B.broken, false); // start on respects the logic, mandatory start does not
+  r = base({ type: 'FO', date: '2026-06-16' }); eq(dates(r, 'B'), '2026-06-10 2026-06-16'); eq(r.acts.B.tf, 0); r = base({ type: 'FO', date: '2026-06-10' }); eq(dates(r, 'B'), '2026-06-08 2026-06-12'); eq(r.acts.B.tf, -2);
   r = base({ type: 'MSO', date: '2026-06-03' }); eq(dates(r, 'B'), '2026-06-03 2026-06-09'); eq(r.acts.B.broken, true); eq(r.acts.A.tf, -3); eq(r.finish, '2026-06-10');
   r = base({ type: 'MFO', date: '2026-06-19' }); eq(dates(r, 'B'), '2026-06-15 2026-06-19');
   const p = net('2026-06-01', '5d', [['A', 5], ['X', 1], ['Y', 1], ['B', 1]], ['A>B', 'X>Y', 'Y>B']); for (const id of ['X', 'Y']) activityOf(p, id).constraint = { type: 'ALAP' }; r = schedule(p); eq(r.acts.Y.start, '2026-06-05'); eq(r.acts.X.start, '2026-06-04');
@@ -84,6 +110,14 @@ test('leveling delays the work with the most float first', () => {
 });
 test('baseline variance: positive slip means later', () => {
   const p = classic(), r = schedule(p), bl = C.makeBaseline(p, r); activityOf(p, 'B').dur = 6; edit.addActivity(p, { id: 'N', name: 'New', dur: 1 }); const v = C.variance(p, schedule(p), bl); eq(v.finishSlip, 2); eq(v.acts.B.durChange, 2); eq(v.acts.D.startSlip, 2); eq(v.acts.C.finishSlip, 0); eq(v.acts.N.isNew, true);
+});
+test('schedule log: the first and the last activity are counted and explained, a real open end is not hidden behind them', () => {
+  const p = net('2026-06-01', '5d', [['S', 0, { type: 'start-ms' }], ['A', 5], ['E', 0, { type: 'finish-ms' }]], ['S>A', 'A>E']), row = (label) => C.scheduleLog(p, schedule(p)).sections.find((s) => s.title === 'Warnings').rows.find((r) => r[0] === label);
+  let r = row('Activities without predecessors'); eq(r[1], 1); eq(r[2].ok, true); eq(r[2].note, 'This is the first one, S. That is normal.'); eq(row('Activities without successors')[2].note, 'This is the last one, E. That is normal.');
+  edit.addActivity(p, { id: 'X', name: 'Loose', dur: 2 }); r = row('Activities without predecessors'); eq(r[1], 2); eq(r[2].ok, false); eq(r[2].note, 'One of them is the first one, S. That is normal.'); assert.match(C.scheduleLog(p, schedule(p)).text, /No predecessor: X/);
+});
+test('health: high float gives the working days and the days on the activity calendar', () => {
+  const p = net('2026-06-01', '5d', [['A', 100], ['F', 7, { cal: '7d' }], ['E', 0, { type: 'finish-ms' }]], ['A>E', 'F>E']), r = schedule(p), h = C.healthCheck(p, r, null).checks.find((c) => c.id === 'high-float'); eq(r.acts.A.finish, '2026-10-19'); eq(r.acts.F.tf, 134); eq(h.items[0].text, 'F Activity F: 95 working days of float, 134 days on its own calendar'); // F ends Sun 7 Jun. Nineteen full weeks to 9 Oct are 95 days, 13 to 16 Oct four more, then Mon 19 Oct
 });
 test('time impact analysis separates new delay from existing delay', () => {
   const p = net('2026-06-01', '5d', [['A', 10], ['B', 4], ['END', 0, { type: 'finish-ms' }]], ['A>END', 'B>END'], { mustFinishBy: '2026-06-10' }), frag = { id: 'F', activities: [{ id: 'F1', name: 'Extra', dur: 8, codes: {}, res: [] }], relationships: [{ pred: 'B', succ: 'F1' }, { pred: 'F1', succ: 'END' }], remove: [{ pred: 'B', succ: 'END' }] }; const t = C.timeImpact(p, frag);

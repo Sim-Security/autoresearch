@@ -1,13 +1,14 @@
 // Everything you can see of the material and personnel hoist: mast, ties, enclosure, car, gates, and the ground yard round its base.
-// World layout (metres): the car stands at x 15.14 to 17.86, z 36.93 to 39.87. People get on from the west side at the ground, and off through
-// the north side at every landing (clear opening x 15.3 to 17.55, because the column at grid 3/E stands behind the rest). Mast on the east side.
+// World layout (metres): the car is 4.0 m long and 1.5 m wide inside and stands along the face, x 15.14 to 19.26, z 36.93 to 38.51. People get on
+// through the west end at the ground, and off through the north side at every landing (clear opening x 15.3 to 17.55, because the column at grid 3/E
+// stands behind the rest). Mast at the east end.
 import * as THREE from '../../vendor/three.js';
 import { LEVELS, GRADE } from '../config.js';
 
-export const CAR = { x: 16.5, z: 38.4, hx: 1.36, hz: 1.47, roof: 2.36 };       // half sizes; the car origin is the middle of the floor, on top
-export const DOOR = { nx: -.075, nw: 2.25, nz: -1.41, wz: -.05, ww: 2.0, wx: -1.3, h: 1.98, lift: 2.02 }; // north and west car doors, car coordinates
-export const MAST = { x: 18.42, z: 38.4, s: .65, base: -.11, sec: 1.508, n: 19 }; MAST.top = MAST.base + MAST.sec * MAST.n;
-export const FENCE = { x0: 14.76, x1: 19.4, z0: 36.86, z1: 40.08, h: 2.25, gate: [37.35, 39.35] };
+export const CAR = { x: 17.2, z: 37.72, hx: 2.06, hz: .79, roof: 2.36 };       // half sizes; the car origin is the middle of the floor, on top
+export const DOOR = { nx: -.775, nw: 2.25, nz: -.73, wz: 0, ww: 1.3, wx: -2.0, h: 1.98, lift: 2.02 }; // north and west car doors, car coordinates
+export const MAST = { x: 19.82, z: 37.72, s: .65, base: -.11, sec: 1.508, n: 19 }; MAST.top = MAST.base + MAST.sec * MAST.n;
+export const FENCE = { x0: 14.76, x1: 20.8, z0: 36.86, z1: 39.5, h: 2.25, gate: [37.04, 38.4] };
 export const FLOORS = ['l1', 'l2', 'l3', 'l4', 'l5', 'l6'], Y = (id) => LEVELS[id].y;
 export const RATED = 2700, PERSONS = 20;
 const C = { orange: '#f0641e', yellow: '#f2c40f', red: '#c8102e', galv: '#b9bfc2', pale: '#e6e3da', teal: '#1f6470', dark: '#2b2f33', green: '#2f9a4a', frame: '#d3d6d6' };
@@ -31,16 +32,17 @@ function section(k, o = {}) {
 function mast(k) {
   for (let i = 0; i < MAST.n; i++) k.at(MAST.x, MAST.base + i * MAST.sec, MAST.z, 0, () => section(k, i === MAST.n - 1 ? { color: C.red, noRack: true } : { color: ['#b9bfc2', '#aeb5b8', '#c3c8ca', '#b4bbbd'][(i * 7) % 4] }));
   // cable guides on the outside corner every 6 m keep the trailing cable from blowing about
-  for (let y = 4.2; y < 24; y += 6) { k.pipe('metal', [MAST.x - .3, y, MAST.z + .33], [17.98, y, 39.72], .016, { ...N, color: C.yellow }); k.pipe('metal', [17.98, y, 39.52], [17.98, y, 39.8], .016, { ...N, color: C.yellow }); }
+  for (let y = 4.2; y < 24; y += 6) { const x = CAR.x + hxCable.x, z = CAR.z + hxCable.z; k.pipe('metal', [MAST.x - .3, y, MAST.z + .33], [x + .04, y, z + .12], .016, { ...N, color: C.yellow }); k.pipe('metal', [x + .04, y, z - .08], [x + .04, y, z + .2], .016, { ...N, color: C.yellow }); }
   for (const id of FLOORS.slice(1)) tie(k, Y(id) - .15);
   k.box('metal', MAST.x, MAST.top, MAST.z, .75, .05, .75, { ...N, color: C.red });
 }
 // Two tubes and a diagonal back to plates on the slab edge, at every floor. Without them the mast could not stand higher than about 9 m.
 function tie(k, y) {
   const o = { cast: true, color: '#a9b0b3', seg: 8 }, w = { ...N, color: C.orange };
-  k.pipe('metal', [18.16, y, 36.54], [18.1, y, 38.0], .03, o); k.pipe('metal', [19.28, y, 36.54], [18.74, y, 38.0], .03, o); k.pipe('metal', [19.24, y, 36.6], [18.14, y, 37.92], .024, { ...o, cast: false }); k.pipe('metal', [17.98, y, 38.0], [18.95, y, 38.0], .03, o);
-  for (const x of [18.16, 19.28]) { k.box('metal', x, y - .12, 36.525, .18, .24, .05, w); k.box('metal', x, y - .05, 36.57, .05, .1, .1, w); for (const [dx, dy] of [[-.06, -.08], [.06, -.08], [-.06, .08], [.06, .08]]) k.cyl('metal', x + dx, y + dy, 36.55, .012, .035, { ...N, rx: HP, seg: 6, color: '#8d9599' }); }
-  for (const x of [18.095, 18.745]) k.box('metal', x, y - .06, 38.03, .11, .12, .13, w);
+  const r = MAST.s / 2, zf = MAST.z - r - .04, high = y > Y('l5') - 1; // both feet inside the ply bay beside the finished wall; where the edge is still open a third tube goes straight back
+  k.pipe('metal', [19.24, y, 36.54], [MAST.x - r, y, zf], .03, o); k.pipe('metal', [19.42, y, 36.54], [MAST.x + r, y, zf], .03, o); if (high) k.pipe('metal', [20.3, y, 36.54], [MAST.x + r, y, zf], .03, o); k.pipe('metal', [MAST.x - r - .12, y, zf], [MAST.x + r + .12, y, zf], .03, o);
+  for (const x of high ? [19.33, 20.3] : [19.33]) { k.box('metal', x, y - .12, 36.525, .3, .24, .05, w); k.box('metal', x, y - .05, 36.57, .05, .1, .1, w); for (const [dx, dy] of [[-.06, -.08], [.06, -.08], [-.06, .08], [.06, .08]]) k.cyl('metal', x + dx, y + dy, 36.55, .012, .035, { ...N, rx: HP, seg: 6, color: '#8d9599' }); }
+  for (const s of [-1, 1]) k.box('metal', MAST.x + s * r, y - .06, zf + .03, .11, .12, .13, w);
 }
 
 // ---- mesh panel with a frame, from a to b on plan --------------------------------------
@@ -62,9 +64,9 @@ export function buildGate(sim, w, tint, text) {
 export function buildCar(sim) {
   const k = kitOf(sim), { hx, hz, roof } = CAR, o = { ...N, color: C.frame }, cast = { color: C.frame, cast: true };
   // floor: channel frame, cross members, worn plywood deck with chequer plate sills at both doors
-  for (const s of [-1, 1]) { k.boxMM('metal', -hx, -.12, s * hz - .04, hx, -.005, s * hz + .04, { ...cast, color: C.orange }); k.boxMM('metal', s * hx - .04, -.12, -hz, s * hx + .04, -.005, hz, { ...cast, color: C.orange }); } for (let i = -2; i <= 2; i++) k.boxMM('metal', -hx, -.11, i * .55 - .03, hx, -.02, i * .55 + .03, { ...N, color: '#8d9599' });
-  k.boxMM('ply', -hx + .02, -.02, -hz + .2, hx - .02, 0, hz - .02, { color: '#b9a183', cast: true }); k.boxMM('metal', -hx, -.02, -hz - .09, hx, .004, -hz + .22, { ...N, color: '#9aa1a4' }); k.boxMM('metal', -hx - .06, -.02, DOOR.wz - 1, -hx + .2, .005, DOOR.wz + 1, { ...N, color: '#9aa1a4' });
-  for (let i = 0; i < 26; i++) { const z = -hz - .05 + (i % 3) * .085, x = -1.2 + i * .094; k.box('metal', x, .003, z, .05, .004, .012, { ...N, ry: i % 2 ? .7 : -.7, color: '#c3c8ca' }); }
+  for (const s of [-1, 1]) { k.boxMM('metal', -hx, -.12, s * hz - .04, hx, -.005, s * hz + .04, { ...cast, color: C.orange }); k.boxMM('metal', s * hx - .04, -.12, -hz, s * hx + .04, -.005, hz, { ...cast, color: C.orange }); } for (let i = -1; i <= 1; i++) k.boxMM('metal', -hx, -.11, i * .4 - .03, hx, -.02, i * .4 + .03, { ...N, color: '#8d9599' });
+  k.boxMM('ply', -hx + .02, -.02, -hz + .2, hx - .02, 0, hz - .02, { color: '#b9a183', cast: true }); k.boxMM('metal', -hx, -.02, -hz - .09, hx, .004, -hz + .22, { ...N, color: '#9aa1a4' }); k.boxMM('metal', -hx - .06, -.02, DOOR.wz - DOOR.ww / 2, -hx + .2, .005, DOOR.wz + DOOR.ww / 2, { ...N, color: '#9aa1a4' });
+  for (let i = 0; i < 26; i++) { const z = -hz - .05 + (i % 3) * .085, x = DOOR.nx - DOOR.nw / 2 + .03 + i * .088; k.box('metal', x, .003, z, .05, .004, .012, { ...N, ry: i % 2 ? .7 : -.7, color: '#c3c8ca' }); }
   // frame
   const post = (x, z, h = roof) => k.box('metal', x, 0, z, .07, h, .07, cast), nx0 = DOOR.nx - DOOR.nw / 2, nx1 = DOOR.nx + DOOR.nw / 2, wz0 = DOOR.wz - DOOR.ww / 2, wz1 = DOOR.wz + DOOR.ww / 2;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) post(sx * (hx - .035), sz * (hz - .035)); post(nx1 + .04, -hz + .035); post(-hx + .035, wz1 + .04); post(-hx + .035, wz0 - .04);
@@ -72,33 +74,33 @@ export function buildCar(sim) {
   // walls: solid to elbow height, mesh above so there is something to look at on the way up
   const lower = (x0, z0, x1, z1, h = 1.02) => { const L = Math.hypot(x1 - x0, z1 - z0); k.push(x0, 0, z0, Math.atan2(-(z1 - z0), x1 - x0)); k.boxMM('metal', 0, .02, -.012, L, h, .012, { color: C.pale, cast: true }); for (const s of [-1, 1]) k.boxMM('metal', 0, .5, s * .0135 - .001, L, .68, s * .0135 + .001, { ...N, color: C.teal }); for (let x = .28; x < L - .05; x += .34) for (const s of [-1, 1]) k.boxMM('metal', x - .012, .02, s * .022 - .01, x + .012, h, s * .022 + .01, { ...N, color: '#d2cfc5' }); k.boxMM('metal', 0, h, -.022, L, h + .045, .022, o); k.pop(); };
   const mesh = (x0, z0, x1, z1, y0 = 1.06) => { k.quad('chainlink', [x0, y0, z0], [x1, y0, z1], [x1, roof - .08, z1], [x0, roof - .08, z0], N); };
-  lower(-hx, hz - .02, hx, hz - .02); mesh(-hx, hz - .02, hx, hz - .02); for (const x of [-.45, .45]) k.box('metal', x, 1.06, hz - .02, .035, roof - 1.12, .035, o);
-  lower(hx - .02, hz, hx - .02, -hz, 2.2); for (const [a, b] of [[-hz, wz0], [wz1, hz]]) { lower(-hx + .02, a, -hx + .02, b); mesh(-hx + .02, a, -hx + .02, b); } lower(nx1, -hz + .02, hx, -hz + .02, 2.2); k.boxMM('metal', -hx, 0, -hz, nx0, roof, -hz + .04, { ...N, color: C.pale });
-  k.pipe('metal', [-hx + .12, .98, hz - .12], [hx - .5, .98, hz - .12], .02, { ...N, color: C.yellow, seg: 8 }); for (const x of [-1.1, 0, .8]) k.pipe('metal', [x, .98, hz - .12], [x, .98, hz - .02], .012, { ...N, color: C.yellow });
+  lower(-hx, hz - .02, hx, hz - .02); mesh(-hx, hz - .02, hx, hz - .02); for (const x of [-1.24, -.41, .41, 1.24]) k.box('metal', x, 1.06, hz - .02, .035, roof - 1.12, .035, o);
+  lower(hx - .02, hz, hx - .02, -hz, 2.2); for (const [a, b] of [[-hz, wz0], [wz1, hz]]) { lower(-hx + .02, a, -hx + .02, b); mesh(-hx + .02, a, -hx + .02, b); } lower(nx1, -hz + .02, hx, -hz + .02); mesh(nx1, -hz + .02, hx, -hz + .02); k.boxMM('metal', -hx, 0, -hz, nx0, roof, -hz + .04, { ...N, color: C.pale });
+  k.pipe('metal', [-hx + .12, .98, hz - .12], [hx - .5, .98, hz - .12], .02, { ...N, color: C.yellow, seg: 8 }); for (const x of [-1.8, -.6, .6, 1.4]) k.pipe('metal', [x, .98, hz - .12], [x, .98, hz - .02], .012, { ...N, color: C.yellow });
   k.boxMM('rubber', -hx + .03, .04, hz - .075, hx - .03, .2, hz - .035, N); k.boxMM('rubber', hx - .075, .04, -hz + .05, hx - .035, .2, hz - .05, N);
   // roof: sheet, hatch, guardrail for erection work, light strip under it
-  k.boxMM('metal', -hx, roof, -hz, hx, roof + .03, hz, { color: '#c3c8c8', cast: true }); k.boxMM('metal', -1.05, roof + .03, .5, -.35, roof + .07, 1.2, { ...N, color: C.yellow }); k.box('emissive', -.1, roof - .05, .1, 1.1, .03, .1, { ...N, color: '#fff3d6' }); k.box('metal', -.1, roof - .025, .1, 1.2, .025, .16, o);
-  for (const y of [.55, 1.08]) { const p = [[hx - .05, -hz + .05], [-hx + .05, -hz + .05], [-hx + .05, hz - .05], [hx - .05, hz - .05]]; for (let i = 0; i < 3; i++) k.pipe('metal', [p[i][0], roof + y, p[i][1]], [p[i + 1][0], roof + y, p[i + 1][1]], .019, { ...N, color: C.yellow, seg: 6 }); } for (const [x, z] of [[-1.31, -1.42], [-1.31, 0], [-1.31, 1.42], [0, -1.42], [0, 1.42], [1.31, -1.42], [1.31, 1.42]]) k.pipe('metal', [x, roof, z], [x, roof + 1.1, z], .019, { cast: true, color: C.yellow, seg: 6 });
+  k.boxMM('metal', -hx, roof, -hz, hx, roof + .03, hz, { color: '#c3c8c8', cast: true }); k.boxMM('metal', -1.5, roof + .03, -.1, -.8, roof + .07, .55, { ...N, color: C.yellow }); k.box('emissive', -.1, roof - .05, .1, 1.9, .03, .1, { ...N, color: '#fff3d6' }); k.box('metal', -.1, roof - .025, .1, 2.0, .025, .16, o);
+  for (const y of [.55, 1.08]) { const p = [[hx - .05, -hz + .05], [-hx + .05, -hz + .05], [-hx + .05, hz - .05], [hx - .05, hz - .05]]; for (let i = 0; i < 3; i++) k.pipe('metal', [p[i][0], roof + y, p[i][1]], [p[i + 1][0], roof + y, p[i + 1][1]], .019, { ...N, color: C.yellow, seg: 6 }); } for (const sx of [-1, -.33, .33, 1]) for (const sz of [-1, 1]) for (const [x, z] of [[sx * (hx - .05), sz * (hz - .05)]]) k.pipe('metal', [x, roof, z], [x, roof + 1.1, z], .019, { cast: true, color: C.yellow, seg: 6 });
   drive(k); operatorStation(k);
   // printed matter
-  k.sign({ head: 'RATED LOAD', headBg: '#15181a', text: `2,700 kg  or  ${PERSONS} persons\nincluding the operator`, border: '#15181a' }, -.05, 1.72, hz - .06, .78, .42, { ry: PI, back: true }); k.sign({ head: 'PEOPLE OR MATERIAL', headBg: C.red, text: 'Never both in the same car' }, .86, 1.72, hz - .06, .6, .36, { ry: PI, back: true });
-  k.sign({ text: 'UPRIGHT ACCESS', bg: 'none', fg: '#ffffff', px: 300 }, 0, .59, hz + .004, 1.5, .15); k.sign({ text: 'UPRIGHT ACCESS   CAR 1', bg: 'none', fg: '#ffffff', px: 300 }, hx + .004, .59, .4, 1.6, .15, { ry: HP }); k.sign({ text: 'CAR 1', bg: 'none', fg: '#15181a', px: 200, weight: 800 }, 0, .28, hz + .004, .9, .24);
-  k.sign({ text: 'hold on to the rail,\nnot to Dolores', bg: '#ffe14d', fg: '#24458f', font: HAND, weight: 500 }, -1.0, 1.42, hz - .058, .2, .17, { ry: PI, rz: .06 });
+  k.sign({ head: 'RATED LOAD', headBg: '#15181a', text: `2,700 kg  or  ${PERSONS} persons\nincluding the operator`, border: '#15181a' }, -.45, 1.72, hz - .06, .78, .42, { ry: PI, back: true }); k.sign({ head: 'PEOPLE OR MATERIAL', headBg: C.red, text: 'Never both in the same car' }, .5, 1.72, hz - .06, .6, .36, { ry: PI, back: true });
+  k.sign({ text: 'UPRIGHT ACCESS', bg: 'none', fg: '#ffffff', px: 300 }, 0, .59, hz + .004, 1.5, .15); k.sign({ text: 'UPRIGHT ACCESS   CAR 1', bg: 'none', fg: '#ffffff', px: 300 }, hx + .004, .59, 0, 1.2, .12, { ry: HP }); k.sign({ text: 'CAR 1', bg: 'none', fg: '#15181a', px: 200, weight: 800 }, 0, .28, hz + .004, .9, .24);
+  k.sign({ text: 'hold on to the rail,\nnot to Dolores', bg: '#ffe14d', fg: '#24458f', font: HAND, weight: 500 }, -1.4, 1.42, hz - .058, .2, .17, { ry: PI, rz: .06 });
   return k.group();
 }
 // Two motors, gearboxes and pinions on a plate above the roof, with guide rollers round the mast
 function drive(k) {
-  const x = 1.44, dark = { ...N, color: '#4c5357' }; k.boxMM('metal', x - .02, 2.36, -.42, x + .02, 4.05, .5, { color: C.orange, cast: true }); for (const z of [-.42, .42]) k.boxMM('metal', x - .05, -.1, z - .045, x + .04, 4.1, z + .045, { color: C.orange, cast: true });
+  const x = CAR.hx + .08, dark = { ...N, color: '#4c5357' }; k.boxMM('metal', x - .02, 2.36, -.42, x + .02, 4.05, .5, { color: C.orange, cast: true }); for (const z of [-.42, .42]) k.boxMM('metal', x - .05, -.1, z - .045, x + .04, 4.1, z + .045, { color: C.orange, cast: true });
   for (const y of [2.82, 3.45]) { k.cyl('metal', x - .06, y, .1, .13, .16, { rz: HP, seg: 14, color: '#3d6f93' }); k.cyl('metal', x - .22, y, .1, .115, .42, { rz: HP, seg: 14, color: '#3d6f93' }); for (let i = 0; i < 6; i++) k.cyl('metal', x - .27 - i * .05, y, .1, .128, .012, { ...N, rz: HP, seg: 14, color: '#335f7f' }); k.cyl('metal', x - .64, y, .1, .12, .05, { ...N, rz: HP, seg: 14, color: C.dark }); k.box('metal', x - .4, y + .1, .1, .16, .09, .12, dark); k.cyl('metal', x + .085, y, .1, .062, .05, { ...N, rz: HP, seg: 14, color: '#8d9599' }); }
   // overspeed safety device: its own pinion, below the motors, touching nothing else
   k.cyl('metal', x - .05, 2.5, .1, .11, .2, { ...N, rz: HP, seg: 12, color: C.red }); k.cyl('metal', x + .085, 2.5, .1, .062, .05, { ...N, rz: HP, seg: 14, color: '#8d9599' });
   for (const y of [.25, 2.2, 3.95]) for (const s of [-1, 1]) { k.box('metal', x + .06, y - .05, s * .42, .16, .1, .06, dark); k.cyl('metal', x + .1, y - .05, s * .42, .05, .1, { ...N, seg: 10, color: '#23272a' }); }
-  k.box('metal', .55, 2.39, -.95, .7, .5, .34, { color: '#cdd2d2', cast: true }); k.sign({ head: 'DANGER', text: '600 V', border: C.red }, .55, 2.68, -.776, .2, .16); k.tube('rubber', [[.8, 2.6, -.76], [.9, 2.45, -.4], [1.0, 2.8, .0], [1.04, 2.95, .1]], .018, N); k.tube('rubber', [[.75, 2.5, -.76], [.85, 2.42, -.3], [.95, 3.3, .0], [1.04, 3.58, .1]], .018, N);
-  k.box('metal', hxCable.x, -.1, hxCable.z, .1, .22, .08, { ...N, color: C.yellow });
+  k.box('metal', .9, 2.39, -.54, .7, .5, .34, { color: '#cdd2d2', cast: true }); k.sign({ head: 'DANGER', text: '600 V', border: C.red }, .9, 2.68, -.366, .2, .16); k.tube('rubber', [[1.15, 2.6, -.35], [1.35, 2.45, -.2], [1.62, 2.8, .0], [1.74, 2.95, .1]], .018, N); k.tube('rubber', [[1.1, 2.5, -.35], [1.3, 2.42, -.15], [1.6, 3.3, .0], [1.74, 3.58, .1]], .018, N);
+  k.boxMM('metal', CAR.hx, .0, hxCable.z - .04, hxCable.x + .05, .1, hxCable.z + .04, { ...N, color: C.yellow }); k.box('metal', hxCable.x, -.1, hxCable.z, .1, .22, .08, { ...N, color: C.yellow });
 }
-export const hxCable = { x: 1.44, z: 1.2 };
+export const hxCable = { x: 2.33, z: .66 }, PANEL_Z = .36; // where the trailing cable hangs, and the middle of the operator's panel, car coordinates
 function operatorStation(k) {
-  const x = CAR.hx - .045, z = .86; k.box('metal', x - .06, 1.0, z, .12, .5, .62, { ...N, color: '#cfd3d3' }); k.boxMM('metal', x - .125, 1.02, z - .29, x - .12, 1.48, z + .29, { ...N, color: '#23272a' });
+  const x = CAR.hx - .045, z = PANEL_Z; k.box('metal', x - .06, 1.0, z, .12, .5, .62, { ...N, color: '#cfd3d3' }); k.boxMM('metal', x - .125, 1.02, z - .29, x - .12, 1.48, z + .29, { ...N, color: '#23272a' });
   // face of the panel: floor buttons in a column, lever, emergency stop
   const f = x - .127; for (let i = 0; i < 6; i++) { k.cyl('metal', f, 1.07 + i * .07, z + .2, .02, .02, { ...N, rz: HP, seg: 10, color: '#e9ebeb' }); k.sign({ text: 'L' + (i + 1), bg: 'none', fg: '#fff', px: 400 }, f - .002, 1.08 + i * .07, z + .13, .06, .045, { ry: -HP }); }
   k.box('metal', f - .015, 1.12, z - .04, .04, .1, .09, { ...N, color: '#6f767a' }); k.pipe('metal', [f - .03, 1.17, z - .04], [f - .14, 1.27, z - .04], .011, { ...N, color: '#c3c8ca' }); k.sphere('metal', f - .15, 1.28, z - .04, .028, { ...N, color: '#15181a' }); k.sign({ text: 'UP\n\nDOWN', bg: '#fff', fg: '#15181a', px: 400 }, f - .002, 1.2, z - .13, .07, .16, { ry: -HP });
@@ -117,22 +119,22 @@ export function buildProp(sim) { const k = kitOf(sim); k.box('lumber', .42, 0, .
 export function buildGround(k, sim) {
   thrifty(k, { aluminium: 'metal', galv: 'metal', steelGrey: 'metal', pipeBlack: 'metal', cardboard: 'lumber', fabric: 'plastic', tarp: 'plastic' }, 'metal');
   const G = GRADE; mast(k);
-  k.boxMM('concrete', 14.62, -.4, 36.9, 19.6, MAST.base, 40.22, { solid: true, cast: false }); k.collider(CAR.x, -.13, CAR.z, 2.66, .11, 2.86, { surface: 'metal' }); // catches feet if the car is not there
-  for (const [x, z] of [[15.6, 37.5], [15.6, 39.3], [17.4, 37.5], [17.4, 39.3]]) k.cyl('rubber', x, MAST.base, z, .11, .03, N); k.boxMM('metal', 17.95, MAST.base, 37.95, 18.9, -.02, 38.85, { ...N, color: '#6f767a' });
+  k.boxMM('concrete', 14.62, -.4, 36.9, 21, MAST.base, 39.64, { solid: true, cast: false }); k.collider(CAR.x, -.13, CAR.z, CAR.hx * 2 - .06, .11, CAR.hz * 2 - .06, { surface: 'metal' }); // catches feet if the car is not there
+  for (const sx of [-1.4, 1.4]) for (const sz of [-.45, .45]) k.cyl('rubber', CAR.x + sx, MAST.base, CAR.z + sz, .11, .03, N); k.boxMM('metal', MAST.x - .47, MAST.base, MAST.z - .45, MAST.x + .48, -.02, MAST.z + .45, { ...N, color: '#6f767a' });
   // enclosure: fence, base gate posts, ramp in
-  const f = FENCE, [g0, g1] = f.gate; panel(k, [f.x0, f.z1], [f.x1, f.z1], MAST.base, f.h, { kick: C.orange }); panel(k, [f.x0, f.z0], [f.x0, g0 - .05], MAST.base, f.h, { kick: C.orange }); panel(k, [f.x0, g1 + .05], [f.x0, f.z1], MAST.base, f.h, { kick: C.orange }); panel(k, [19.05, f.z0], [f.x1, f.z0], MAST.base, f.h, { kick: C.orange });
-  panel(k, [f.x1, f.z0], [f.x1, 38.55], MAST.base, f.h, { kick: C.orange }); eastOpening(k, 38.55, f.z1);
+  const f = FENCE, [g0, g1] = f.gate; panel(k, [f.x0, f.z1], [f.x1, f.z1], MAST.base, f.h, { kick: C.orange }); panel(k, [f.x0, f.z0], [f.x0, g0 - .05], MAST.base, f.h, { kick: C.orange }); panel(k, [f.x0, g1 + .05], [f.x0, f.z1], MAST.base, f.h, { kick: C.orange }); panel(k, [19.45, f.z0], [f.x1, f.z0], MAST.base, f.h, { kick: C.orange });
+  panel(k, [f.x1, f.z0], [f.x1, 38.1], MAST.base, f.h, { kick: C.orange }); eastOpening(k, 38.1, f.z1);
   for (const z of [g0 - .05, g1 + .05]) k.box('metal', f.x0, MAST.base, z, .08, 4.25, .08, { color: C.orange, solid: true }); k.boxMM('metal', f.x0 - .04, 4.06, g0 - .09, f.x0 + .04, 4.16, g1 + .09, { color: C.orange }); k.boxMM('metal', f.x0 - .1, 2.28, g0 - .05, f.x0 - .08, 2.78, g1 + .05, { ...N, color: '#f4f3ee' });
-  k.sign({ text: 'HOIST   PEOPLE 06:45   MATERIAL 07:15', bg: '#1d1e20', fg: '#ffd400', px: 160 }, f.x0 - .104, 2.53, 38.35, 2.0, .44, { ry: -HP });
-  k.bar('metal', [13.85, G - .0, 38.35], [15.08, -.022, 38.35], 2.0, .04, { solid: true, surface: 'metal', color: '#8d9599', cast: false }); for (const z of [37.37, 39.33]) k.bar('metal', [13.85, G + .035, z], [15.05, .013, z], .05, .05, { ...N, color: C.yellow });
-  k.quad('metal', [13.85, G - .01, 39.35], [15.08, G - .01, 39.35], [15.08, -.03, 39.35], [13.85, G + .01, 39.35], { ...N, color: '#6f767a' });
+  k.sign({ text: 'HOIST\nPEOPLE 06:45   MATERIAL 07:15', bg: '#1d1e20', fg: '#ffd400', px: 200 }, f.x0 - .104, 2.53, CAR.z, 1.38, .44, { ry: -HP });
+  k.bar('metal', [13.85, G - .0, CAR.z], [15.08, -.022, CAR.z], 1.36, .04, { solid: true, surface: 'metal', color: '#8d9599', cast: false }); for (const z of [CAR.z - .66, CAR.z + .66]) k.bar('metal', [13.85, G + .035, z], [15.05, .013, z], .05, .05, { ...N, color: C.yellow });
+  const zr = CAR.z + .68; k.quad('metal', [13.85, G - .01, zr], [15.08, G - .01, zr], [15.08, -.03, zr], [13.85, G + .01, zr], { ...N, color: '#6f767a' });
   // signs on the road side and at the gate
   k.sign({ head: 'DANGER', text: 'Hoist way. The car starts without warning. Keep out.', border: C.red }, 16.2, 1.35, f.z1 + .035, 1.1, .7, { back: true }); k.sign({ head: 'KESTREL VALE', headBg: '#1c2f3f', text: 'Hoist bookings: Manu, radio 6\nNo booking, no ride', border: '#1c2f3f' }, 18.2, 1.4, f.z1 + .035, 1.1, .6, { back: true });
-  k.sign({ head: 'RATED LOAD', headBg: '#15181a', text: `2,700 kg\n${PERSONS} persons with operator\nCar inside 2.6 x 2.8 m`, border: '#15181a' }, f.x0 - .035, 1.45, 36.98, .5, .62, { ry: -HP, back: true });
-  k.box('metal', f.x0 - .07, 1.0, 39.72, .1, .42, .26, { color: C.yellow }); k.cyl('metal', f.x0 - .12, 1.3, 39.72, .032, .03, { ...N, rz: HP, seg: 12, color: C.green }); k.cyl('metal', f.x0 - .12, 1.12, 39.72, .032, .03, { ...N, rz: HP, seg: 12, color: C.red }); k.sign({ text: 'CALL', bg: 'none', fg: '#15181a', px: 300 }, f.x0 - .125, 1.375, 39.72, .16, .06, { ry: -HP });
-  k.sign({ head: 'DAILY CHECK', headBg: C.green, text: 'Tue 6 Oct 2026  06:20\nGates, limits, brake, ties\nSigned D. Pike / M. Silva', border: '#15181a' }, f.x0 - .035, 1.72, 39.72, .42, .34, { ry: -HP, back: true });
+  k.sign({ head: 'RATED LOAD', headBg: '#15181a', text: `2,700 kg\n${PERSONS} persons with operator\nCar inside 1.5 x 4.0 m`, border: '#15181a' }, f.x0 - .035, 1.45, 38.73, .5, .62, { ry: -HP, back: true });
+  const zc = 39.23; k.box('metal', f.x0 - .07, 1.0, zc, .1, .42, .26, { color: C.yellow }); k.cyl('metal', f.x0 - .12, 1.3, zc, .032, .03, { ...N, rz: HP, seg: 12, color: C.green }); k.cyl('metal', f.x0 - .12, 1.12, zc, .032, .03, { ...N, rz: HP, seg: 12, color: C.red }); k.sign({ text: 'CALL', bg: 'none', fg: '#15181a', px: 300 }, f.x0 - .125, 1.375, zc, .16, .06, { ry: -HP });
+  k.sign({ head: 'DAILY CHECK', headBg: C.green, text: 'Tue 6 Oct 2026  06:20\nGates, limits, brake, ties\nSigned D. Pike / M. Silva', border: '#15181a' }, f.x0 - .035, 1.72, zc, .42, .34, { ry: -HP, back: true });
   // coil basket for the trailing cable
-  k.cyl('metal', 17.94, MAST.base, 39.6, .24, .5, { ...N, open: true, seg: 16, color: C.yellow }); for (let i = 0; i < 4; i++) k.geo('rubber', ring(.19), 17.94, MAST.base + .06 + i * .05, 39.6, { ...N, rx: HP, color: '#3a3a40' });
+  const cx = CAR.x + hxCable.x, cz = CAR.z + hxCable.z; k.cyl('metal', cx, MAST.base, cz, .24, .5, { ...N, open: true, seg: 16, color: C.yellow }); for (let i = 0; i < 4; i++) k.geo('rubber', ring(.19), cx, MAST.base + .06 + i * .05, cz, { ...N, rx: HP, color: '#3a3a40' });
   controller(k); canopy(k); lines(k); material(k); eastYard(k); clutter(k); delete k._buf;
 }
 let ringG; const ring = (r) => (ringG ||= new THREE.TorusGeometry(r, .02, 6, 18));
@@ -140,13 +142,13 @@ let ringG; const ring = (r) => (ringG ||= new THREE.TorusGeometry(r, .02, 6, 18)
 function eastOpening(k, z0, z1) {
   const x = FENCE.x1, y = MAST.base, h = FENCE.h, L = z1 - z0, o = { ...N, color: C.yellow }; for (const z of [z0, z1]) k.boxMM('metal', x - .025, y, z - .025, x + .025, y + h, z + .025, { color: C.yellow, cast: true }); for (const v of [1.17, h - .05]) k.boxMM('metal', x - .02, y + v, z0, x + .02, y + v + .045, z1, o); k.quad('chainlink', [x, y + 1.2, z1], [x, y + 1.2, z0], [x, y + h, z0], [x, y + h, z1], N);
   k.quad('plastic', [x + .03, y + .78, z1], [x + .03, y + .7, z0], [x + .03, y + .775, z0], [x + .03, y + .855, z1], { ...N, color: C.red }); k.collider(x, y, (z0 + z1) / 2, .07, h, L, { tag: 'hoist-fence' });
-  // the missing half leans on the next bay
-  k.push(x + .2, y - .02, 37.55, HP, 0, 0); k.push(0, 0, 0, 0, -.13); for (const v of [.02, 1.08]) k.boxMM('metal', -.75, v, -.02, .75, v + .045, .02, o); for (const u of [-.75, 0, .75]) k.boxMM('metal', u - .02, .02, -.02, u + .02, 1.12, .02, o); k.boxMM('metal', -.75, .04, -.01, .75, .3, .01, { ...N, color: C.orange }); k.quad('chainlink', [-.75, .3, 0], [.75, .3, 0], [.75, 1.1, 0], [-.75, 1.1, 0], N); k.pop(); k.pop();
+  // the missing half leans on the south side, round the corner
+  k.push(19.95, y - .02, FENCE.z1 + .2, 0, 0, 0); k.push(0, 0, 0, 0, -.13); for (const v of [.02, 1.08]) k.boxMM('metal', -.7, v, -.02, .7, v + .045, .02, o); for (const u of [-.7, 0, .7]) k.boxMM('metal', u - .02, .02, -.02, u + .02, 1.12, .02, o); k.boxMM('metal', -.7, .04, -.01, .7, .3, .01, { ...N, color: C.orange }); k.quad('chainlink', [-.7, .3, 0], [.7, .3, 0], [.7, 1.1, 0], [-.7, 1.1, 0], N); k.pop(); k.pop();
 }
 function controller(k) {
-  k.push(20.62, GRADE, 37.12, 0); k.box('metal', 0, 0, 0, .1, .75, .1, { ...N, color: '#6f767a' }); k.box('metal', 0, .7, 0, .9, 1.05, .36, { color: '#cfd4d3', cast: true, solid: true }); k.box('metal', 0, 1.75, .02, 1.0, .03, .46, { ...N, color: '#b9bfc0' }); k.boxMM('metal', -.42, .74, .18, .42, 1.71, .19, { ...N, color: '#dde0de' }); k.box('metal', .36, 1.2, .2, .03, .12, .03, { ...N, color: '#15181a' });
+  k.push(21.42, GRADE, 37.12, 0); k.box('metal', 0, 0, 0, .1, .75, .1, { ...N, color: '#6f767a' }); k.box('metal', 0, .7, 0, .9, 1.05, .36, { color: '#cfd4d3', cast: true, solid: true }); k.box('metal', 0, 1.75, .02, 1.0, .03, .46, { ...N, color: '#b9bfc0' }); k.boxMM('metal', -.42, .74, .18, .42, 1.71, .19, { ...N, color: '#dde0de' }); k.box('metal', .36, 1.2, .2, .03, .12, .03, { ...N, color: '#15181a' });
   k.sign({ head: 'HOIST CONTROLLER', headBg: '#15181a', text: 'Main isolator inside. Lock out before you climb the mast.' }, -.02, 1.5, .194, .6, .28); for (const [i, c] of [[0, '#5fd35f'], [1, '#e9b41f'], [2, '#7a1a1a']]) { k.cyl('metal', -.24 + i * .16, 1.2, .19, .03, .015, { ...N, rx: HP, seg: 12, color: '#8d9599' }); k.cyl('emissive', -.24 + i * .16, 1.2, .2, .022, .012, { ...N, rx: HP, seg: 12, color: c }); }
-  k.sign({ text: 'POWER      DRIVE       FAULT', bg: 'none', fg: '#15181a', px: 300 }, -.08, 1.12, .193, .46, .04); k.pop(); k.tube('rubber', [[20.5, GRADE + .72, 37.2], [20.5, GRADE + .04, 37.3], [20.1, GRADE + .04, 38.7], [19.2, MAST.base + .05, 39.35], [18.2, MAST.base + .05, 39.6]], .022, { ...N, bend: .2 });
+  k.sign({ text: 'POWER      DRIVE       FAULT', bg: 'none', fg: '#15181a', px: 300 }, -.08, 1.12, .193, .46, .04); k.pop(); k.tube('rubber', [[21.3, GRADE + .72, 37.2], [21.3, GRADE + .04, 37.34], [21.12, GRADE + .04, 38.6], [20.6, MAST.base + .05, 38.9], [19.7, MAST.base + .05, 38.5]], .022, { ...N, bend: .2 });
 }
 // Covered way: two sheets of ply are missing over the waiting line
 function canopy(k) {
@@ -203,7 +205,7 @@ function clutter(k) {
 }
 function material(k) {
   const G = GRADE; // the west yard: what is waiting for a car
-  k.prop('drywall-stack', 5.55, G, 38.0, { n: 52, len: 3.05 }); k.sign({ head: 'NORTHSTAR SUPPLY', headBg: '#24458f', text: 'Board 5/8 X   52 sheets\nNET 3,150 kg\nFor: L3 via hoist', border: '#24458f', align: 'left' }, 5.0, .42, 38.64, .5, .34, { back: true }); k.sign({ text: 'GOES UP AS IS   T.', bg: 'none', fg: C.red, font: HAND, px: 300 }, 5.95, .4, 38.625, .8, .16, { rz: .04 });
+  k.prop('drywall-stack', 5.55, G, 38.0, { n: 78, len: 3.05 }); k.sign({ head: 'NORTHSTAR SUPPLY', headBg: '#24458f', text: 'Board 5/8 X   78 sheets\nNET 3,150 kg\nFor: L3 via hoist', border: '#24458f', align: 'left' }, 5.0, .42, 38.64, .5, .34, { back: true }); k.sign({ text: 'GOES UP AS IS   T.', bg: 'none', fg: C.red, font: HAND, px: 300 }, 5.95, .4, 38.625, .8, .16, { rz: .04 });
   k.prop('duct-stack', 2.6, G, 38.1, { ry: .06 }); k.sign({ text: 'L4 CORRIDOR S\n07:25 HOIST  2 CARS\nNorthfork', bg: '#fff', fg: '#15181a', border: '#1f5fd6' }, 2.6, .55, 38.85, .4, .26, { back: true });
   // long pipe on two dollies
   for (const x of [-.9, 2.9]) { k.box('lumber', x, G + .16, 37.12, .5, .05, .5, { cast: true }); for (const [a, b] of [[-.18, -.18], [.18, -.18], [-.18, .18], [.18, .18]]) k.cyl('rubber', x + a, G + .08, 37.12 + b, .07, .045, { ...N, rx: HP, seg: 12, color: '#8a2a22' }); } for (let i = 0; i < 6; i++) k.pipe('pipeBlack', [-2.05 + (i % 2) * .03, G + .272 + (i > 3 ? .1 : 0), 36.98 + (i > 3 ? (i - 4) * .12 + .06 : i * .115)], [4.05 + (i % 2) * .03, G + .272 + (i > 3 ? .1 : 0), 36.98 + (i > 3 ? (i - 4) * .12 + .06 : i * .115)], .055, { cast: true, seg: 10, color: '#34383b' }); k.collider(1, G, 37.12, 6.1, .5, .55); k.sign({ text: '6.1 m LENGTHS\nHOIST TO L4', bg: '#ffe14d', fg: '#15181a', border: '#15181a' }, 1.0, .3, 37.5, .46, .24, { rx: -.35, back: true });
@@ -216,5 +218,5 @@ function eastYard(k) {
   k.sign({ head: 'NEXT JUMP', headBg: C.orange, text: 'Sections 20 to 22. After pour 14 strips.' }, 22.8, .28, 38.14, .5, .28, { back: true });
   k.prop('gang-box', 24.9, G, 37.0, { label: 'UPRIGHT ACCESS', color: '#c5551a' }); k.box('paper', 24.65, G + .9, 37.05, .075, .1, .075, { ...N, color: '#efe6d2' });
   const X = 27.4, Z = 37.75, c = [[X - .95, Z - .7], [X + .95, Z - .7], [X + .95, Z + .75], [X - .95, Z + .75]]; for (const [x, z] of c) k.prop('cone', x, G, z, {}); for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; k.quad('plastic', [a[0], G + .52, a[1]], [b[0], G + .5, b[1]], [b[0], G + .575, b[1]], [a[0], G + .595, a[1]], { ...N, color: C.red }); k.quad('plastic', [b[0], G + .5, b[1]], [a[0], G + .52, a[1]], [a[0], G + .595, a[1]], [b[0], G + .575, b[1]], { ...N, color: C.red }); }
-  k.geo('paint', new THREE.TorusGeometry(.3, .018, 4, 24), X, G + .03, Z, { ...N, rx: HP, color: '#ff4fa0' }); k.decal({ text: 'NM-061\n16:10  5 OCT', fg: '#ff4fa0', px: 200, weight: 800 }, X + .02, G + .03, Z + .5, .9, .3); k.sign({ text: 'Do not move anything.\nI A. 5 Oct', bg: '#fff', fg: '#15181a', border: C.red }, X - .95, G + .8, Z + .76, .3, .2);
+  k.geo('paint', new THREE.TorusGeometry(.3, .018, 4, 24), X, G + .03, Z, { ...N, rx: HP, color: '#ff4fa0' }); k.decal({ text: 'NM-061\n14:10  5 OCT', fg: '#ff4fa0', px: 200, weight: 800 }, X + .02, G + .03, Z + .5, .9, .3); k.sign({ text: 'Do not move anything.\nI A. 5 Oct', bg: '#fff', fg: '#15181a', border: C.red }, X - .95, G + .8, Z + .76, .3, .2);
 }

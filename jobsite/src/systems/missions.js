@@ -2,14 +2,17 @@
 // sim.missions.impl:
 //   start(id, {restart, force, brief:false})   leave() keeps the progress   abort() drops it   resume()   skip()   panel() mission sheet   finishStep(score, note) test helper
 //   active -> {id, mission, index, step, steps} | null   status(m) -> {state:'open|locked|active|paused|done', stars, best, after}   board(role)   next(role)   endDay()
-// sim.objective = { text, hint, at:Vector3|null, step (1-based), steps, mission (title), missionId, type, optional, progress:{have, need}|null, action:{label, run}|null } or null,
+// sim.objective = { text (short, an instruction), full (the whole text of the step), hint, at:Vector3|null, step (1-based), steps, mission (title), missionId, type, optional, progress:{have, need}|null, action:{label, run}|null } or null,
 //   announced with 'objective:change'. at is kept up to date in place while people and machines move. Emit 'objective:open' (or call panel()) when the player taps it.
 // Events: mission:start / mission:step { id, mission, step (the step object), index, steps, daily } · mission:done { id, title, role, score, stars, first, daily } · mission:leave { id }
 //   day:beat { id, title } · day:end { day, report } · day:start { day, date }
-// Step extras on top of the contract: at may be a map place id; any step may have time:'13:00' (the clock moves on to it), learn:[ids], zone (where a missing id would be found), hint.
+// Step extras on top of the contract: at may be a map place id; any step may have time:'13:00' (the clock moves on to it), learn:[ids], zone (where a missing id would be found), hint,
+//   label (what the strip and the job sheet call the step; notes, decisions and quizzes get a short one by themselves).
+// An answer is saved the moment it is given, before its points are, so a reload shows its outcome and never pays twice.
+// Free walk (sim.playMode === 'walk') leaves the saved clock and day alone and calls nobody to meetings. Starting a job there puts the player back on the clock.
 // Nothing in a mission can lock the player in: an id that does not exist is looked for in floors that are not built yet, then ticked off with a console note, and every step can be skipped.
 import * as THREE from '../../vendor/three.js';
-import { LEVELS, SITE, ROLES } from '../config.js';
+import { LEVELS, SITE, ROLES, PLAN, GRADE, inRect } from '../config.js';
 import { CREWS, locate } from './inspect_rules.js';
 import { beats, longDate, nextWorkday, tomorrow } from './daily.js';
 
@@ -22,12 +25,14 @@ export default { id: 'missions', init(sim) { run = sim.missions.impl = createRun
 
 function createRunner(sim) {
   const { bus, state, ui } = sim, { h, icon } = ui; document.head.append(h('style', { id: 'css-missions' }, CSS));
-  let cur = null, st = null, waiting = null, calm = 0, tick = 0, saveT = 0, open = null, called = '', beat = null, asked = 0, dayT = 0; const seen = new Set(), V = new THREE.Vector3();
+  let cur = null, st = null, waiting = null, calm = 0, tick = 0, saveT = 0, open = null, called = '', beat = null, asked = 0, dayT = 0, dawn = false; const V = new THREE.Vector3();
   const free = sim.params.has('skip'), rhythm = !free || sim.params.has('daily'); // scripted tests open the site with skip=1 and want no interruptions
   const memo = (id) => state.get('missions')?.[id] || {}, keep = (id, patch) => state.set('missions', { ...(state.get('missions') || {}), [id]: { ...memo(id), ...patch } });
   const note = (text) => console.info(`[mission] ${cur?.m.id || ''} step ${(cur?.i ?? 0) + 1}: ${text}`), score = () => sim.score;
   const who = (id) => { const n = id && sim.npc.get(id), t = TEAM[id]; return n?.name || t ? { id, name: n?.name || t[0], job: n?.job || t?.[1] || sim.cfg.TRADES[n?.trade] || '' } : null; };
   const place = (at) => { if (!at) return null; if (typeof at === 'string') { const p = sim.map?.PLACES?.find((x) => x.id === at); return p ? new THREE.Vector3(...p.at) : null; } if (Array.isArray(at)) return at.every(Number.isFinite) ? new THREE.Vector3(...at) : null; return at.isVector3 ? at.clone() : null; };
+  // The fixed points of the day that are behind you. Saved, so that a reload does not call the same talk twice
+  const strolling = () => sim.playMode === 'walk', seen = { has: (id) => { const b = state.get('beats'); return b?.day === sim.time.day && b.done.includes(id); }, add(id) { if (seen.has(id)) return; const b = state.get('beats'); state.set('beats', { day: sim.time.day, done: [...(b?.day === sim.time.day ? b.done : []), id] }); } };
   // Run fn once nobody is in a dialog, an app, a conversation or a seat
   const whenFree = (fn) => { waiting = fn; calm = 0; };
 
@@ -40,6 +45,15 @@ function createRunner(sim) {
 
   // ---- step types --------------------------------------------------------------------------------------
   const itemsOf = (s) => (s.ids ? s.ids.map((id) => sim.inspect.get(id)).filter(Boolean) : sim.inspect.list((d) => (!s.zone || d.zone === s.zone || locate(...d.at).code === s.zone) && (!s.category || d.category === s.category) && (!s.kind || d.kind === s.kind) && (!s.roles || s.roles.some((r) => d.roles?.includes(r)))));
+  // What a step is called on the strip, the job sheet and the briefing. Speech and long questions stay in their dialog.
+  const first = (id) => who(id)?.name.split(' ')[0], low = (t) => t.replace(/^(By|On|Radio)\b/, (w) => w.toLowerCase());
+  function label(s) {
+    const d = H[s.type], t = s.title || '', p = first(s.who), at = /, (\d\d:\d\d)$/.exec(t)?.[1]; if (s.label) return s.label;
+    if (s.type === 'note') return !p ? `Read: ${t || 'a message'}` : (/radio/i.test(t) ? `Listen to ${p} on the radio` : `Read the message from ${p}`) + (at ? ', ' + at : '');
+    if (s.type === 'choice') return `Decide: ${!t ? 'what happens next' : p && at ? `${p}, ${low(t)}` : t}`;
+    if (s.type === 'quiz') { const n = (s.ids || []).filter((id) => sim.knowledge.quiz.has(id)).length || 1; return /question/i.test(s.text || '') ? s.text : `Answer ${n} question${n > 1 ? 's' : ''}${s.text ? ': ' + s.text : ''}`; }
+    return s.text || (typeof d?.text === 'function' ? d.text(s) : d?.text) || 'Carry on';
+  }
   const app = (s) => ui.apps.get(s.app), taskOf = (s) => (Array.isArray(app(s)?.tasks) ? app(s).tasks.find((t) => t.id === s.task) : s.task ? { id: s.task } : null);
   const H = {
     goto: {
@@ -56,7 +70,7 @@ function createRunner(sim) {
         const s = st.step; if (st.npc) { if (st.npc.gone || !sim.npc.get(s.npc)) { release(); st.npc = null; st.at = null; } else { if (st.lent && st.npc.dialogue !== s.dialogue && !sim.npc.impl?.talking) { st.was = st.npc.dialogue; st.npc.dialogue = s.dialogue; } st.at.copy(st.npc.person?.pos || st.npc.pos); return; } }
         if (st.radio) return; const n = hunt(() => { const q = sim.npc.get(s.npc); return q && !q.gone && !q.hidden && sim.npc.impl ? q : null; }, s.npc);
         if (n) { st.npc = n; st.at = new THREE.Vector3().copy(n.person?.pos || n.pos); if (s.dialogue && sim.npc.dialogues.has(s.dialogue)) { st.was = n.dialogue; st.lent = true; n.dialogue = s.dialogue; } else if (s.dialogue) note(`dialogue ${s.dialogue} does not exist, using the everyday talk.`); publish(); return; }
-        if (!st.gone) return; const d = sim.npc.dialogues.get(s.dialogue) || sim.npc.dialogues.get(s.npc); if (d) { note(`${s.npc} is not on site, taking the conversation by radio.`); st.radio = true; whenFree(() => radio(s.npc, typeof d === 'function' ? d(sim, null) : d)); } else auto(`${s.npc} is not on site and has nothing to say.`);
+        if (!st.gone) return; const d = sim.npc.dialogues.get(s.dialogue) || sim.npc.dialogues.get(s.npc); if (d) { note(`${s.npc} is not on site, taking the conversation by radio.`); st.radio = true; ask(() => radio(s.npc, typeof d === 'function' ? d(sim, null) : d), 'Answer the radio'); } else auto(`${s.npc} is not on site and has nothing to say.`);
       },
       end: () => release(),
       on: { 'npc:dialogue-end': (p) => { if (p.id !== st.step.npc) return; if (!p.picks?.length) { publish({ hint: 'You walked off in the middle. Go back and finish the conversation.' }); return; } finish(p.scored ? p.best / p.scored * 100 : null, `Spoke with ${who(p.id)?.name || 'them'}`); } },
@@ -86,7 +100,7 @@ function createRunner(sim) {
     },
     app: {
       text: (s) => { const t = s.task && taskOf(s); return t?.title ? `${app(s)?.name}: ${t.title}` : `Open ${app(s)?.name || 'the app'} on your tablet`; }, begin() { const s = st.step; if (!app(s)) return auto(`no app ${s.app}.`); if (s.task && !taskOf(s)) { note(`app ${s.app} has no task ${s.task}, opening the app is enough.`); st.any = true; } st.action = { label: 'Open ' + app(s).name, run: () => ui.apps.open(s.app, { ...(s.params || {}), ...(st.any || !s.task ? {} : { task: s.task }) }) }; },
-      on: { 'app:task': (p) => { const s = st.step; if (p.app !== s.app || (s.task && !st.any && p.task !== s.task)) return; finish(p.score ?? 100, taskOf(s)?.title || null); if (H[cur?.m.steps[cur.i]?.type]?.dialog || !st) ui.toast('Close the tablet when you have read the result.', { icon: 'check' }); }, 'app:open': (p) => { if (p.id === st.step.app) st.opened = true; }, 'app:close': (p) => { if (p.id === st.step.app && st.opened && (!st.step.task || st.any)) finish(); } },
+      on: { 'app:task': (p) => { const s = st.step; if (p.app !== s.app || (s.task && !st.any && p.task !== s.task)) return; finish(p.score ?? 100, taskOf(s)?.title || null); wayBack(); }, 'app:open': (p) => { if (p.id === st.step.app) st.opened = true; }, 'app:close': (p) => { if (p.id === st.step.app && st.opened && (!st.step.task || st.any)) finish(); } },
     },
     machine: {
       text: (s) => { const m = sim.machines.get(s.machine); return m ? `Take the seat: ${m.name}` : 'Take the seat'; },
@@ -94,9 +108,9 @@ function createRunner(sim) {
       update() { const m = sim.machines.get(st.step.machine); if (sim.machines.active === m) { if (st.at) { st.kept = st.at; st.at = null; } return; } if (st.kept) { st.at = st.kept; st.kept = null; } try { const p = m?.seat?.(sim); if (p && st.at) st.at.copy(p); } catch { /* it keeps its last place */ } },
       on: { 'machine:task': (p) => { const s = st.step; if (p.machine === s.machine && (!s.task || st.any || p.task === s.task)) finish(p.score, sim.machines.get(s.machine)?.tasks?.find((t) => t.id === p.task)?.title); }, 'machine:task-fail': (p) => { if (p.machine === st.step.machine) publish({ hint: 'Stopped: ' + p.reason }); }, 'machine:exit': (p) => { if (p.machine === st.step.machine && st.sit) finish(); } },
     },
-    choice: { dialog: true, text: (s) => s.title || 'A decision is waiting for you', begin() { if (!st.step.options?.length) return auto('choice without options.'); ask(choice); } },
-    quiz: { dialog: true, text: 'Answer a few questions', begin() { st.qs = (st.step.ids || []).map((id) => sim.knowledge.quiz.get(id) || (note(`no quiz ${id}.`), null)).filter(Boolean); if (!st.qs.length) return auto('no quiz questions.'); ask(quiz); } },
-    note: { dialog: true, text: (s) => s.title || 'Read this', begin() { ask(readNote); } },
+    choice: { dialog: true, text: (s) => s.title || 'A decision is waiting for you', begin() { if (!st.step.options?.length) return auto('choice without options.'); ask(choice, 'Answer now'); } },
+    quiz: { dialog: true, text: 'Answer a few questions', begin() { st.qs = (st.step.ids || []).map((id) => sim.knowledge.quiz.get(id) || (note(`no quiz ${id}.`), null)).filter(Boolean); if (!st.qs.length) return auto('no quiz questions.'); ask(quiz, 'Answer now'); } },
+    note: { dialog: true, text: (s) => s.title || 'Read this', begin() { ask(readNote, /radio/i.test(st.step.title || '') ? 'Listen' : 'Read it'); } },
   };
   // A level is entered where the map puts you; an outdoor item is approached directly
   function entry(there, d) { if (there.code === 'site') return d.pos.clone(); const list = (sim.map?.PLACES || []).filter((p) => p.view === there.code); if (!list.length) return new THREE.Vector3(7.35, LEVELS[there.code].y, 18); const p = sim.player.pos; let b = list[0], bd = 1e9; for (const q of list) { const e = Math.hypot(q.at[0] - p.x, q.at[2] - p.z); if (e < bd) { bd = e; b = q; } } return new THREE.Vector3(...b.at); }
@@ -107,54 +121,86 @@ function createRunner(sim) {
   const head = (id, title, kicker) => { const w = who(id); return h('div', { class: 'ms-who' }, ui.hat && h('span', { class: 'ms-hat' }, ui.hat(hatOf(id), '', 46)), h('div', null, w && h('b', null, w.name), w && h('small', null, w.job), !w && kicker && h('small', null, kicker), title && h('h2', null, title))); };
   const hatOf = (id = '') => (/^(hse|firstaid)/.test(id) ? '#1e8f4e' : /^(crane|rig|scaf)/.test(id) ? '#e8590c' : /^(hvac|plumb|medgas|elec|lv|bas|elev)/.test(id) ? '#2563c9' : /^(form|rebar|lab|civil)/.test(id) ? '#f2c230' : /^steel/.test(id) ? '#7a4a25' : /^(fire|spr)/.test(id) ? '#c5281c' : /^(dry|paint|floor|mill|glaze|roof)/.test(id) ? '#8d9498' : /^(owner|icp|arch|eng|struct|insp|cx|med)/.test(id) ? '#22272b' : '#ffffff');
   // Dialog steps open by themselves, and open again a little later if the player puts them away
-  function ask(fn) { const mine = st; st.reask = () => whenFree(() => { if (st === mine) fn(); }); st.action = { label: 'Answer now', run: () => { if (st === mine && !st.shown) fn(); } }; publish(); st.reask(); }
+  function ask(fn, verb) { const mine = st; st.reask = () => whenFree(() => { if (st === mine) fn(); }); st.action = { label: verb, run: () => { if (st === mine && !st.shown) fn(); } }; publish(); st.reask(); }
   const clearToasts = () => (score()?.hush ? score().hush() : ui.layers.toast.replaceChildren());
   function dialog(o) { const mine = st; st.shown = true; clearToasts(); const m = open = ui.modal({ ...o, class: 'ms-dlg ' + (o.class || ''), onClose: (v) => { if (open === m) open = null; mine.shown = false; o.onClose?.(v); if (st === mine && !mine.done && !mine.finishing) mine.again = 14; } }); return m; }
+  // A second tap that was meant for the answer must not press what has just taken its place
+  const settled = (fn) => { const t = performance.now(); return (e) => { if (e?.isTrusted && performance.now() - t < 450) return; fn(e); }; };
+  const paras = (text, cls = 'ms-say') => String(text || '').split(/\n\s*\n/).filter((p) => p.trim()).map((p) => h('p', { class: cls }, p.trim()));
+  const carryOn = (m, label = 'Carry on', fn = () => m.close('ok')) => m.actions.replaceChildren(h('button', { class: 'btn btn-primary', type: 'button', onClick: settled(fn) }, label));
   function choice() {
     const s = st.step, mine = st, order = cur.shuffle(s.options.map((o, i) => ({ o, i })), cur.i), best = s.options.find((o) => o.best);
-    const body = h('div', null, head(s.who, s.title), h('p', { class: 'ms-say' }, s.text), h('div', { class: 'ms-opts' }, order.map(({ o }, k) => h('button', { type: 'button', data: { n: 'ABCDEF'[k], ...(o.best ? { best: 1 } : {}) }, onClick: () => pick(o) }, h('span', null, o.t)))));
-    const m = dialog({ body, actions: [], onClose: () => { if (mine.answer) end(); } });
-    const end = () => { if (st === mine) finish(mine.answer.score, mine.answer.text, mine.answer.extra); };
+    const body = h('div'), m = dialog({ body, actions: [], onClose: () => { if (mine.answer) end(); } }), end = () => { if (st === mine) finish(mine.answer.score, mine.answer.text, mine.answer.extra); };
+    const given = s.options[cur.res[cur.i]?.pick]; if (given) outcome(given); else body.replaceChildren(head(s.who, s.title), ...paras(s.text), h('div', { class: 'ms-opts' }, order.map(({ o }, k) => h('button', { type: 'button', data: { n: 'ABCDEF'[k], ...(o.best ? { best: 1 } : {}) }, onClick: () => pick(o) }, h('span', null, o.t)))));
     function pick(o) {
-      for (const k in o.fx || {}) score()?.kpi(k, o.fx[k], s.title || s.text.slice(0, 60)); if (o.learn) score()?.learn(o.learn); if (o.flag) state.set('flags.' + o.flag, 1); const sum = Object.values(o.fx || {}).reduce((a, b) => a + b, 0), sc = !best ? null : o.best ? 100 : sum > 0 ? 65 : sum < 0 ? 20 : 45; sim.audio.play(o.best || !best ? 'ui-good' : 'click');
-      mine.answer = { score: sc, text: o.t, extra: !best || o.best ? null : { better: best.t } }; mine.finishing = true;
-      body.replaceChildren(head(s.who, s.title), h('p', { class: 'ms-you' }, o.t), h('p', { class: 'ms-say' }, o.say || 'Noted.'), fxLine(o.fx), best && !o.best ? h('p', { class: 'ms-better' }, h('b', null, 'Stronger answer: '), best.t) : ''); m.actions.replaceChildren(h('button', { class: 'btn btn-primary', type: 'button', onClick: () => m.close('ok') }, 'Carry on')); body.parentElement.scrollTop = 0;
+      if (mine.answer) return; cur.res[cur.i] = { pick: s.options.indexOf(o) }; if (cur.daily) seen.add(cur.m.id + sim.time.day); else persist(); // on record first, then paid
+      for (const k in o.fx || {}) score()?.kpi(k, o.fx[k], s.title || s.text.slice(0, 60)); if (o.learn) score()?.learn(o.learn); if (o.flag) state.set('flags.' + o.flag, 1); sim.audio.play(o.best || !best ? 'ui-good' : 'click'); outcome(o);
+    }
+    function outcome(o) {
+      const sum = Object.values(o.fx || {}).reduce((a, b) => a + b, 0), sc = !best ? null : o.best ? 100 : sum > 0 ? 65 : sum < 0 ? 20 : 45; mine.answer = { score: sc, text: o.t, extra: !best || o.best ? null : { better: best.t } }; mine.finishing = true;
+      body.replaceChildren(head(s.who, s.title), h('p', { class: 'ms-you' }, o.t), ...paras(o.say || 'Noted.'), fxLine(o.fx) || '', best && !o.best ? h('p', { class: 'ms-better' }, h('b', null, 'Stronger answer: '), best.t) : ''); carryOn(m); body.parentElement.scrollTop = 0;
     }
   }
-  function readNote() { const s = st.step, mine = st; mine.finishing = false; dialog({ kicker: s.kicker, title: s.title, body: [s.who && head(s.who), ...(String(s.text || '').split('\n\n').map((p) => h('p', { class: 'ms-say' }, p)))].filter(Boolean), actions: [{ label: 'Got it', kind: 'primary', value: 'ok' }], onClose: () => { mine.finishing = true; if (st === mine) finish(); } }); }
+  function readNote() { const s = st.step, mine = st; mine.finishing = false; dialog({ kicker: s.kicker, title: s.title, body: [s.who && head(s.who), ...paras(s.text)].filter(Boolean), actions: [{ label: 'Got it', kind: 'primary', value: 'ok' }], onClose: () => { mine.finishing = true; if (st === mine) finish(); } }); }
   function quiz() {
-    const mine = st, qs = st.qs; mine.q ??= 0; mine.right ??= 0; const body = h('div'), m = dialog({ body, actions: [], onClose: () => { if (mine.q >= qs.length && st === mine) finish(mine.right / qs.length * 100, `${mine.right} of ${qs.length} right`); } });
+    const mine = st, qs = st.qs, was = cur.res[cur.i]; mine.q ??= Math.min(was?.q || 0, qs.length); mine.right ??= Math.min(was?.right || 0, mine.q); const over = () => finish(mine.right / qs.length * 100, `${mine.right} of ${qs.length} right`); if (mine.q >= qs.length) return over();
+    const body = h('div'), m = dialog({ body, actions: [], onClose: () => { if (mine.q >= qs.length && st === mine) over(); } });
     const show = () => {
-      const q = qs[mine.q], order = cur.shuffle(q.options.map((t, i) => ({ t, i })), mine.q + 31), btns = h('div', { class: 'ms-opts' }, order.map(({ t, i }, k) => h('button', { type: 'button', data: { n: 'ABCDEF'[k], i, ...(i === q.answer ? { best: 1 } : {}) }, onClick: () => { const ok = i === q.answer; mine.right += ok ? 1 : 0; if (ok) score()?.learn(q.topic); sim.audio.play(ok ? 'ui-good' : 'fail'); for (const b of btns.children) { b.disabled = true; if (+b.dataset.i === q.answer) b.classList.add('ok'); else if (+b.dataset.i === i) b.classList.add('no'); } mine.q++; if (mine.q >= qs.length) mine.finishing = true; body.append(h('p', { class: 'ms-why' + (ok ? ' ok' : '') }, h('b', null, ok ? 'Right. ' : 'Not quite. '), q.why || '')); m.actions.replaceChildren(h('button', { class: 'btn btn-primary', type: 'button', onClick: () => (mine.q < qs.length ? show() : m.close('ok')) }, mine.q < qs.length ? 'Next question' : 'Carry on')); body.lastChild.scrollIntoView?.({ block: 'nearest' }); } }, h('span', null, t))));
+      const q = qs[mine.q], order = cur.shuffle(q.options.map((t, i) => ({ t, i })), mine.q + 31), mark = settled((e) => {
+        const i = +e.currentTarget.dataset.i, ok = i === q.answer; mine.right += ok ? 1 : 0; mine.q++; cur.res[cur.i] = { q: mine.q, right: mine.right }; persist(); if (ok) score()?.learn(q.topic); sim.audio.play(ok ? 'ui-good' : 'fail'); for (const b of btns.children) { b.disabled = true; if (+b.dataset.i === q.answer) b.classList.add('ok'); else if (+b.dataset.i === i) b.classList.add('no'); } if (mine.q >= qs.length) mine.finishing = true;
+        body.append(h('p', { class: 'ms-why' + (ok ? ' ok' : '') }, h('b', null, ok ? 'Right. ' : 'Not quite. '), q.why || '')); if (mine.q < qs.length) carryOn(m, 'Next question', show); else carryOn(m); body.lastChild.scrollIntoView?.({ block: 'nearest' });
+      }), btns = h('div', { class: 'ms-opts' }, order.map(({ t, i }, k) => h('button', { type: 'button', data: { n: 'ABCDEF'[k], i, ...(i === q.answer ? { best: 1 } : {}) }, onClick: mark }, h('span', null, t))));
       m.actions.replaceChildren(); body.replaceChildren(h('div', { class: 'ms-steps', 'aria-label': `Question ${mine.q + 1} of ${qs.length}` }, qs.map((_, k) => h('i', { class: k < mine.q ? 'on' : k === mine.q ? 'now' : null }))), h('h2', { class: 'ms-q' }, q.q), btns); body.parentElement.scrollTop = 0;
     }; show();
   }
   // A conversation with somebody who is not standing on the site right now
   function radio(id, dlg) {
-    const mine = st, picks = []; let good = 0, scored = 0; const body = h('div'), m = dialog({ body, actions: [], onClose: () => { if (mine.over) finish(scored ? good / scored * 100 : null, who(id)?.name ? `Radio call with ${who(id).name}` : 'Radio call'); else mine.finishing = false; } });
-    const apply = (o) => { for (const k in o.fx || {}) score()?.kpi(k, o.fx[k], 'Radio call'); if (o.learn) score()?.learn(o.learn); if (o.flag) state.set('flags.' + o.flag, o.value ?? 1); }, close = () => { mine.over = mine.finishing = true; m.close('ok'); };
-    const go = (nid, said) => { const n = dlg?.nodes?.[nid]; if (!n?.say) return close(); apply(n); const list = (n.options || []).filter((o) => { try { return !o.when || o.when(sim, null); } catch { return false; } }); body.replaceChildren(head(id, null, 'On the radio'), said ? h('p', { class: 'ms-you' }, said) : '', h('p', { class: 'ms-say' }, String(typeof n.say === 'function' ? n.say(sim, null) : n.say).replace(/\{name\}/g, state.get('name') || 'boss')), h('div', { class: 'ms-opts' }, (list.length ? list : [{ t: 'Understood. Over and out.', to: 'end' }]).map((o, k) => h('button', { type: 'button', data: { n: 'ABCDEF'[k], ...(o.best ? { best: 1 } : {}) }, onClick: () => { picks.push(o); if (list.some((q) => q.best)) { scored++; if (o.best) good++; } apply(o); o.to && dlg.nodes[o.to]?.say ? go(o.to, o.t) : close(); } }, h('span', null, o.t))))); };
-    go(dlg?.start || Object.keys(dlg?.nodes || {})[0]);
+    const mine = st, was = cur.res[cur.i]?.node ? cur.res[cur.i] : null; let good = was?.good || 0, scored = was?.scored || 0; const body = h('div'), m = dialog({ body, actions: [], onClose: () => { if (mine.over) finish(scored ? good / scored * 100 : null, who(id)?.name ? `Radio call with ${who(id).name}` : 'Radio call'); else mine.finishing = false; } });
+    const apply = (o) => { for (const k in o.fx || {}) score()?.kpi(k, o.fx[k], 'Radio call'); if (o.learn) score()?.learn(o.learn); if (o.flag) state.set('flags.' + o.flag, o.value ?? 1); }, close = () => { mine.over = mine.finishing = true; m.close('ok'); }, there = (nid) => (dlg?.nodes?.[nid]?.say ? nid : null);
+    const go = (nid, said, again) => {
+      const n = dlg.nodes[nid]; if (!again) apply(n); const list = (n.options || []).filter((o) => { try { return !o.when || o.when(sim, null); } catch { return false; } }), say = String(typeof n.say === 'function' ? n.say(sim, null) : n.say).replace(/\{name\}/g, state.get('name') || 'boss');
+      const answer = (o) => settled(() => { if (list.some((q) => q.best)) { scored++; if (o.best) good++; } const to = there(o.to); cur.res[cur.i] = { node: to || 'end', said: o.t, good, scored }; persist(); apply(o); if (to) go(to, o.t); else close(); });
+      body.replaceChildren(head(id, null, 'On the radio'), said ? h('p', { class: 'ms-you' }, said) : '', ...paras(say), h('div', { class: 'ms-opts' }, (list.length ? list : [{ t: 'Understood. Over and out.', to: 'end' }]).map((o, k) => h('button', { type: 'button', data: { n: 'ABCDEF'[k], ...(o.best ? { best: 1 } : {}) }, onClick: answer(o) }, h('span', null, o.t))))); body.parentElement.scrollTop = 0;
+    };
+    const from = was ? there(was.node) : there(dlg?.start || Object.keys(dlg?.nodes || {})[0]); if (from) go(from, was?.said, !!was); else close();
   }
+  // A finished tablet task leaves its result on the screen. The bar under it says what comes next and leads back; it has a row of its own, so it covers nothing
+  function wayBack() { const el = ui.openApp && ui.layers.screen.lastElementChild; if (!el) return; el.querySelector('.ms-back')?.remove(); el.append(h('div', { class: 'ms-back' }, h('p', null, st ? [h('b', null, 'Next: '), label(st.step)] : 'That was the last step.'), h('button', { class: 'btn btn-primary', type: 'button', onClick: () => ui.apps.close() }, 'Back to the job'))); }
 
   // ---- objective --------------------------------------------------------------------------------------------
   function publish(o = {}) {
-    if (!cur || !st) { sim.objective = null; bus.emit('objective:change', null); return; } const s = st.step, d = H[s.type]; if (o.hint != null) st.hint = o.hint;
-    sim.objective = { text: s.text || (typeof d?.text === 'function' ? d.text(s) : d?.text) || 'Carry on', hint: st.hint ?? s.hint ?? '', get at() { return this === sim.objective && st ? st.at || null : null; }, step: cur.i + 1, steps: cur.m.steps.length, mission: cur.m.title, missionId: cur.m.id, type: s.type, optional: !!cur.daily, progress: st.need ? { have: Math.min(st.have.size, st.need), need: st.need } : null, action: st.action || null, onTap: () => panel() };
+    if (!cur || !st) { sim.objective = null; bus.emit('objective:change', null); return; } const s = st.step; if (o.hint != null) st.hint = o.hint;
+    sim.objective = { text: label(s), full: s.text || '', hint: st.hint ?? s.hint ?? '', get at() { return this === sim.objective && st ? st.at || null : null; }, step: cur.i + 1, steps: cur.m.steps.length, mission: cur.m.title, missionId: cur.m.id, type: s.type, optional: !!cur.daily, progress: st.need ? { have: Math.min(st.have.size, st.need), need: st.need } : null, action: st.action || null, onTap: () => panel() };
     bus.emit('objective:change', sim.objective);
+  }
+
+  // Height of the floor under a target. A board hangs on a wall and a seat is up in a cab, but the player stands on the ground
+  const _d = { x: 0, y: -1, z: 0 };
+  function footing(v, type) {
+    if (type === 'goto' || type === 'talk') return v.y; if (inRect(PLAN.building, v.x, v.z, .4)) return Object.values(LEVELS).reduce((y, l) => (v.y > l.y - .5 && l.y > y ? l.y : y), LEVELS.b1.y);
+    const n = new Map(), r = type === 'machine' ? 2.4 : .8; for (let i = 0; i < 9; i++) { const a = i * Math.PI / 4, k = i < 8 ? r : 0, hit = sim.physics.ray({ x: v.x + Math.cos(a) * k, y: v.y + .3, z: v.z + Math.sin(a) * k }, _d, 4.5, { groups: sim.physics.GROUPS?.solidRay }); if (hit?.normal.y > .85) { const y = Math.round(hit.point.y * 10) / 10; n.set(y, (n.get(y) || 0) + 1); } }
+    const list = [...n].sort((a, b) => b[1] - a[1] || a[0] - b[0]); return list.length ? list[0][0] : GRADE;
+  }
+  // Is the target here, on this floor and on this side of the wall?
+  function beside() { const at = st?.at, p = sim.player.pos, s = st?.step; if (!at) return false; if (sim.interact.current && sim.interact.wanted?.(sim.interact.current)) return true; if (Math.hypot(at.x - p.x, at.z - p.z) > 3.5 || Math.abs(footing(at, s.type) - p.y) > 1.5) return false; return sim.physics.clear(sim.player.eyePoint(), V.set(at.x, at.y + (s.type === 'talk' ? 1.3 : s.type === 'goto' ? 1 : 0), at.z), 1.2); }
+  // The target as the map wants it: a place name, the floor to stand on (at), what to look at (face), and what kind of thing it is
+  function travel() {
+    const s = st.step, v = st.at, y = footing(v, s.type), here = locate(v.x, y + .1, v.z), spot = (sim.map?.PLACES || []).find((q) => Math.abs(q.at[1] - y) < 1 && Math.hypot(q.at[0] - v.x, q.at[2] - v.z) < 4), t = { name: s.type === 'talk' ? who(s.npc)?.name || 'the crew' : s.type === 'machine' ? low(sim.machines.get(s.machine)?.name || 'the machine') : spot?.name || here.text, at: [v.x, Math.max(y, -5.5), v.z] };
+    if (s.type === 'goto') { const n = cur.m.steps[cur.i + 1], q = n && (n.type === 'talk' ? sim.npc.get(n.npc)?.pos : n.type === 'use' ? sim.interact.get(n.interact) && sim.interact.pos(sim.interact.get(n.interact)) : null), d = q && Math.hypot(q.x - v.x, q.z - v.z); if (q && d > .5 && d < 14 && Math.abs(q.y - v.y) < 3) { t.face = [q.x, q.y + (n.type === 'talk' ? 1.5 : 0), q.z]; t.yaw = Math.atan2(v.x - q.x, v.z - q.z) * 180 / Math.PI; } else if (spot) t.yaw = spot.yaw; return t; }
+    t.face = [v.x, v.y + (s.type === 'talk' ? 1.5 : 0), v.z]; t.kind = s.type === 'machine' ? 'machine' : 'crew'; if (s.type === 'machine') t.id = s.machine; return t;
   }
 
   // ---- running --------------------------------------------------------------------------------------------------
   const payload = () => ({ id: cur.m.id, mission: cur.m, title: cur.m.title, step: cur.m.steps[cur.i], index: cur.i, steps: cur.m.steps.length, daily: !!cur.daily });
-  const persist = () => { if (!cur || cur.daily) return; keep(cur.m.id, { status: 'active', step: cur.i, res: cur.res, kpi0: cur.kpi0, xp0: cur.xp0, logAt: cur.logAt }); state.set('run', cur.m.id); };
+  const persist = (at = cur?.i) => { if (!cur || cur.daily) return; keep(cur.m.id, { status: 'active', step: at, res: cur.res, kpi0: cur.kpi0, xp0: cur.xp0, logAt: cur.logAt }); state.set('run', cur.m.id); };
   function begin(i) {
     cur.i = i; const step = cur.m.steps[i], d = H[step?.type]; st = { step: step || {}, at: null, t: 0, hint: null }; persist(); if (step?.time && sim.time.minutes % 1440 < mins(step.time)) sim.time.minutes = mins(step.time);
     if (!d) { publish(); bus.emit('mission:step', payload()); return auto(`unknown step type ${step?.type}.`); } if (step.learn) for (const t of [].concat(step.learn)) score()?.learn(t);
     const mine = st; publish(); bus.emit('mission:step', payload()); if (st !== mine) return; d.begin?.(); if (st === mine && !st.done) publish();
   }
   function finish(sc = null, text = '', extra = {}) {
-    if (!cur || !st || st.done) return; st.done = true; H[st.step.type]?.end?.(); const s = st.step, d = H[s.type]; cur.res[cur.i] = { t: (d?.dialog && s.title) || s.text || (typeof d?.text === 'function' ? d.text(s) : d?.text) || '', type: s.type, score: sc == null ? null : Math.round(Math.max(0, Math.min(100, sc))), note: text || '', ...(extra || {}) };
-    const m = open; if (m && st.shown) { open = null; m.close(null); } if (!d?.dialog && !extra?.auto) sim.audio.play('good'); if (cur.i + 1 < cur.m.steps.length) begin(cur.i + 1); else { st = null; publish(); cur.daily ? endBeat() : whenFree(debrief); }
+    if (!cur || !st || st.done) return; st.done = true; H[st.step.type]?.end?.(); const s = st.step, d = H[s.type]; cur.res[cur.i] = { t: s.type === 'choice' && s.title ? s.title : label(s), type: s.type, score: sc == null ? null : Math.round(Math.max(0, Math.min(100, sc))), note: text || '', ...(extra || {}) };
+    const m = open; if (m && st.shown) { open = null; m.close(null); } if (!d?.dialog && !extra?.auto) sim.audio.play('good'); if (cur.i + 1 < cur.m.steps.length) begin(cur.i + 1); else { st = null; persist(cur.i + 1); publish(); cur.daily ? endBeat() : whenFree(debrief); }
   }
   function skip() { if (!cur || !st) return false; note('skipped by the player.'); waiting = null; finish(0, 'Skipped', { skipped: true }); return true; }
 
@@ -162,36 +208,42 @@ function createRunner(sim) {
   function status(m) { m = typeof m === 'string' ? sim.missions.get(m) : m; const x = memo(m.id), list = sim.missions.list(m.role), i = list.indexOf(m), isOpen = opened(m); return { state: cur?.m === m ? 'active' : x.status === 'active' ? 'paused' : x.done ? 'done' : isOpen ? 'open' : 'locked', stars: x.stars || 0, best: x.best ?? null, tries: x.tries || 0, step: x.step ?? 0, after: isOpen ? null : list[i - 1]?.title }; }
   const next = (role = state.get('role') || 'project-coordinator') => sim.missions.list(role).find((m) => !memo(m.id).done) || null;
 
+  // Out of free walk and onto the job: the clock goes back to where the working day stood, and whoever has no role yet gets the one of the job
+  function clockOn(m) { const t = state.get('time') || {}; sim.playMode = 'continue'; sim.time.day = t.day || 1; sim.time.minutes = t.minutes ?? 420; if (!state.get('role')) state.set('role', m.role); if (!state.get('onboarded')) { state.set('ppe', true); state.set('onboarded', true); } }
   function start(id, o = {}) {
     const m = sim.missions.get(id); if (!m) { ui.toast('That mission is not on the board.', { kind: 'warn' }); console.info('[mission] unknown mission', id); return false; }
     if (cur?.m === m && !o.restart) { panel(); return true; } if (!o.force && !opened(m)) { ui.toast(`Finish "${status(m).after}" first.`, { title: m.title, icon: 'list' }); return false; }
     if (!m.steps?.length) { console.info('[mission] no steps in', id); return false; }
     if (cur && !cur.daily && cur.m !== m && !o.force) { ui.confirm('Change jobs?', `You are in the middle of "${cur.m.title}". Your progress there is kept.`, 'Change', 'Stay').then((y) => { if (y) start(id, { ...o, force: true }); }); return true; }
-    if (cur) leave(true); const old = memo(id), again = !o.restart && old.status === 'active' && old.step < m.steps.length; if (m.time && !again) { const now = sim.time.minutes % 1440, t = mins(m.time); if (now < t || now > t + 20) sim.time.minutes = t; } // a job is always played at its own hour
+    if (cur) leave(true); if (strolling()) clockOn(m); const old = memo(id), again = !o.restart && old.status === 'active' && old.step <= m.steps.length; if (m.time && !again) { const now = sim.time.minutes % 1440, t = mins(m.time); if (now < t || now > t + 20) sim.time.minutes = t; } // a job is always played at its own hour
     cur = { m, i: 0, res: again ? old.res || [] : [], kpi0: again && old.kpi0 ? old.kpi0 : { ...state.get('kpi') }, xp0: again ? old.xp0 ?? 0 : state.get('xp.byRole.' + m.role, 0) || 0, logAt: again ? old.logAt || 0 : sim.score?.log?.[0]?.t ?? 0, seenLog: sim.score?.log?.length || 0, shuffle: shuffler(id) }; if (!again) keep(id, { tries: (old.tries || 0) + 1, res: [], step: 0 }); beat = null;
-    const i = again ? old.step : 0; cur.i = i; bus.emit('mission:start', payload()); const mine = cur, go = () => { if (cur === mine && !st) begin(i); }; if (o.brief === false || again) { go(); if (again) ui.toast(`Step ${i + 1} of ${m.steps.length}.`, { title: m.title, icon: 'list' }); } else brief(m, go); return true;
+    const over = again && old.step === m.steps.length, i = over ? old.step - 1 : again ? old.step : 0; cur.i = i; bus.emit('mission:start', payload()); const mine = cur, go = () => { if (cur !== mine || st) return; if (over) whenFree(debrief); else begin(i); }; if (o.brief === false || again) { go(); if (again && !over) ui.toast(`Step ${i + 1} of ${m.steps.length}.`, { title: m.title, icon: 'list' }); } else brief(m, go); return true;
   }
   const ORDERED = /^(\$?[\d.,]+|Part \d|(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day)/; // numbers and weekdays stay in their natural order
   const shuffler = (id) => (list, k) => list.every((x) => ORDERED.test(typeof x.t === 'string' ? x.t : x.o?.label || x.o?.t || '')) ? list : sim.rng(`${id}-${k}`).shuffle(list);
-  function leave(quiet) { if (!cur) return false; const was = cur; release(); waiting = null; if (open) { const m = open; open = null; st = null; m.close(null); } if (!was.daily) persist(); st = null; cur = null; if (!was.daily) state.set('run', null); publish(); bus.emit('mission:leave', { id: was.m.id, daily: !!was.daily }); if (!quiet && !was.daily) ui.toast('Your progress is kept. Pick it up again whenever you like.', { title: was.m.title, icon: 'pause' }); return true; }
+  function leave(quiet) { if (!cur) return false; const was = cur; release(); waiting = null; if (open) { const m = open; open = null; st = null; m.close(null); } if (!was.daily) persist(st || !was.res[was.i]?.t ? was.i : was.i + 1); st = null; cur = null; if (!was.daily) state.set('run', null); publish(); bus.emit('mission:leave', { id: was.m.id, daily: !!was.daily }); if (!quiet && !was.daily) ui.toast('Your progress is kept. Pick it up again whenever you like.', { title: was.m.title, icon: 'pause' }); return true; }
   function abort() { if (!cur) return false; const { m, daily } = cur; leave(true); if (!daily) keep(m.id, { status: memo(m.id).done ? 'done' : undefined, step: 0, res: [] }); return true; }
   function resume() { const id = state.get('run'); if (cur || !id) return false; if (!sim.missions.get(id)) { state.set('run', null); return false; } return start(id, { force: true, brief: false }); }
 
   // ---- briefing, mission sheet, debrief --------------------------------------------------------------------------
-  const roleName = (r) => ROLES[r]?.name || 'Everyone', stepText = (s) => s.text && s.type !== 'choice' && s.type !== 'note' ? s.text : typeof H[s.type]?.text === 'function' ? H[s.type].text(s) : H[s.type]?.text || '';
+  const roleName = (r) => ROLES[r]?.name || 'Everyone', stepText = label;
   const block = (m, extra = []) => ui.titleBlock({ title: m.title, sub: roleName(m.role), noLabel: 'Job', no: String((sim.missions.list(m.role).indexOf(m) + 1) || 1).padStart(2, '0'), cells: extra });
-  const topics = (m) => (m.learn || []).map((id) => sim.knowledge.find(id)).filter(Boolean);
+  const topics = (m) => (m.learn || []).map((id) => sim.knowledge.find(id)).filter((t, i, l) => t && l.findIndex((x) => x?.title === t.title) === i); // a trade and a process may share a name
   function brief(m, go) { clearToasts();
     const g = who(m.giver), t = topics(m); let yes = false;
-    ui.modal({ class: 'ms-dlg ms-brief', wide: true, body: [block(m, [{ k: 'Starts', v: m.time || clock(sim.time.minutes) }, { k: 'From', v: g?.name || 'Site office' }, { k: 'Steps', v: String(m.steps.length) }, memo(m.id).best != null && { k: 'Your best', v: String(memo(m.id).best) }].filter(Boolean)), g && head(m.giver), h('p', { class: 'ms-say' }, m.brief || ''), h('ol', { class: 'ms-list' }, m.steps.slice(0, 5).map((s) => h('li', null, stepText(s))), m.steps.length > 5 && h('li', { class: 'more' }, `and ${m.steps.length - 5} more`)), t.length > 0 && h('p', { class: 'ms-learn' }, h('b', null, 'You will learn: '), t.map((x) => x.title).join(', '))],
+    ui.modal({ class: 'ms-dlg ms-brief', wide: true, body: [block(m, [{ k: 'Starts', v: m.time || clock(sim.time.minutes) }, { k: 'From', v: g?.name || 'Site office' }, { k: 'Steps', v: String(m.steps.length) }, memo(m.id).best != null && { k: 'Your best', v: String(memo(m.id).best) }].filter(Boolean)), g && head(m.giver), ...paras(m.brief), h('ol', { class: 'ms-list' }, m.steps.slice(0, 5).map((s, i) => h('li', { data: { n: i + 1 } }, stepText(s))), m.steps.length > 5 && h('li', { class: 'more' }, `and ${m.steps.length - 5} more`)), t.length > 0 && h('p', { class: 'ms-learn' }, h('b', null, 'You will learn: '), t.map((x) => x.title).join(', '))],
       actions: [{ label: 'Not now', value: 'no' }, { label: 'Start', kind: 'primary', value: 'go', onClick: () => { yes = true; } }], onClose: () => { if (yes) go(); else if (cur?.m === m && !st) { if (!memo(m.id).res?.length) abort(); else leave(); } } });
   }
+  // The step at hand comes first with everything you can do about it, the rest of the job below (beside it on a phone held sideways)
   function panel() {
-    if (!cur) return null; const m = cur.m, s = st?.step, o = sim.objective, at = o?.at, prior = s?.type === 'app' && s.task ? score()?.best(s.app, s.task) : s?.type === 'machine' && s.task ? score()?.bestMachine(s.machine, s.task) : null, near = at && Math.hypot(at.x - sim.player.pos.x, at.z - sim.player.pos.z) < 6; let mdl;
-    const act = (label, ic, fn, cls = '') => h('button', { class: 'btn ' + cls, type: 'button', onClick: () => { mdl.close(); setTimeout(fn, 0); } }, icon(ic, 18), label), target = at && { name: o.text.length < 40 ? o.text : m.title, at: [at.x, Math.max(at.y, -5), at.z] };
-    mdl = ui.modal({ class: 'ms-dlg ms-panel', wide: true, body: [cur.daily ? h('h2', null, m.title) : block(m), h('ol', { class: 'ms-list' }, m.steps.map((q, i) => { const r = cur.res[i], on = i === cur.i; return h('li', { class: i < cur.i ? (r?.skipped ? 'skip' : 'did') : on ? 'now' : 'todo' }, stepText(q), on && o?.progress ? ` (${o.progress.have} of ${o.progress.need})` : '', i < cur.i && r?.score != null && !r.skipped ? h('em', null, r.score) : ''); })), o?.hint && h('p', { class: 'ms-hint' }, o.hint),
-      h('div', { class: 'ms-acts' }, o?.action && act(o.action.label, s.type === 'app' ? 'tablet' : 'chat', o.action.run, 'btn-go'), target && !near && sim.map?.walkTo && act('Show me the way', 'target', () => sim.map.walkTo(target)), target && !near && sim.map?.takeTo && act('Take me there', 'map', () => sim.map.takeTo(target)), prior != null && act(`Use my earlier result (${prior})`, 'check', () => { if (st?.step === s) finish(prior, 'Earlier result'); }))],
-      actions: [{ label: cur.daily ? 'Not today' : 'Leave for now', onClick: () => { setTimeout(() => { if (cur?.daily) seen.add(cur.m.id + sim.time.day); leave(); }, 0); } }, { label: 'Skip this step', onClick: () => { setTimeout(() => { if (cur?.m === m && st?.step === s) (cur.daily ? Promise.resolve(true) : ui.confirm('Skip this step?', 'It counts as zero in your score, and two stars is the most you can get.', 'Skip it', 'Keep going')).then((y) => { if (y && st?.step === s) skip(); }); }, 0); } }, { label: 'Back to work', kind: 'primary' }] }); return mdl;
+    if (!cur) return null; const m = cur.m, s = st?.step, o = sim.objective, prior = s?.type === 'app' && s.task ? score()?.best(s.app, s.task) : s?.type === 'machine' && s.task ? score()?.bestMachine(s.machine, s.task) : null, here = beside(), way = st?.at && !here ? travel() : null; let mdl;
+    const act = (text, ic, fn, cls = '') => h('button', { class: 'btn ' + cls, type: 'button', onClick: () => { mdl.close(); setTimeout(fn, 0); } }, icon(ic, 18), text), before = cur.i + (s ? 0 : 1), near = !here ? '' : s.type === 'talk' ? `${first(s.npc) || 'The person'} is right beside you. Look at them and tap the yellow button.` : s.type === 'goto' ? 'A few steps more.' : 'It is right beside you. Look at it and tap the yellow button.';
+    const now = s && h('section', { class: 'ms-now' }, h('small', null, `Step ${cur.i + 1} of ${m.steps.length}`), h('b', null, stepText(s), o?.progress ? ` (${o.progress.have} of ${o.progress.need})` : ''), o?.hint && h('p', null, o.hint), near && h('p', null, near),
+      h('div', { class: 'ms-acts' }, o?.action && act(o.action.label, s.type === 'app' ? 'tablet' : s.type === 'note' ? 'mail' : 'chat', o.action.run, 'btn-go'), way && sim.map?.walkTo && act('Show me the way', 'target', () => sim.map.walkTo(way), o?.action ? '' : 'btn-go'), way && sim.map?.takeTo && act('Take me there', 'map', () => sim.map.takeTo(way)), prior != null && act(`Use my earlier result (${prior})`, 'check', () => { if (st?.step === s) finish(prior, 'Earlier result'); })));
+    const list = h('ol', { class: 'ms-list' + (before > 1 ? ' short' : '') }, before > 1 && h('li', { class: 'fold' }, h('button', { type: 'button', 'aria-expanded': 'false', onClick: (e) => e.currentTarget.setAttribute('aria-expanded', String(!list.classList.toggle('short'))) }, icon('check', 18), h('span', null, `${before} steps behind you`), icon('down', 18))),
+      m.steps.map((q, i) => { const r = cur.res[i], on = !!s && i === cur.i; return h('li', { class: i < before ? (r?.skipped ? 'skip' : 'did') : on ? 'now' : 'todo', data: { n: i + 1 } }, stepText(q), i < before && r?.score != null && !r.skipped ? h('em', null, r.score) : ''); }));
+    mdl = ui.modal({ class: 'ms-dlg ms-panel', wide: true, body: [h('div', { class: 'ms-left' }, cur.daily ? h('h2', null, m.title) : block(m), now), (m.steps.length > 1 || !s) && list].filter(Boolean),
+      actions: [{ label: cur.daily ? 'Not today' : 'Leave for now', kind: 'quiet', onClick: () => { setTimeout(() => { if (cur?.daily) seen.add(cur.m.id + sim.time.day); leave(); }, 0); } }, s && { label: 'Skip this step', kind: 'quiet', onClick: () => { setTimeout(() => { if (cur?.m === m && st?.step === s) (cur.daily ? Promise.resolve(true) : ui.confirm('Skip this step?', 'It counts as zero in your score, and two stars is the most you can get.', 'Skip it', 'Keep going')).then((y) => { if (y && st?.step === s) skip(); }); }, 0); } }, { label: 'Back to work', kind: 'primary' }].filter(Boolean) }); return mdl;
   }
   function total() { const r = cur.res.filter(Boolean), marks = r.filter((x) => x.score != null), sc = marks.length ? Math.round(marks.reduce((a, x) => a + x.score, 0) / marks.length) : 100, skipped = r.filter((x) => x.skipped).length; let stars = sc >= 90 ? 3 : sc >= 70 ? 2 : sc >= 50 ? 1 : 0; if (skipped) stars = Math.min(2, stars); return { sc, stars, skipped }; }
   function debrief() {
@@ -201,7 +253,7 @@ function createRunner(sim) {
     const k0 = cur.kpi0, log = (score()?.log || []).slice(0, Math.max(0, (score()?.log.length || 0) - (cur.seenLog < 80 ? cur.seenLog : 0))).filter((e) => e.t >= cur.logAt), kpis = (score()?.KPIS || []).map((k) => { const to = state.get('kpi.' + k.id), from = k0[k.id] ?? to, d = Math.round((to - from) * 10) / 10, mine = log.filter((e) => e.key === k.id && Math.sign(e.delta) === Math.sign(d)).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))[0]; return { ...k, from, to, delta: d, why: mine?.reason }; }).filter((k) => k.delta);
     const d = m.debrief, words = typeof d === 'function' ? d({ score: sc, stars, steps: res }) : d && typeof d === 'object' ? d[stars] ?? (sc >= 70 ? d.good : d.poor ?? d.mixed) ?? d.good ?? '' : d || '', verdict = ['Get help', 'It holds', 'Solid work', 'By the book'][stars], done = { id: m.id, title: m.title, role: m.role, score: sc, stars, first, daily: false };
     const todo = [...topics(m)].sort((a, b) => !!state.get('learned')?.[a.id] - !!state.get('learned')?.[b.id]).slice(0, 3), up = next(m.role), nxt = up && up !== m ? up : null, tips = res.filter((r) => r.better).slice(0, 3); cur = st = null; publish(); bus.emit('mission:done', done); sim.audio.play(stars ? 'mission-done' : 'fail');
-    clearToasts(); ui.sheet({ class: 'ms-dlg ms-debrief', wide: true, body: [block(m, [{ k: 'Score', v: String(sc) }, { k: 'Best', v: String(Math.max(was, sc)) }, { k: 'Experience', v: '+' + xp }]), h('div', { class: 'ms-result' }, score()?.ui.stars(stars, 38), ui.stamp(verdict, stars >= 2 ? 'green' : stars ? 'blue' : 'red')), words && h('p', { class: 'ms-say' }, words),
+    clearToasts(); ui.sheet({ class: 'ms-dlg ms-debrief', wide: true, body: [block(m, [{ k: 'Score', v: String(sc) }, { k: 'Best', v: String(Math.max(was, sc)) }, { k: 'Experience', v: '+' + xp }]), h('div', { class: 'ms-result' }, score()?.ui.stars(stars, 38), ui.stamp(verdict, stars >= 2 ? 'green' : stars ? 'blue' : 'red')), ...paras(words),
       h('div', { class: 'sc-sec' }, h('h3', null, 'What you did'), h('ol', { class: 'ms-done' }, res.map((r) => r && h('li', { class: r.skipped ? 'skip' : r.score != null && r.score < 60 ? 'weak' : null }, h('span', null, r.t, r.note && r.note !== r.t && h('small', null, r.note)), h('em', null, r.skipped ? 'Skipped' : r.auto ? 'Not needed' : r.score ?? ''))))),
       tips.length > 0 && h('div', { class: 'sc-sec' }, h('h3', null, 'What would have been stronger'), h('ul', null, tips.map((r) => h('li', null, r.better)))), h('div', { class: 'sc-sec' }, h('h3', null, 'What it did to the job'), kpis.length ? score().ui.kpiTable(kpis) : h('p', null, 'The five numbers did not move. The next crew noticed all the same.')),
       todo.length > 0 && h('div', { class: 'sc-sec' }, h('h3', null, 'What to learn next'), h('div', { class: 'choices' }, todo.map((t) => h('button', { class: 'choice', type: 'button', onClick: (e) => { score()?.learn(t.id); if (ui.apps.get('academy')) ui.apps.open('academy', { topic: t.id }); else e.currentTarget.classList.add('read'); } }, icon('book'), h('span', null, h('b', null, t.title), h('small', null, t.summary || '')))))), skipped > 0 && h('p', { class: 'ms-hint' }, 'You skipped a step. Play it again for the third star.')].filter(Boolean),
@@ -213,7 +265,8 @@ function createRunner(sim) {
   function offer(b) { cur = { m: b, daily: true, i: 0, res: [], kpi0: {}, shuffle: shuffler(b.id + sim.time.day) }; beat = b; bus.emit('mission:start', payload()); begin(0); }
   function endBeat() { const b = cur.m, key = b.id + sim.time.day, skipped = cur.res.some((r) => r?.skipped), marks = cur.res.filter((r) => r?.score != null), sc = marks.length ? Math.round(marks.reduce((a, r) => a + r.score, 0) / marks.length) : 100; seen.add(key); beat = null; cur = st = null; publish(); if (skipped) return; for (const k in b.fx || {}) score()?.kpi(k, b.fx[k], b.title); score()?.xp(12, b.title); score()?.note?.(b.done); bus.emit('mission:done', { id: b.id, title: b.title, score: sc, stars: 0, daily: true }); }
   function day(dt) {
-    const t = sim.time; if (plan.day !== t.day) plan = { day: t.day, list: beats(t.day) }; const now = t.minutes;
+    const t = sim.time; if (strolling()) { if (t.minutes >= CLOSE && onSite() && !dawn) { dawn = true; ui.fade(() => { t.minutes = 420; }, 'Seven in the morning again').then(() => { dawn = false; }); } return; } // free walk has no meetings and no end, it starts the same day over
+    if (plan.day !== t.day) plan = { day: t.day, list: beats(t.day) }; const now = t.minutes;
     if (cur && !cur.daily && now > CLOSE) { t.minutes = CLOSE; return; } // the light and the crews stay until the job is done
     if (cur?.daily && now > cur.m.to) { seen.add(cur.m.id + t.day); leave(true); } if (!onSite()) { dayT = 0; return; } if ((dayT += dt) < 1) return;
     if (!cur) { if (now >= CLOSE && now - asked > (asked ? 45 : 0)) { asked = now; endDay(now >= NOISE); return; } const b = plan.list.find((x) => now >= x.from && now < x.to && !seen.has(x.id + t.day)); if (b) { if (called !== b.id + t.day) { called = b.id + t.day; ui.toast(b.call, { title: `${b.clock} ${b.title}`, icon: 'clock', ms: 6500 }); bus.emit('day:beat', { id: b.id, title: b.title }); } offer(b); } }
@@ -223,13 +276,13 @@ function createRunner(sim) {
     S.showDay(S.dayReport(), { dismiss: !must, lines: [{ title: 'Tomorrow', text: tomorrow(sim.time.day) }], actions: [!must && { label: 'Stay a little longer' }, { label: 'Sign and go home', kind: 'primary', onClick: () => { go = true; setTimeout(() => nextDay(n), 0); } }].filter(Boolean) }).promise.then(() => { if (!go && must) nextDay(n); }); return true;
   }
   async function nextDay(n = nextWorkday(sim.time.day, state.get('settings.region'))) {
-    const from = sim.time.day; await ui.fade(() => { const report = score()?.closeDay(n); sim.time.day = n; sim.time.minutes = 6 * 60 + 52; asked = 0; seen.clear(); state.set('time', { day: n, minutes: sim.time.minutes }); if (sim.machines.active) sim.machines.exit(); const p = SITE.spawn; sim.player.teleport(p.x, sim.cfg.GRADE + .1, p.z, p.yaw * Math.PI / 180); sim.zones.update(0); bus.emit('day:end', { day: from, report }); }, longDate(n));
+    const from = sim.time.day; await ui.fade(() => { const report = score()?.closeDay(n); sim.time.day = n; sim.time.minutes = 6 * 60 + 52; asked = 0; state.set('time', { day: n, minutes: sim.time.minutes }); if (sim.machines.active) sim.machines.exit(); const p = SITE.spawn; sim.player.teleport(p.x, sim.cfg.GRADE + .1, p.z, p.yaw * Math.PI / 180); sim.zones.update(0); bus.emit('day:end', { day: from, report }); }, longDate(n));
     bus.emit('day:start', { day: n, date: longDate(n) }); ui.toast('The gate opens at seven. ' + (sim.weather?.describe?.() ?? ''), { title: longDate(n), icon: 'calendar', ms: 6000 }); state.flush();
   }
 
   // ---- wiring ----------------------------------------------------------------------------------------------------------
   for (const type of new Set(Object.values(H).flatMap((d) => Object.keys(d.on || {})))) bus.on(type, (p) => { const f = st && !st.done && H[st.step.type]?.on?.[type]; if (f) f(p); });
-  bus.on('objective:open', () => panel()); bus.on('boot:play', () => resume()); if (!sim.params.get('time') && state.get('time.day')) { sim.time.day = state.get('time.day'); sim.time.minutes = state.get('time.minutes', 420); }
+  bus.on('objective:open', () => panel()); bus.on('boot:play', () => { asked = 0; called = ''; resume(); }); if (!sim.params.get('time') && state.get('time.day')) { sim.time.day = state.get('time.day'); sim.time.minutes = state.get('time.minutes', 420); }
 
   return {
     get active() { return cur && { id: cur.m.id, mission: cur.m, index: cur.i, step: cur.m.steps[cur.i], steps: cur.m.steps.length, daily: !!cur.daily, results: cur.res }; }, start, leave, abort, resume, skip, panel, finishStep: (sc, text) => finish(sc, text), status, next, who, endDay, nextDay,
@@ -237,7 +290,7 @@ function createRunner(sim) {
     update(dt) {
       if (waiting) { if (!ui.blocking && sim.input.mode !== 'machine') { calm += dt; if (calm > .35) { const f = waiting; waiting = null; f(); } } else calm = 0; }
       if (st && !st.done) { if (st.again && !st.shown && !ui.blocking && (st.again -= dt) <= 0) { st.again = 0; st.reask?.(); } if ((tick += dt) > .2) { const d = tick; tick = 0; st.t += d; const f = H[st.step.type]?.update; if (f) f(d); } }
-      if (rhythm) day(dt); if ((saveT += dt) > 10) { saveT = 0; state.set('time', { day: sim.time.day, minutes: Math.round(sim.time.minutes) }); }
+      if (rhythm) day(dt); if ((saveT += dt) > 10) { saveT = 0; if (!strolling()) state.set('time', { day: sim.time.day, minutes: Math.round(sim.time.minutes) }); }
     },
   };
 }
@@ -252,10 +305,15 @@ const CSS = `
 .ms-fx{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 10px;font:700 19px/1.2 var(--head)}.ms-fx .up{color:var(--green)}.ms-fx .dn{color:var(--red)}
 .ms-better,.ms-hint{margin:0 0 10px;padding:8px 12px;background:#fff8c9;border:1.5px solid var(--ink)}.ms-why{margin:12px 0 0;padding:8px 12px;border:1.5px solid var(--red)}.ms-why.ok{border-color:var(--green)}
 .ms-steps{display:flex;gap:5px;margin-bottom:12px}.ms-steps i{flex:1;height:7px;background:var(--line)}.ms-steps .on{background:var(--ink)}.ms-steps .now{background:var(--hl);box-shadow:inset 0 0 0 1.5px var(--ink)}.ms-q{margin-bottom:14px!important;font-size:25px!important}
-.ms-list{list-style:none;counter-reset:n;margin:10px 0 12px;padding:0;border-top:1.5px solid var(--ink)}.ms-list li{counter-increment:n;position:relative;padding:8px 40px 8px 34px;border-bottom:1px solid var(--line);line-height:1.35}.ms-list li::before{content:counter(n);position:absolute;left:6px;top:8px;font:700 19px/1.2 var(--head);color:var(--ink-3)}
-.ms-list li.more{counter-increment:none;color:var(--ink-2)}.ms-list li.more::before{content:''}.ms-list li.did::before{content:'\\2713';color:var(--green)}.ms-list li.skip::before{content:'\\2013'}.ms-list li.did,.ms-list li.skip,.ms-list li.todo{color:var(--ink-2)}.ms-list li.now{background:var(--hl);font-weight:600}.ms-list li.now::before{color:var(--ink)}
+.ms-list{list-style:none;margin:10px 0 12px;padding:0;border-top:1.5px solid var(--ink)}.ms-list li{position:relative;padding:8px 40px 8px 34px;border-bottom:1px solid var(--line);line-height:1.35}.ms-list li::before{content:attr(data-n);position:absolute;left:6px;top:8px;font:700 19px/1.2 var(--head);color:var(--ink-3)}
+.ms-list li.more{color:var(--ink-2)}.ms-list li.more::before{content:''}.ms-list li.did::before{content:'\\2713';color:var(--green)}.ms-list li.skip::before{content:'\\2013'}.ms-list li.did,.ms-list li.skip,.ms-list li.todo{color:var(--ink-2)}.ms-list li.now{background:var(--hl);font-weight:600}.ms-list li.now::before{color:var(--ink)}
 .ms-list em,.ms-done em{position:absolute;right:8px;top:8px;font:700 19px/1.2 var(--head);font-style:normal}
-.ms-learn{margin:0;color:var(--ink-2)}.ms-acts{display:flex;flex-wrap:wrap;gap:8px}
+.ms-list.short .did,.ms-list.short .skip,.ms-list .now{display:none}.ms-list:not(.short) .fold~.now{display:block}.ms-list .fold{padding:0}.ms-list .fold::before{content:none}
+.ms-list .fold button{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;padding:0 8px 0 6px;background:none;border:0;text-align:left;font:600 16px/1.2 var(--body);color:var(--ink-2)}.ms-list .fold span{flex:1}.ms-list .fold .ico:first-child{color:var(--green)}.ms-list .fold [aria-expanded=true] .ico:last-child{transform:rotate(180deg)}
+.ms-now{border:2px solid var(--ink);background:var(--hl-2,#fffbe0);padding:10px 12px 12px;margin:0 0 14px;border-radius:4px}.ms-now small{display:block;font:700 15px/1.2 var(--head);letter-spacing:.02em;color:var(--ink-2)}.ms-now>b{display:block;font:600 18px/1.3 var(--body);margin:2px 0 8px;text-wrap:pretty}.ms-now p{margin:0 0 10px;color:var(--ink-2)}
+.ms-learn{margin:0;color:var(--ink-2)}.ms-acts{display:flex;flex-wrap:wrap;gap:8px}.ms-acts .btn{flex:1 1 140px}.ms-acts:empty{display:none}
+.ms-back{flex:none;display:flex;align-items:center;gap:12px;padding:10px max(14px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:var(--hl);border-top:2px solid var(--ink)}.ms-back p{flex:1;margin:0;font-size:15px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.ms-back .btn{flex:none}
+@media (min-width:640px) and (max-height:560px){.ms-opts{grid-template-columns:1fr 1fr}.ms-panel .modal-body{display:grid;grid-template-columns:1.15fr 1fr;gap:0 18px;align-items:start}.ms-left{position:sticky;top:0}.ms-panel .ms-list{margin-top:0}.ms-panel .ms-now{margin-bottom:0}}
 .ms-result{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 4px 12px}
 .ms-done{list-style:none;margin:0;padding:0}.ms-done li{position:relative;padding:6px 78px 6px 0;border-bottom:1px solid var(--line)}.ms-done small{display:block;font-size:14px;color:var(--ink-2)}.ms-done em{right:0;top:6px;color:var(--green)}.ms-done .weak em{color:var(--red)}.ms-done .skip em{color:var(--ink-3);font-size:17px}
 .choice.read{background:var(--hl)}

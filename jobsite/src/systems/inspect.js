@@ -6,16 +6,19 @@
 //   report(id) backcheck(id)               one sheet directly
 //   progress(zoneId?, role?)               {found, total, known}. zoneId null = whole site. known false = that floor has not been loaded yet and has no list
 //   log()                                  found items, newest first: [{id, d, f, no, at, crew}]
-//   areas() here()                         counts per area, and the area the player is standing in
-//   pen(id)                               the red circle for that photo, as an SVG string
+//   areas() here()                         counts per area, and the area the player is standing in. Outdoors these are the `key`s of AREAS in inspect_rules.js
+//   pen(id)                                the red circle for that photo, as an SVG string
 //   photo(id) track(id|null) status(id) isNear(id)
-// An item may carry repaired(sim): called once when the trade has really fixed it, so a zone can change the model.
+//   seen(id, from)                         could a person whose eyes are at `from` see that item? (for tests)
+// When the trade has really fixed something, it changes in the world: inspect_repairs.js takes the broken pieces out and puts the right ones in
+// (inspect_fixes.js says which), and an item may also carry repaired(sim), called once, so that a zone can change its own model.
 import * as THREE from '../../vendor/three.js';
 import { MODULES } from '../manifest.js';
 import { LEVELS } from '../config.js';
 import { rng } from '../core/rng.js';
 import { ACTIONS, SEVERITY, FIX_TIME, NOTHING, TRADES_NAME, actionOf, answerOptions, tradeOptions, crewOf, locate, absMinutes, siteDate, siteClock, mark } from './inspect_rules.js';
 import { CSS } from './inspect_css.js';
+import { createRepairs } from './inspect_repairs.js';
 
 const REACH = 12, FIRST_NO = 232, HINT_AFTER = 75, HINT_FOR = 30, MEM = 60;
 const SEE_THROUGH = new Set(['glass', 'chainlink', 'debrisNet', 'snowFence', 'rebar', 'poly']);
@@ -23,33 +26,41 @@ const _v = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const buzz = (p) => { try { navigator.vibrate?.(p); } catch { /* not allowed here */ } };
 let S = null, el = {}, up = false, zoom = 1, baseFov = 0, setFov = 0, lastYaw = 0, lastPitch = 0, keepSpeed = 0, blockedLast = false;
-let pending = null, shotCam = null, sheet = null, tags = null, tracked = null, ready = [], slow = 0, quiet = 0, lastToast = -99, ring = '';
+let pending = null, shotCam = null, sheet = null, tags = null, fixes = null, tracked = null, ready = [], slow = 0, quiet = 0, lastToast = -99, ring = '';
 const mem = new Map(), misses = [], hinted = new Set(), catalog = new Map(), offered = { t: 0, zone: null };
 const found = () => S.state.get('found') || {};
 const item = (id) => S.inspect.items.get(id) || catalog.get(id);
 const now = () => absMinutes(S.time);
 const noOf = (f) => f?.n || 0;
 
-// ---- which floor an item belongs to. Structure and facade items count on the floor you see them from ------------------------------------
-const homes = new Map();
-function home(d) { let z = homes.get(d.id); if (z) return z; z = d.zone; if (!LEVELS[z]) { const at = locate(...d.at); if (at.code !== 'site' && (z === 'structure' || z === 'facade' || !z)) z = at.code; } homes.set(d.id, z); return z; }
+// ---- which walk sheet an item belongs to: the floor you see it from, or the named place outside. Several zones can share one place ------
+const homes = new Map(), SHEET = { earthworks: 'excavation', 'l6-deck': 'l6', linkbridge: 'icra', mobilecrane: 'steelwing', towercrane: 'structure', 'trailers-court': 'trailers', 'trailers-firstaid': 'trailers' };
+function home(d) { let z = homes.get(d.id); if (!z) homes.set(d.id, z = LEVELS[d.zone] ? d.zone : locate(...d.at).key || SHEET[d.zone] || d.zone || 'site'); return z; }
 function* everything() { for (const d of S.inspect.items.values()) yield d; for (const d of catalog.values()) if (!S.inspect.items.has(d.id)) yield d; }
-function progress(zone, role) { let f = 0, n = 0; const F = found(); for (const d of everything()) { if (zone && home(d) !== zone) continue; if (role && d.roles?.length && !d.roles.includes(role)) continue; n++; if (F[d.id]) f++; } return { found: f, total: n, known: n > 0 }; }
+function progress(zone, role) { let f = 0, n = 0; const F = found(); zone = SHEET[zone] || zone; for (const d of everything()) { if (zone && home(d) !== zone) continue; if (role && d.roles?.length && !d.roles.includes(role)) continue; n++; if (F[d.id]) f++; } return { found: f, total: n, known: n > 0 }; }
 // Counts per area for the walk sheets: Map area -> {found, total, cats: {category: [found, total]}}
 function areas() { const m = new Map(), F = found(); for (const d of everything()) { const z = home(d); let o = m.get(z); if (!o) m.set(z, o = { found: 0, total: 0, cats: {} }); const c = o.cats[d.category] ||= [0, 0]; o.total++; c[1]++; if (F[d.id]) { o.found++; c[0]++; } } return m; }
 // Floors are built only when somebody walks onto them, so read the finding lists of loaded world modules up front. The app can then show honest totals.
 async function readCatalog() { for (const m of MODULES) if (m.path.startsWith('./world/') && S.modules.has(m.id)) { try { const mod = await import('.' + m.path); for (const d of mod.DEFICIENCIES || []) if (!catalog.has(d.id)) catalog.set(d.id, { zone: m.id, ...d }); } catch { /* the module already failed at boot and was reported there */ } } S.bus.emit('inspect:catalog'); }
 
 // ---- finding what was tapped -------------------------------------------------------------------------------------------------------------
-// A straight look from a to b that ignores the last `slack` metres, glass, mesh, and the thin invisible panels that stand in for rails.
+// A straight look from a to b through glass, mesh and the thin invisible panels that stand in for rails. Many items sit on or in something solid, so a hit
+// just in front of b counts as the thing itself when that body is no bigger than a crate, or when b is in the wall and on this side of it.
+// A wall between a and b always blocks, however close the item hangs to the back of it.
+const OWN = .75;
 function sees(a, b, slack) {
-  _d.subVectors(b, a); let left = _d.length() - slack; if (left < .05) return true; _d.normalize(); _p.copy(a);
-  for (let i = 0; i < 6; i++) { const h = S.physics.ray(_p, _d, left, { groups: S.physics.GROUPS.solidRay }); if (!h) return true; const thin = h.info.surface == null && thinness(h.collider) < .07; if (!SEE_THROUGH.has(h.info.surface) && !thin) return false; const step = h.dist + .12; left -= step; if (left < .05) return true; _p.addScaledVector(_d, step); }
+  _d.subVectors(b, a); let left = _d.length(); if (left < .1) return true; _d.normalize(); _p.copy(a); const groups = S.physics.GROUPS.solidRay;
+  for (let i = 0; i < 6; i++) {
+    const h = S.physics.ray(_p, _d, left - .03, { groups }); if (!h) return true; const c = h.collider, e = extents(c), rem = left - h.dist;
+    if (SEE_THROUGH.has(h.info.surface) || (h.info.surface == null && e && Math.min(...e) < .07)) { const step = h.dist + .12; left -= step; if (left < .1) return true; _p.addScaledVector(_d, step); continue; }
+    if (rem > slack) return false; if (e && Math.max(...e) <= OWN) return true; if (!c.containsPoint(b)) return rem <= .06;
+    const out = S.physics.ray(b, _d, 3, { groups, solid: false }); return rem <= (out ? out.dist : 3) + .03;
+  }
   return false;
 }
-function thinness(c) { try { const e = c.halfExtents?.(); return e ? Math.min(e.x, e.y, e.z) : 1; } catch { return 1; } }
+function extents(c) { try { const e = c.halfExtents?.(); if (e) return [e.x, e.y, e.z]; const r = c.radius?.(), h = c.halfHeight?.(); return r ? [r, h ?? r, r] : null; } catch { return null; } }
 function visible(d, eye) {
-  const s = Math.max(.3, d.r); if (sees(eye, d.pos, s)) return true; _r.set(1, 0, 0).applyQuaternion(S.camera.quaternion).multiplyScalar(d.r * .6);
+  const s = Math.max(.3, d.r); if (sees(eye, d.pos, s)) return true; _r.set(d.pos.z - eye.z, 0, eye.x - d.pos.x).normalize().multiplyScalar(d.r * .6);
   _w.copy(d.pos).add(_r); if (sees(eye, _w, s * .8)) return true; _w.copy(d.pos).sub(_r); if (sees(eye, _w, s * .8)) return true; _w.copy(d.pos); _w.y += d.r * .6; return sees(eye, _w, s * .8);
 }
 const shown = (d) => { const z = S.zones.get(d.zone); return !z || !!z.detail?.visible; };
@@ -63,15 +74,23 @@ function find(x, y, pad = 34) {
   }
   return best;
 }
-function shoot(x, y) {
+// `wide`: the white button takes whatever is in the middle of the frame, so it needs less aim than a finger on the thing itself
+function shoot(x, y, wide = false) {
   if (!up || S.ui.blocking || pending) return null; S.audio.play('camera'); buzz(12); focus(x, y);
-  const d = find(x, y); if (d) { pending = d; return d.id; }
+  const d = find(x, y, wide ? 80 : 34); if (d) { pending = d; return d.id; }
   // Nothing there. Say so kindly, or say that it is too far away to judge.
   _v.set(x, y, .5).unproject(S.camera); S.camera.getWorldPosition(_e); _v.sub(_e).normalize(); const h = S.physics.ray(_e, _v, 80); const far = !h || h.dist > REACH + .5;
-  if (far) { say(h && h.dist < 60 ? 'Too far away to judge. Walk closer' : 'Nothing to inspect out there', x, y); return null; }
+  if (far) { const side = closeBy(); say(side ? `Nothing here. ${side}` : h && h.dist < 60 ? 'Too far away to judge. Walk closer' : 'Nothing to inspect out there', x, y); return null; }
   const t = S.elapsed; misses.push(t); while (misses.length && t - misses[0] > 25) misses.shift();
   if (misses.length >= 6) { misses.length = 0; say('Slow down. Look first, then shoot', x, y, 'bad'); kpi('team', -1, 'Photos of everything and reports of nothing'); buzz([20, 60, 20]); return null; }
   say(['Nothing wrong here', 'That one is fine', 'Looks right', 'Nothing to report here'][misses.length % 4], x, y); return null;
+}
+// Aiming over the top of something that lies at your feet: walking closer would only make it worse, so say which way to turn
+function closeBy() {
+  const F = found(), cam = S.camera; let best = null, bd = 4.5; cam.getWorldPosition(_e); for (const d of S.inspect.items.values()) { if (F[d.id] || !shown(d)) continue; const s = _e.distanceTo(d.pos); if (s < bd && visible(d, _e)) { bd = s; best = d; } } if (!best) return null;
+  _v.copy(best.pos).project(cam); if (_v.z < 1 && Math.abs(_v.x) < 1 && Math.abs(_v.y) < 1) return null; // it is in the picture already
+  _v.subVectors(best.pos, _e); const dy = _v.y, flat = Math.hypot(_v.x, _v.z), p = S.player; let turn = Math.atan2(-_v.x, -_v.z) - p.yaw; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); if (flat > .7 && Math.abs(turn) > 2) return 'Look behind you'; if (flat > .7 && Math.abs(turn) > .6) return `Look to your ${turn > 0 ? 'left' : 'right'}`;
+  return Math.atan2(dy, flat) < p.pitch ? 'Look around your feet' : 'Look above you';
 }
 const kpi = (key, n, why) => { if (n) S.score?.kpi?.(key, n, why); };
 
@@ -112,12 +131,12 @@ function reportSheet(d, ph) {
     if (from) requestAnimationFrame(() => (all ? foot : list.querySelector('.in-q.on'))?.scrollIntoView?.({ block: 'nearest' }));
   };
   const send = () => { const res = mark(d, a, hinted.has(d.id)); const f = record(d, a, res, ph, n, t); list.remove(); body.replaceWith(resultView(d, a, res, ph, f)); m.el.classList.add('marked'); m.el.querySelector('.modal-body').scrollTop = 0; S.audio.play('stamp'); setTimeout(() => S.audio.play(res.score >= 70 ? 'success' : res.score >= 40 ? 'tick' : 'fail'), 260); buzz(res.score >= 70 ? [15, 40, 25] : 40); };
-  const m = sheet = S.ui.modal({ title: `Field report ${n}`, kicker: `${at.text}, ${siteDate(t)} ${siteClock(t)}`, class: 'in-modal', wide: true, body, actions: [], onClose: () => { sheet = null; } }); draw(); return m;
+  const m = sheet = S.ui.modal({ title: `Field report ${n}`, kicker: `${at.text}, ${siteDate(t)} ${siteClock(t)}`, class: 'in-modal', wide: true, body, actions: [], onClose: () => { sheet = null; again(); } }); draw(); return m;
 }
 const nextNo = () => { let n = FIRST_NO - 1; for (const f of Object.values(found())) n = Math.max(n, noOf(f)); return n + 1; };
 function record(d, a, res, ph, n, t) {
   const good = d.kind === 'good', at = tags.spot(d); const f = { n, t, score: res.score, correct: res.correct, action: a.action, trade: a.trade, sev: a.sev || 0, said: a.what?.i ?? -1, hint: hinted.has(d.id) ? 1 : 0, st: good ? 'closed' : 'open', due: t + (good ? 0 : FIX_TIME[d.severity] || 60) * (d.action === 'rfi' ? 2 : 1), round: 0, tag: at, hist: [[t, good ? 'Recorded as good practice' : 'Reported from the walk']] };
-  S.state.set('found', { ...found(), [d.id]: f }); remember(d.id, ph); hinted.delete(d.id); offered.t = 0; misses.length = 0; ringOff();
+  S.state.set('found', { ...found(), [d.id]: f }); remember(d.id, ph); hinted.delete(d.id); lastFind = d; offered.t = 0; misses.length = 0; ringOff();
   for (const [key, v, why] of res.fx) kpi(key, v, why); if (res.xp) S.score?.xp?.(res.xp, good ? 'Good work recognised' : 'Finding reported');
   S.bus.emit('inspect:found', { id: d.id, correct: res.correct, score: res.score, zone: home(d), kind: d.kind, category: d.category, action: a.action, slip: res.slip }); tags.dirty = true; return f;
 }
@@ -127,6 +146,7 @@ const SLIPS = {
   'needless-stop': 'A whole crew stood still for something that could have waited. Stop work is for danger. Use it freely for that, and keep its weight for the day you need it.',
   'false-alarm': 'You wrote up good work as a problem. Crews remember that. Know what right looks like before you raise the pen.', missed: 'You had it in the frame and signed it off as fine. Look for what is missing as well as what is there.',
 };
+const SAFE = { observation: 'Here the crew could put it right on the spot, so a conversation would also have done.', punch: 'Once the area is safe, the repair itself is a punch item.', hold: 'A hold on this one step would also have done.', other: 'Once the area is safe, it still needs the paperwork you see under How it gets fixed.' };
 const NEXT = {
   praise: (c) => `${c.name} gets the photo for the next toolbox talk. Good work that is noticed gets repeated.`, observation: (c) => `You walk over to ${c.name} and settle it now. The record stays, so you can see whether it comes back.`, punch: (c) => `It is on the list for ${c.company}. They will tell you when it is ready to check.`,
   rfi: () => 'Jun Park sends it as an RFI today, with your photo. The spot stays open until the answer is built.', ncr: (c) => `Lena Kowalski issues the report to ${c.company}. They propose a repair, the designer agrees it, then they fix it.`, reject: (c) => `It is tagged and moved to the quarantine area. ${c.company} sends it back and orders the right one.`,
@@ -138,53 +158,73 @@ function resultView(d, a, res, ph, f) {
   const { h, icon } = S.ui, good = d.kind === 'good', right = d.answers.find((x) => x.ok), crew = crewOf(d.trade), [word, tone] = verdict(res.score, good), act = actionOf(d.action), mine = actionOf(a.action), refs = refLine(d.ref, S.state.get('settings.region', 'ca'));
   const row = (k, said, ok, truth, note) => h('div', { class: 'in-line ' + (ok ? 'ok' : 'no') }, h('i', null, icon(ok ? 'check' : 'x', 20)), h('div', null, h('small', null, k), ok ? h('b', null, said) : h('del', null, said || 'Left empty'), !ok && h('ins', null, truth), note && h('p', null, note)));
   const part = (k) => res.parts.find((p) => p.key === k);
-  const rows = [row('What you saw', a.what?.t, part('what').ok, right?.t), row('First action', mine.t, part('action').ok, act.t, part('action').ok ? act.use : `${act.use}${part('action').got ? ' Your choice would still have dealt with it, so it earns part of the points.' : ''}`), row(good ? 'Whose work' : 'Who puts it right', TRADES_NAME(a.trade), part('trade').ok, `${TRADES_NAME(d.trade)}, ${crew.company}`)];
+  const rows = [row('What you saw', a.what?.t, part('what').ok, right?.t), row('First action', mine.t, part('action').ok, act.t, res.safeSide ? `Stopping was the safe side, and nobody is ever marked down for it. ${SAFE[d.action] || SAFE.other}` : part('action').ok ? act.use : `${act.use}${part('action').got ? ' Your choice would still have dealt with it, so it earns part of the points.' : ''}`), row(good ? 'Whose work' : 'Who puts it right', TRADES_NAME(a.trade), part('trade').ok, `${TRADES_NAME(d.trade)}, ${crew.company}`)];
   if (part('sev')) rows.push(row('How serious', a.sev ? SEVERITY[a.sev - 1].t : 'Not rated', part('sev').ok, SEVERITY[d.severity - 1].t, part('sev').ok ? null : SEVERITY[d.severity - 1].s + '.'));
   const close = () => { const s = sheet; s?.close(null); };
   return h('div', { class: 'in-report in-result' }, h('div', { class: 'in-side' }, figure(d.id, ph, null, good, true), h('div', { class: 'in-stamp ' + tone }, h('b', null, word), h('span', null, `${res.score} of 100`)), res.fx.length > 0 && h('ul', { class: 'in-kpi' }, res.fx.map(([k, v, why]) => h('li', { class: v > 0 ? 'up' : 'down' }, h('b', null, `${KPI[k]} ${v > 0 ? '+' : '\u2212'}${Math.abs(v)}`), h('span', null, why)))), f.hint ? h('p', { class: 'in-note' }, 'The hint cost 15 points.') : null),
     h('div', { class: 'in-main' }, h('h3', { class: 'in-title' }, d.title), res.slip && h('p', { class: 'in-slip' }, SLIPS[res.slip]), h('div', { class: 'in-lines' }, rows), h('section', null, h('h4', null, good ? 'Why it is worth copying' : 'Why it matters'), h('p', null, d.why)), h('section', null, h('h4', null, good ? 'What right looks like' : 'How it gets fixed'), h('p', null, d.fix)),
-      refs && h('section', null, h('h4', null, 'Where to look it up'), h('ul', { class: 'in-refs' }, refs.map((r) => h('li', null, r)))), h('section', { class: 'in-next' }, h('h4', null, 'What happens now'), h('p', null, NEXT[d.action](crew)), S.ui.apps.get('quality') && h('p', { class: 'in-note' }, `Number ${f.n} on the deficiency log, and on the tag at the spot.`)),
+      refs && h('section', null, h('h4', null, 'Where to look it up'), h('ul', { class: 'in-refs' }, refs.map((r) => h('li', null, r)))), h('section', { class: 'in-next' }, h('h4', null, 'What happens now'), h('p', null, NEXT[res.safeSide ? 'stop-work' : d.action](crew)), S.ui.apps.get('quality') && h('p', { class: 'in-note' }, `Number ${f.n} on the deficiency log, and on the tag at the spot.`)),
       h('div', { class: 'in-foot two' }, S.ui.apps.get('quality') && h('button', { class: 'btn', type: 'button', data: { go: 'log' }, onClick: () => { close(); lower(); S.ui.apps.open('quality', { item: d.id }); } }, 'Open the log'), h('button', { class: 'btn btn-primary', type: 'button', data: { go: 'on' }, onClick: close }, 'Keep walking'))));
 }
 
 // ---- back-check: the trade says it is done. Is it? ----------------------------------------------------------------------------------------
-const ODD = { photo: ['The new piece is a slightly different shade. The label says it is the same product from a newer batch.', 'There is dust and a boot print on it. The repair underneath is sound.'], paper: ['The date on the tag is written the wrong way round. The photo and the name are there.'] };
+// What is still wrong, if anything. The words must hold for what stands there: `untouched` and `half` leave the fault in the world, after `next` and
+// `covered` it is gone (see visibleFix), and what is wrong then is the run beside it or the missing proof.
+const ODD = { photo: ['The new piece is a slightly different shade. The label says it is the same product from a newer batch.', 'There is dust and a boot print on it. The repair underneath is sound.'], paper: ['The date on the tag is written the wrong way round. The photo and the name are there.', 'The photo on the tag is crooked and a little dark, but you can see the finished repair and who did it.'] };
+const HIDDEN = new Set(['drywall', 'medical-gas', 'firestopping', 'steel-studs', 'plumbing', 'electrical', 'fire-alarm', 'low-voltage', 'medical-equipment', 'rebar', 'insulation', 'hvac', 'sprinkler', 'pipefitting', 'concrete', 'structural-steel']);
+const FIRST_AID = /^(stop|hold|keep|do not|don.t|nobody|no one|machines off|clear|close the (area|line|lobby)|raise|stand there|everybody|leave|block|take the blame|photograph|get (him|them|the)|bring him|barricade|tape it off|tag|pump off|out they|warn|call|send|put the area|then|area|quarantine|issue)\b/i;
+export const agreed = (d) => { const all = (d.fix || '').split(/(?<=[.!?])\s+/).filter(Boolean); return all.find((t) => t.length > 24 && !FIRST_AID.test(t)) || all[0] || ''; };
 export function fixState(d, round = 0) {
-  const r = rng(`fix-${d.id}-${round}`), bad = round === 0 && r() < .36 ? r.pick(['untouched', 'half', 'next', 'covered']) : null, odd = !bad && r() < .45 ? r.pick(['photo', 'paper']) : null; const first = (d.fix || '').split(/(?<=[.!?])\s/)[0];
+  const r = rng(`fix-${d.id}-${round}`), work = d.kind === 'deficiency' || d.kind === 'clash', wrong = ['untouched', 'half', ...(work ? ['next'] : []), ...(work && HIDDEN.has(d.trade) ? ['covered'] : [])]; const bad = round === 0 && r() < .36 ? r.pick(wrong) : null, odd = !bad && r() < .45 ? r.pick(work ? ['photo', 'paper'] : ['paper']) : null; const plan = agreed(d);
   const rows = [
-    { k: 'Against your photo', t: bad === 'untouched' ? 'It looks the same as it did in your photo. Somebody has written \u201cdone\u201d on the tag.' : bad === 'half' ? 'Somebody has worked on it. It looks better than your photo, but not finished.' : bad === 'covered' ? 'You cannot see the spot any more. It is behind the finish.' : odd === 'photo' ? r.pick(ODD.photo) : 'The spot in the photo has been worked on. What you reported is gone.' },
-    { k: 'Against the agreed fix', t: bad === 'half' ? `The easy part is done. The rest is not. Agreed was: ${first}` : bad === 'untouched' ? `None of it can be seen. Agreed was: ${first}` : bad === 'covered' ? `The trade says all of it was done. Agreed was: ${first}` : `You go through it point by point and it matches. Agreed was: ${first}` },
-    { k: 'Five metres either side', t: bad === 'next' ? 'The next one along has the same problem, and no tag.' : 'You look at the next few of the same kind. All good.' },
-    { k: 'Proof on the tag', t: bad === 'covered' ? 'It is already closed up. There is no photo from before it was covered, and nobody can say who looked.' : odd === 'paper' ? r.pick(ODD.paper) : 'Name, date and a photo of the finished repair.' },
+    { k: 'Against your photo', t: bad === 'untouched' ? 'It looks the same as it did in your photo. Somebody has written \u201cdone\u201d on the tag.' : bad === 'half' ? 'There are fresh boot prints and a pencil mark, so somebody was here. What you photographed is still there.' : bad === 'covered' ? 'What you reported is gone. The part that matters lies behind the new work, and you cannot see it any more.' : odd === 'photo' ? r.pick(ODD.photo) : 'The spot in the photo has been worked on. What you reported is gone.' },
+    { k: 'Against the agreed fix', t: `${bad === 'half' ? 'They have measured and marked it. The work itself is not done.' : bad === 'untouched' ? 'None of it can be seen.' : bad === 'covered' ? 'The trade says all of it was done.' : 'You go through it point by point and it matches.'} What was agreed: ${plan}` },
+    { k: 'Five metres either side', t: bad === 'next' ? 'Only the one with your tag was done. Nobody has looked at the others in the same run, and the crew cannot say if they are the same.' : 'You look at the next few of the same kind. All good.' },
+    { k: 'Proof on the tag', t: bad === 'covered' ? 'No photo from before it was closed, and nobody can say who looked.' : bad === 'half' ? 'A name and a date. No photo.' : bad === 'untouched' ? 'A tick and no name.' : odd === 'paper' ? r.pick(ODD.paper) : 'Name, date and a photo of the finished repair.' },
   ];
-  const why = { untouched: 'Nothing had changed. A tick in the log is not a repair, and this is why somebody other than the trade does the check.', half: 'Half a repair is still open. Close it now and the other half becomes your problem at handover.', next: 'If the next one has the same fault, the cause is still there. Send it back and ask them to check the whole run.', covered: 'Once it is covered, a photo is the only proof. Without one, it gets opened up again. It is cheaper today than after the ceiling is in.' }[bad] || (odd ? 'What caught your eye did not matter. The repair was sound and proven, so the item can be closed.' : 'Fixed, matching, no repeats, and proven. That is all a back-check asks.');
+  const why = { untouched: 'Nothing had changed. A tick in the log is not a repair, and this is why somebody other than the trade does the check.', half: 'Marked out is not repaired. Close it now and the rest becomes your problem at handover.', next: 'One was repaired and the cause may sit in the whole run. Send it back and ask them to check every one of the same kind.', covered: 'Once it is covered, a photo is the only proof. Without one, it gets opened up again. It is cheaper today than after the ceiling is in.' }[bad] || (odd ? 'What caught your eye did not matter. The repair was sound and proven, so the item can be closed.' : 'Fixed, matching, no repeats, and proven. That is all a back-check asks.');
   return { ok: !bad, bad, rows, why };
 }
+// Is the fault itself gone, so that the world has to show it?
+export const visibleFix = (d, f) => { if (!d || !f || d.kind === 'good' || (f.st !== 'ready' && f.st !== 'closed')) return false; const b = fixState(d, f.round || 0).bad; return !b || b === 'next' || b === 'covered'; };
 function backSheet(d) {
-  if (sheet) return; const { h, icon } = S.ui, f = found()[d.id], crew = crewOf(d.trade), st = fixState(d, f.round || 0), url = photo(d.id); const main = h('div', { class: 'in-main' });
+  if (sheet) return; const { h, icon } = S.ui, f = found()[d.id], crew = crewOf(d.trade), st = fixState(d, f.round || 0), url = photo(d.id); fixes.apply(d.id); const main = h('div', { class: 'in-main' }), near = shown(d) && S.camera.getWorldPosition(_e).distanceTo(d.pos) < 9, now2 = near && (visible(d, _e) || _e.distanceTo(d.pos) < 4) ? takePhoto(d) : null;
   const decide = (close) => {
     const right = close === st.ok, t = now(), F = { ...f, hist: [...(f.hist || []), [t, close ? 'Closed after a back-check' : 'Sent back to the trade']].slice(-8) }; F.back = [...(f.back || []), right ? 1 : 0]; if (close) F.st = 'closed'; else { F.st = 'open'; F.round = (f.round || 0) + 1; F.due = t + 25; }
-    S.state.set('found', { ...found(), [d.id]: F }); tags.dirty = true; if (tracked === d.id) track(null); if (right) kpi('quality', 1, close ? 'Repair checked and closed' : 'Bad repair sent back'); else if (close) kpi('quality', -2, 'Closed with the problem still there'); else kpi('team', -1, 'A sound repair was sent back'); if (right) S.score?.xp?.(12, 'Back-check'); if (close && right) try { d.repaired?.(S); } catch (e) { S.fault('repaired ' + d.id, e); }
+    S.state.set('found', { ...found(), [d.id]: F }); tags.dirty = true; if (tracked === d.id) track(null); if (right) kpi('quality', 1, close ? 'Repair checked and closed' : 'Bad repair sent back'); else if (close) kpi('quality', -2, 'Closed with the problem still there'); else kpi('team', -1, 'A sound repair was sent back'); if (right) S.score?.xp?.(12, 'Back-check'); 
     S.bus.emit('inspect:back', { id: d.id, closed: close, correct: right }); S.audio.play('stamp'); buzz(right ? [15, 40, 25] : 40); scan();
     main.replaceChildren(h('div', { class: 'in-stamp ' + (right ? 'green' : 'red') }, h('b', null, close ? 'Closed' : 'Sent back'), h('span', null, right ? 'Right call' : 'Wrong call')), h('h3', { class: 'in-title' }, right ? (close ? 'It was really fixed' : 'It was not fixed') : close ? 'It was not fixed' : 'There was nothing wrong with it'), h('p', null, st.why), h('p', { class: 'in-note' }, close ? 'The item is off the open list. The photos stay in the turnover file.' : `${crew.name} has it back and will call when it is ready. The second look counts as much as the first.`), h('div', { class: 'in-foot' }, h('button', { class: 'btn btn-primary', type: 'button', data: { go: 'on' }, onClick: () => sheet?.close(null) }, 'Keep walking')));
   };
   main.append(h('p', { class: 'in-say' }, h('b', null, crew.name), `\u201cNumber ${noOf(f)} is done. Can you close it?\u201d`), h('dl', { class: 'in-find' }, st.rows.map((r) => h('div', null, h('dt', null, r.k), h('dd', null, r.t)))), h('div', { class: 'in-foot two' }, h('button', { class: 'btn btn-danger', type: 'button', data: { back: 'no' }, onClick: () => decide(false) }, icon('back', 18), 'Send it back'), h('button', { class: 'btn btn-primary', type: 'button', data: { back: 'yes' }, onClick: () => decide(true) }, icon('check', 18), 'Close it')));
-  sheet = S.ui.modal({ title: d.title, kicker: `Back-check ${noOf(f)}, ${locate(...d.at).text}`, class: 'in-modal', wide: true, actions: [], onClose: () => { sheet = null; }, body: h('div', { class: 'in-report' }, h('div', { class: 'in-side' }, url && figure(d.id, { url, r: 88 }, `Your photo, ${siteDate(f.t)} ${siteClock(f.t)}`)), main) }); return sheet;
+  sheet = S.ui.modal({ title: d.title, kicker: `Back-check ${noOf(f)}, ${locate(...d.at).text}`, class: 'in-modal', wide: true, actions: [], onClose: () => { sheet = null; }, body: h('div', { class: 'in-report' }, h('div', { class: 'in-side' + (url && now2 ? ' in-pair' : '') }, url && figure(d.id, { url, r: 88 }, `Your photo, ${siteDate(f.t)} ${siteClock(f.t)}`), now2 && h('figure', { class: 'in-photo now' }, h('img', { src: now2.url, alt: 'The same spot now' }), h('figcaption', null, `Now, ${siteClock(now())}`))), main) }); return sheet;
 }
+
+const HELP = 'Tap anything that looks wrong, or worth copying';
+// The step of the job that asks for finds, if there is one and it is not finished yet
+const hunt = () => { const o = S.objective, g = o?.type === 'inspect' ? o.progress : null; return o?.type === 'inspect' && !(g && g.have >= g.need) ? o : null; };
+// With the last find reported the camera has done its work. Put it away, so that the next thing to do is on the screen again
+let hunting = false; function settle() { if (hunt()) hunting = true; else if (hunting) { hunting = false; lower(); } }
+
+// Show the line at the bottom of the frame once more
+function again() { if (!up || !hunt()) return; where(); el.help.style.animation = 'none'; void el.help.offsetWidth; el.help.style.animation = ''; }
 
 // ---- the viewfinder ----------------------------------------------------------------------------------------------------------------------
 function build() {
   const { h, icon, press } = S.ui; if (!document.getElementById('css-inspect')) document.head.append(h('style', { id: 'css-inspect', text: CSS }));
   const b = (cls, label, ic, fn) => press(h('button', { type: 'button', class: 'in-b ' + cls, 'aria-label': label }, ic), fn);
   el.where = h('b'); el.count = h('span'); el.flash = h('div', { class: 'in-flash' }); el.focus = h('div', { class: 'in-focus' }); el.say = h('div', { class: 'in-say-at', role: 'status' }); el.zoom = b('in-zoom', 'Zoom', h('span', null, '1x'), () => setZoom(zoom === 1 ? 2 : 1)); el.hint = h('button', { type: 'button', class: 'in-hint hidden' }, icon('target', 20), h('span', null, 'Hint'), h('small', null, 'costs 15 points')); press(el.hint, startHint);
-  el.ring = h('div', { class: 'in-ring hidden', html: '<svg viewBox="-60 -60 120 120"><circle r="50"/></svg><b></b>' }); el.shutter = b('in-shutter', 'Take the photo in the middle of the frame', h('i'), () => shoot(0, 0));
-  el.view = h('div', { class: 'in-view' }, h('div', { class: 'in-frame' }, h('i'), h('i'), h('i'), h('i'), h('s')), el.focus, el.ring, h('div', { class: 'in-top' }, el.where, el.count), el.say, h('p', { class: 'in-help' }, 'Tap anything that looks wrong, or worth copying'), el.hint, h('div', { class: 'in-bar' }, b('in-close', 'Put the camera away', icon('x', 26), lower), el.shutter, el.zoom), el.flash);
+  el.ring = h('div', { class: 'in-ring hidden', html: '<svg viewBox="-60 -60 120 120"><circle r="50"/></svg><b></b>' }); el.shutter = b('in-shutter', 'Take the photo in the middle of the frame', h('i'), () => shoot(0, 0, true));
+  el.view = h('div', { class: 'in-view' }, h('div', { class: 'in-frame' }, h('i'), h('i'), h('i'), h('i'), h('s')), el.focus, el.ring, h('div', { class: 'in-top' }, el.where, el.count), el.say, el.help = h('p', { class: 'in-help' }, HELP), el.hint, h('div', { class: 'in-bar' }, b('in-close', 'Put the camera away', icon('x', 26), lower), el.shutter, el.zoom), el.flash);
   el.arrow = h('i', { html: '<svg viewBox="0 0 24 24"><path d="M12 2l8 19-8-5-8 5z"/></svg>' }); el.trackT = h('span'); el.track = h('div', { class: 'in-track hidden' }, el.arrow, el.trackT, press(h('button', { type: 'button', 'aria-label': 'Stop guiding me' }, icon('x', 20)), () => track(null))); el.dot = h('div', { class: 'in-dot hidden' });
   el.layer = h('div', { class: 'layer layer-inspect' }, el.view, el.dot, el.track); S.ui.layers.screen.before(el.layer);
 }
-function where() { const p = S.player.pos, at = locate(p.x, p.y + .5, p.z); el.where.textContent = at.text; const role = S.state.get('role'), z = zoneHere(), g = progress(z, role), a = g.total ? g : progress(z); el.count.textContent = a.total ? `${g.total && role ? 'Your walk' : 'Found'} ${a.found} of ${a.total}` : ''; }
-const zoneHere = () => { const p = S.player.pos, at = locate(p.x, p.y + .5, p.z); return at.code !== 'site' ? at.code : S.zones.activeId; };
-function raise() { if (up || S.ui.blocking || S.input.mode !== 'walk' || !S.player.enabled) return false; up = true; baseFov = setFov = S.camera.fov; keepSpeed = S.player.speed; S.player.speed = keepSpeed * .62; lastYaw = S.player.yaw; lastPitch = S.player.pitch; setZoom(1); el.view.classList.add('on'); document.body.classList.add('inspecting'); where(); S.audio.play('tick'); S.bus.emit('inspect:up'); return true; }
+let lastFind = null; // the item reported last: while you stand at it, the counter counts where the item is, not where your feet are
+function where() {
+  const p = S.player.pos, at = locate(p.x, p.y + .5, p.z), role = S.state.get('role'), z = lastFind && lastFind.pos?.distanceTo(p) < 7 ? home(lastFind) : zoneHere(), g = progress(z, role), a = g.total ? g : progress(z), job = hunt(), put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+  put(el.where, at.text); put(el.count, job?.progress ? `${job.progress.have} of ${job.progress.need} for this job` : a.total ? `${g.total && role ? 'Your walk' : 'Found'} ${a.found} of ${a.total}` : ''); put(el.help, job?.text || HELP);
+}
+const zoneHere = () => { const p = S.player.pos, at = locate(p.x, p.y + .5, p.z), id = S.zones.activeId; return at.key || SHEET[id] || id; };
+function raise() { if (up || S.ui.blocking || S.input.mode !== 'walk' || !S.player.enabled) return false; up = true; hunting = false; baseFov = setFov = S.camera.fov; keepSpeed = S.player.speed; S.player.speed = keepSpeed * .62; lastYaw = S.player.yaw; lastPitch = S.player.pitch; setZoom(1); el.view.classList.add('on'); document.body.classList.add('inspecting'); where(); S.audio.play('tick'); S.bus.emit('inspect:up'); return true; }
 function lower() { if (!up) return; up = false; el.view.classList.remove('on'); document.body.classList.remove('inspecting'); if (Math.abs(S.camera.fov - setFov) < .01) { S.camera.fov = baseFov; S.camera.updateProjectionMatrix(); } S.player.speed = keepSpeed; ringOff(); S.bus.emit('inspect:down'); }
 const toggle = () => (up ? lower() : raise());
 function setZoom(z) { zoom = z; el.zoom.firstChild.textContent = z + 'x'; el.zoom.setAttribute('aria-label', `Zoom, now ${z} times`); }
@@ -236,8 +276,8 @@ const isNear = (id) => { const a = found()[id]?.tag, p = S.player.pos; return !!
 export default {
   id: 'inspect',
   init(sim) {
-    S = sim; shotCam = new THREE.PerspectiveCamera(40, 4 / 3, .06, 400); build(); tags = createTags();
-    const api = { raise, lower, toggle, get up() { return up; }, shoot, find: (x, y) => find(x, y)?.id || null, open: openItem, report: (id) => { const d = S.inspect.items.get(id); return d ? reportSheet(d, takePhoto(d)) : null; }, backcheck: (id) => { const d = item(id); return d && found()[id] ? backSheet(d) : null; }, progress, photo, track, isNear, item, home, status: (id) => found()[id]?.st || null, hint: startHint, areas, pen: (id) => pen(id), here: () => zoneHere(),
+    S = sim; shotCam = new THREE.PerspectiveCamera(40, 4 / 3, .06, 400); build(); tags = createTags(); fixes = createRepairs(sim, (id) => visibleFix(S.inspect.items.get(id), found()[id]));
+    const api = { raise, lower, toggle, get up() { return up; }, shoot, find: (x, y) => find(x, y)?.id || null, open: openItem, report: (id) => { const d = S.inspect.items.get(id); return d ? reportSheet(d, takePhoto(d)) : null; }, backcheck: (id) => { const d = item(id); return d && found()[id] ? backSheet(d) : null; }, progress, photo, track, isNear, item, home, repairs: () => fixes, seen: (id, from) => { const d = S.inspect.items.get(id); return !!d && visible(d, from); }, status: (id) => found()[id]?.st || null, hint: startHint, areas, pen: (id) => pen(id), here: () => zoneHere(),
       log: () => { const F = found(); return Object.keys(F).map((id) => ({ id, d: item(id), f: F[id], no: noOf(F[id]) })).filter((o) => o.d).map((o) => ({ ...o, at: locate(...o.d.at), crew: crewOf(o.d.trade) })).sort((a, b) => b.no - a.no); } };
     sim.inspect.impl = api; for (const k of ['raise', 'lower', 'toggle', 'shoot', 'report', 'backcheck', 'progress', 'photo', 'track', 'isNear', 'log', 'status', 'home', 'areas', 'here', 'pen']) sim.inspect[k] = api[k]; sim.inspect.lookup = item; sim.inspect.open = openItem;
     sim.bus.on('input:inspect', () => { if (!sim.ui.blocking) toggle(); }); sim.bus.on('input:back', () => { if (up && !blockedLast && !sim.ui.blocking) lower(); }); sim.bus.on('app:open', lower); sim.bus.on('machine:enter', lower); sim.bus.on('input:mode', ({ mode }) => { if (mode !== 'walk') lower(); });
@@ -247,9 +287,9 @@ export default {
   update(dt) {
     if (pending && !S.ui.blocking) { const d = pending; pending = null; const f = found()[d.id]; if (f) { if (f.st === 'ready') backSheet(d); else { S.camera.getWorldPosition(_e); say(f.st === 'closed' ? `Number ${f.n}, closed` : `Number ${f.n} is already on the log`, 0, .1, 'known'); } } else { const ph = takePhoto(d); if (!S.state.get('settings.reducedMotion')) { el.flash.classList.remove('on'); void el.flash.offsetWidth; el.flash.classList.add('on'); } reportSheet(d, ph); } }
     const blocked = S.ui.blocking; blockedLast = blocked; tags.update(dt); if (blocked) return;
-    slow -= dt; if (slow < 0) { slow = .5; scan(); }
+    slow -= dt; if (slow < 0) { slow = .5; scan(); fixes.sync(); }
     if (tracked) trackFrame(dt);
-    if (!up) return;
+    if (up) settle(); if (!up) return;
     // Zoom. If something else set the lens (a rotated phone), take that as the new starting point.
     const cam = S.camera; if (Math.abs(cam.fov - setFov) > .01) baseFov = cam.fov; const goal = baseFov * (zoom === 1 ? .82 : .4); setFov = Math.abs(goal - setFov) < .05 ? goal : setFov + (goal - setFov) * Math.min(1, dt * 11); if (cam.fov !== setFov) { cam.fov = setFov; cam.updateProjectionMatrix(); }
     // A long lens turns more slowly, so aiming stays easy

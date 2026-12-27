@@ -9,9 +9,9 @@ const best = (fx) => ({ best: true, fx }), fx = (f) => ({ fx: f });
 
 export const HSE = [
   {
-    id: 'hse-1-first-morning', order: 1, title: 'First morning', time: '06:45', giver: 'hse-ife', minutes: 9,
+    id: 'hse-1-first-morning', order: 1, title: 'First morning', time: '06:45', giver: 'hse-ife', minutes: 13,
     brief: 'Theo starts with Northfork today. His crew wants him on Level 5 by 07:30. You run his orientation, and you decide when he is ready.',
-    learn: ['safety-orientation', 'safety-right-to-refuse', 'safety-ppe'], kpi: { safety: 3, team: 1 },
+    learn: ['safety-orientation', 'safety-right-to-refuse', 'safety-ppe', 'safety-traffic'], kpi: { safety: 3, team: 1 },
     steps: [
       { type: 'talk', npc: 'hse-ife', dialogue: 'ms-h1-ife', text: 'Meet Ife at the orientation board by the trailers' },
       { type: 'talk', npc: 'ms-theo', dialogue: 'ms-h1-theo', text: 'Talk to Theo, the new helper' },
@@ -22,12 +22,13 @@ export const HSE = [
         { t: 'He reads the site rules on his phone, signs, and goes', fx: { safety: -3 }, say: 'He signed fifteen pages in two minutes on Friday. A sixteenth signature protects your file. It does nothing for Theo.' } ] },
       { type: 'goto', text: 'Walk Theo to muster point 2', at: [95, G, 27], r: 5, hint: 'East side of the site, past the trailers. People walk the way out once before they need it.' },
       { type: 'talk', npc: 'ms-theo', dialogue: 'ms-h1-muster', text: 'Ask Theo what he does when the horn sounds' },
+      { type: 'machine', machine: 'flagger', task: 'gate-control', text: 'Gate B: take Priscilla\'s paddle for three minutes', hint: 'At the painted crossing before gate B. Theo watches. Trucks obey the paddle, people on foot wait for your hand.' },
       { type: 'goto', text: 'Take the marked walkway to the main entrance', at: [42.6, G, 39.2], r: 4, hint: 'South face of the tower, near grid line 6. Stay off the truck road.' },
       { type: 'inspect', text: 'Show Theo two hazards beside the walkway', ids: ['yard-crossing', 'yard-load-zone', 'yard-sling', 'yard-chocks', 'yard-block-stack', 'yard-propane'], need: 2, hint: 'South yard. Look at what moves, what hangs and what could roll. Say it out loud for him.' },
       { type: 'talk', npc: 'ms-theo', dialogue: 'ms-h1-refuse', text: 'Theo has a question. Hear him out' },
       { type: 'quiz', text: 'Two questions Ife asks every new coordinator', ids: ['q-hse-new-worker', 'q-hse-refuse'] },
     ],
-    debrief: 'Theo came with valid cards, a signature on every page and no idea there could be a hole under a loose sheet of plywood. That gap is what an orientation is for.\n\nA strong coordinator starts with the person\'s real day: where he will stand, what is moving, what he does not know yet. Open questions and "show me" find the gaps. "Did you understand?" never does.\n\nHolding him back cost Rosa half an hour, and you paid it by finding her a helper. Rules last when the person following them is not left alone with the cost. The last conversation mattered most: he now knows he can stop, and exactly who to call.',
+    debrief: 'Theo came with valid cards, a signature on every page and no idea there could be a hole under a loose sheet of plywood. That gap is what an orientation is for.\n\nA strong coordinator starts with the person\'s real day: where he will stand, what is moving, what he does not know yet. Open questions and "show me" find the gaps. "Did you understand?" never does.\n\nThree minutes with the paddle at gate B teach him more about trucks than any slide.\n\nHolding a new helper back costs his crew half an hour. So help to pay for it: find them somebody until eight. Rules last when the person following them is not left alone with the cost. And the last conversation matters most. A new worker has to know that he can stop, and exactly who to call.',
     talk: {
       'ms-h1-ife': {
         a: ['Morning. That is Theo, Northfork\'s new helper. Twenty years old, second site of his life. Rosa wants him beside the core drill at half past seven. What do you want to know first?',
@@ -81,14 +82,15 @@ export const HSE = [
     stage: [
       { from: 0, who: { 'ms-theo': [90.8, G, 67, 48, 'idle'] } },
       { from: 3, who: { 'ms-theo': [96.4, G, 26.2, 120, 'idle', { follow: true }] } },
-      { from: 5, who: { 'ms-theo': [41.2, G, 39.2, 200, 'idle', { follow: true }] } },
-      { from: 7, who: { 'ms-theo': [41.2, G, 39.2, 200, 'idle'] } },
+      { from: 5, who: { 'ms-theo': [69.8, G, 58.6, 132, 'idle', { follow: true }] } },
+      { from: 6, who: { 'ms-theo': [41.2, G, 39.2, 200, 'idle', { follow: true }] } },
+      { from: 8, who: { 'ms-theo': [41.2, G, 39.2, 200, 'idle'] } },
     ],
   },
   {
-    id: 'hse-2-toolbox', order: 2, title: 'Five minutes, nine people', time: '06:50', giver: 'hse-ife', minutes: 9,
-    brief: 'Ife hands you the morning talk for the Level 5 crew. Go up early, see what they will really walk past, then get nine people talking.',
-    learn: ['safety-toolbox-talk', 'safety-hierarchy'], kpi: { safety: 2, team: 2 },
+    id: 'hse-2-toolbox', order: 2, title: 'Five minutes, nine people', time: '06:50', giver: 'hse-ife', minutes: 15,
+    brief: 'Ife hands you the morning talk for the Level 5 crew. Go up early, see what they will really walk past, then get nine people talking. At half past seven Rosa needs a pump locked out.',
+    learn: ['safety-toolbox-talk', 'safety-hierarchy', 'safety-lockout'], kpi: { safety: 2, team: 2 },
     steps: [
       { type: 'talk', npc: 'hse-ife', dialogue: 'ms-h2-ife', text: 'Pick up the morning sheet from Ife' },
       { type: 'goto', text: 'Take the stair up to Level 5', at: [36, Y.l5, 24.45], r: 5, hint: 'South corridor, Level 5. Stair B by grid line 6 is closest to the main entrance.' },
@@ -101,9 +103,10 @@ export const HSE = [
         { t: '"Thank you. I take it to Ray before coffee, and you hear his answer tomorrow, here."', best: true, fx: { team: 3, safety: 2 }, say: 'She did you a favour in public, so the answer comes back in public. Now you have to keep the promise.' },
         { t: '"Take the time you need today. I will cover for you."', fx: { schedule: -2, safety: 1 }, say: 'Kind, but the sequence is Ray\'s. At nine he sends them faster, and your word is worth less than it was.' } ] },
       { type: 'talk', npc: 'super-ray', dialogue: 'ms-h2-ray', text: 'Take the question to Ray' },
+      { type: 'app', time: '07:30', app: 'safety', task: 'lockout', text: 'Rosa has to open pump P-4: lock it out' },
       { type: 'quiz', text: 'Two quick ones before coffee', ids: ['q-hse-toolbox', 'q-hse-controls'] },
     ],
-    debrief: 'The best five minutes of the morning happened before the talk: you walked the floor and asked Rui what was different. That gave you a real hazard instead of a printed one.\n\nA good talk has one topic, one question the crew has to answer, and a teach-back at the end. Reading a sheet aloud teaches people to look at their phones.\n\nThen Deepa told you the truth in front of everybody. Nails in boards looked like carelessness and turned out to be a planning problem. The strong move is to thank her, carry it to the person who can change it, and bring the answer back to the same crew.',
+    debrief: 'The best five minutes of the morning come before the talk: walk the floor and ask Rui what is different today. That gives you a real hazard instead of a printed one.\n\nA good talk has one topic, one question the crew has to answer, and a teach-back at the end. Reading a sheet aloud teaches people to look at their phones.\n\nThen Deepa told you the truth in front of everybody. Nails in boards looked like carelessness and turned out to be a planning problem. The strong move is to thank her, carry it to the person who can change it, and bring the answer back to the same crew.\n\nPump P-4 is the same idea in the basement. A reminder does not stop a pump. A lock on every source does, and the water valves are a source too.',
     talk: {
       'ms-h2-ife': {
         a: ['Here is the sheet. Frost early, gusts by noon, Level 5 stripping, and Ray wants everyone working by seven. You have five minutes with them. How will you use it?',
@@ -151,9 +154,9 @@ export const HSE = [
     ],
   },
   {
-    id: 'hse-3-rails', order: 3, title: 'Rails come off', time: '10:10', giver: 'hse-ife', minutes: 11,
-    brief: 'Pour 14 is two days away and everybody is moving material. Walk Level 6 and Level 5 and find where somebody opened an edge and left it.',
-    learn: ['safety-fall-protection', 'safety-hierarchy', 'safety-stop-work'], kpi: { safety: 4 },
+    id: 'hse-3-rails', order: 3, title: 'Rails come off', time: '10:10', giver: 'hse-ife', minutes: 19,
+    brief: 'Pour 14 is two days away and everybody is moving material. Walk Level 6 and Level 5 and find where somebody opened an edge and left it. On Level 4 the duct crew is waiting to go up.',
+    learn: ['safety-fall-protection', 'safety-hierarchy', 'safety-stop-work', 'safety-flha'], kpi: { safety: 4 },
     steps: [
       { type: 'talk', npc: 'hse-ife', dialogue: 'ms-h3-ife', text: 'Find Ife on the Level 6 slab' },
       { type: 'inspect', text: 'Find three ways to fall on Level 6', ids: ['l6-shaft-guard', 'l6-tieoff', 'fac-midrail-l6', 'l6-ply-wind', 'l6-dowels', 'str-starter-caps-l6', 'l6-toeboard'], need: 3 },
@@ -167,9 +170,11 @@ export const HSE = [
       { type: 'goto', text: 'Go down to Level 5', at: [20, Y.l5, 11.55], r: 5, hint: 'Stair A by grid line 2 brings you out on the west corridor. Turn left.' },
       { type: 'inspect', text: 'Find two open edges or holes on Level 5', ids: ['l5-midrail', 'l5-hole-cover', 'str-hoistway-l5', 'l5-reshore-removed', 'l5-dowels', 'fac-toeboard-l5'], need: 2 },
       { type: 'inspect', text: 'Find the hole cover somebody did right', ids: ['l5-good-cover'], need: 1 },
+      { type: 'app', app: 'safety', task: 'flha', text: 'Fill in the hazard assessment with the duct crew' },
+      { type: 'machine', zone: 'l4', machine: 'scissor-lift', task: 'scissor-precheck', text: 'Level 4: check the scissor lift before it goes up', hint: 'Level 4 corridor, near grid line 4. Six things to look at. Then drive, raise it and fit the nut.' },
       { type: 'talk', npc: 'super-ray', dialogue: 'ms-h3-ray', text: 'Tell Ray what the walk showed' },
     ],
-    debrief: 'Two floors, a handful of openings, and nearly every one had the same story: someone took a rail or a cover away to move material, meant to put it back, and got called somewhere else.\n\nA strong coordinator fixes the danger first and the pattern second. The danger: close the area, not the whole job, and keep one named person at the gap until the rail is back on. The pattern: no rail comes off without a name, a time and somebody standing there.\n\nRemember the order of controls. A rail or a fixed cover protects everyone, all day. A harness protects one person, if the anchor is real. The one on this deck was tied to wire.',
+    debrief: 'Two floors, a handful of openings, and nearly every one had the same story: someone took a rail or a cover away to move material, meant to put it back, and got called somewhere else.\n\nA strong coordinator fixes the danger first and the pattern second. The danger: close the area, not the whole job. The people who work in the gap tie off to a real anchor, and one named person stands two metres back and keeps everybody else out until the rail is on. The pattern: no rail comes off without a name, a time, a guard, and everyone at the gap tied off.\n\nRemember the order of controls. A rail or a fixed cover protects everyone, all day. A harness protects one person, if the anchor is real. The one on this deck was tied to wire. A lift is no different: it is safe because somebody looked at the tires, the hose and the gate before it went up.',
     talk: {
       'ms-h3-ife': {
         a: ['Before I say a word: you have ten minutes on this deck. Where do you look first?',
@@ -184,11 +189,11 @@ export const HSE = [
       'ms-h3-luis': {
         a: ['The shaft rail? My guys are passing ply down through there. Ten more minutes. I have a pour on Thursday, you know.',
           ['Ten minutes, then. I will come back and check.', 'ten', fx({ safety: -2 })],
-          ['Put one man at the gap and keep everyone else out of the lobby until it is back. Who?', 'who', best({ safety: 2 })],
+          ['Your two at the gap tie off to a real anchor. One more stands two metres back and keeps everyone else out. Who?', 'who', best({ safety: 2 })],
           ['Everybody off the deck until that rail is on.', 'all', fx({ schedule: -2, team: -1 })]],
-        ten: ['Good. Then a carpenter backs out of the lobby with a sheet in his arms and stops one step from the tape. Luis sees it too. Okay. Okay. Not ten minutes.', ['One man at the gap until the rail is on. Who is it?', 'who']],
-        all: ['Forty people, for one rail? Close the lobby, fine. My guys on the south edge are nowhere near it.', ['Fair. Close the lobby, and one man stands at the gap. Who?', 'who', fx({ team: 1 })]],
-        who: ['Neil. Neil! You stand here, nobody passes. When the last sheet is down the rail goes on, and then you come and tell me.', ['And your lifeline by the hose gap is tied to rebar wire.', 'line', best({ safety: 1 })], ['Thanks, Luis. That is all I need.', 'end']],
+        ten: ['Good. Then a carpenter backs out of the lobby with a sheet in his arms and stops one step from the tape. Luis sees it too. Okay. Okay. Not ten minutes.', ['Your two at the gap tie off. One more stands two metres back and keeps people out. Who?', 'who']],
+        all: ['Forty people, for one rail? Close the lobby, fine. My guys on the south edge are nowhere near it.', ['Fair. Close the lobby, tie off the two at the gap, and one more keeps people out. Who?', 'who', fx({ team: 1 })]],
+        who: ['Neil. Neil! You stand here, behind the tape, and nobody passes. You two, clip on to the slab anchor before the next sheet. When the last one is down the rail goes on, and then you come and tell me.', ['And your lifeline by the hose gap is tied to rebar wire.', 'line', best({ safety: 1 })], ['Thanks, Luis. That is all I need.', 'end']],
         line: ['It is what? He walks two steps and looks. The base plate is empty. That was me saying "use anchor one". Nobody works there until it is bolted down. I will do it myself.'],
       },
       'ms-h3-ray': {
@@ -200,18 +205,18 @@ export const HSE = [
         all: ['I have been telling everyone since March. Everyone nods.', ['Then we need a rule with a name on it.', 'rule']],
         pattern: ['Hm. So it is not lazy. It is nobody\'s job. What do you want?', ['One rule for every opening.', 'rule', best()]],
         rule: ['Let me hear it. Short enough for a sticker.',
-          ['No rail comes off without a name, a time and somebody standing there.', 'yes', best({ safety: 2 })],
+          ['No rail comes off without a name, a time, a guard, and everyone at the gap tied off.', 'yes', best({ safety: 2 })],
           ['Everyone within two metres of an edge wears a harness.', 'har'],
           ['A fine for every missing rail.', 'fine', fx({ team: -2 })]],
-        har: ['Tied to what? You saw what it was tied to. And the fellow with the wheelbarrow, is he in a harness too?', ['No. So: a name, a time and a person at every open rail.', 'yes', fx({ safety: 1 })]],
-        fine: ['Then nobody tells you about the next one. I tried it in 2009. Try again.', ['A name, a time and a person at every open rail.', 'yes', fx({ safety: 1 })]],
-        yes: ['Name, time, somebody standing there. That fits on a sticker. I will put it on the huddle board, and the first name on it will be mine.'],
+        har: ['A harness for forty people, no. Tied to what? You saw what that one was tied to. For the two who work in the gap, yes, on a rated anchor.', ['So: a name, a time, a guard, and everyone at the gap tied off.', 'yes', fx({ safety: 1 })]],
+        fine: ['Then nobody tells you about the next one. I tried it in 2009. Try again.', ['A name, a time, a guard, and everyone at the gap tied off.', 'yes', fx({ safety: 1 })]],
+        yes: ['Name, time, guard, tied off. That fits on a sticker. I will put it on the huddle board, and the first name on it will be mine.'],
       },
     },
     stage: [{ from: 0, who: { 'hse-ife': [15.6, Y.l6, 12.2, -80, 'tablet'] } }],
   },
   {
-    id: 'hse-4-trench', order: 4, title: 'Rain on the trench', time: '07:40', giver: 'civil-hank', minutes: 11,
+    id: 'hse-4-trench', order: 4, title: 'Rain on the trench', time: '07:40', giver: 'civil-hank', minutes: 15,
     brief: 'It rained until four. Two pipe layers are already in the storm trench, and nobody has looked at it since Monday. The wall looks fine. That is what everybody says.',
     learn: ['safety-excavation', 'safety-stop-work', 'trade-earthworks'], kpi: { safety: 3 },
     steps: [
@@ -220,6 +225,7 @@ export const HSE = [
       { type: 'inspect', text: 'Walk the trench edge: find two hazards', ids: ['exc-spoil-edge', 'exc-no-ladder', 'exc-outside-box', 'exc-gas-locate'], need: 2, hint: 'Stay a big step back from the edge. The foot bridge is the best place to look straight down.' },
       { type: 'inspect', text: 'See from the pit what the rain moved', ids: ['exc-undercut', 'exc-lagging'], need: 1, hint: 'People take the timber stair in the south, trucks take the ramp. Look for soil that has nothing under it.' },
       { type: 'app', app: 'safety', task: 'excavation', text: 'Decide on the trench entry permit' },
+      { type: 'machine', machine: 'excavator', task: 'expose-gas', text: 'In the excavator: cross the gas line the safe way', hint: 'EX-07, down in the pit. Take the ramp. The teeth stay a metre from the paint until the pipe is in sight.' },
       { type: 'choice', who: 'civil-hank', time: '10:50', title: 'Water in the trench', text: '"The box is in and they are working. Now I have a hand\'s width of water at the bottom and it is coming up slowly. Six metres of pipe left. Twenty minutes and we are out."', options: [
         { t: 'Let them finish. The box holds the walls and it is only water', fx: { safety: -3, schedule: 1 }, say: 'The box holds the sides. Water is washing out the soil under and behind it. Twenty minutes is about how long the last ones thought they had.' },
         { t: 'Everybody out now. Pump, find where it comes from, inspect again, then decide', best: true, fx: { safety: 3, schedule: -1 }, say: 'They are out in one minute and annoyed for ten. The water comes out of the gravel seam in the wall and brings the silt along. Tomorrow that would have been the wall itself.' },
@@ -228,7 +234,7 @@ export const HSE = [
       { type: 'talk', npc: 'civil-hank', dialogue: 'ms-h4-hank2', text: 'Work out Hank\'s day with him' },
       { type: 'quiz', text: 'Two things to know about soil', ids: ['q-hse-trench', 'q-hse-spoil'] },
     ],
-    debrief: 'Two men went down on an inspection that was honest and out of date. Soil changes with rain, frost, traffic and time, so a competent person checks it every day, after rain, and whenever something looks different.\n\nA cubic metre of soil weighs as much as a small car. A trench wall gives no warning a person can use, and a buried worker has minutes. That is why nobody finishes "the last six metres" with water rising.\n\nWhat separates a strong coordinator from a stubborn one is the next sentence. After "out", you helped Hank use his crew and his truck somewhere safe. He keeps his day, and tomorrow he calls you before he starts instead of after.',
+    debrief: 'Two men went down on an inspection that was honest and out of date. Soil changes with rain, frost, traffic and time, so a competent person checks it every day, after rain, and whenever something looks different.\n\nA cubic metre of soil weighs as much as a small car. A trench wall gives no warning a person can use, and a buried worker has minutes. That is why nobody finishes "the last six metres" with water rising.\n\nThe gas line is the same lesson. Paint tells you where to start looking, and the teeth stay back until somebody has seen the pipe.\n\nWhat separates a strong coordinator from a stubborn one is the next sentence. After "out" comes "and here is what your crew and your truck can do somewhere safe". Then Hank keeps his day, and tomorrow he calls before he starts instead of after.',
     talk: {
       'ms-h4-hank': {
         a: ['Morning. Rained till four, but look at that wall. Standing up straight as a church. Two pipe layers are down there already, and I have nine cubes of bedding on the road.',
@@ -272,7 +278,7 @@ export const HSE = [
         { t: 'Write it in the log and raise it at Thursday\'s meeting', fx: { safety: -2 }, say: 'It is Tuesday. That is two more nights in a bag.' } ] },
       { type: 'quiz', text: 'Two questions about fire and nitrogen', ids: ['q-hse-firewatch', 'q-hse-purge'] },
     ],
-    debrief: 'Eli is a careful man with a perfect purge log and a valid permit, for the place next door. A permit is not a prize for good people. It is a ten minute look at one place on one day. Six metres further on, other people walk below, other things burn, and there is no extinguisher.\n\nThe strong move was in between the two easy ones. Torch down, nitrogen on, walk the corridor, write its own permit. You kept the pipe clean inside and the people safe outside.\n\nFires from hot work often start after everybody has gone to lunch, sometimes on the far side of the wall. So the watch stays for the full time on the permit and looks at both sides. And a bagged detector always has an owner.',
+    debrief: 'Eli is a careful man with a perfect purge log and a valid permit, for the place next door. A permit is not a prize for good people. It is a ten minute look at one place on one day. Six metres further on, other people walk below, other things burn, and there is no extinguisher.\n\nThe strong move lies between the two easy ones. Torch down, nitrogen on, walk the corridor, write its own permit. That keeps the pipe clean inside and the people safe outside.\n\nFires from hot work often start after everybody has gone to lunch, sometimes on the far side of the wall. So the watch stays for the full time on the permit and looks at both sides. And a bagged detector always has an owner.',
     talk: {
       'ms-h5-noor': {
         a: ['Quick one. Eli has a permit for OR 3 and two joints left. Those two are out in the corridor. I need that ceiling on Thursday, so please do not start a war.',
@@ -387,7 +393,7 @@ export const HSE = [
         { t: 'Under review', fx: { safety: -1 }, say: 'Honest today. Next month it still says that.' } ] },
       { type: 'quiz', text: 'Two questions before you sign', ids: ['q-hse-cause', 'q-hse-drop'] },
     ],
-    debrief: 'Nobody was hurt, so this was free information. Most sites waste it. They find the hand that dropped the wrench, write "be more careful" and wait for the next one.\n\nYou looked after Priyanka first, kept the scene, and asked open questions one person at a time. Then you followed the chain upward: a missing toe board, no lanyards, a delivery path under an open edge. Any one of those fixed, and the wrench stays on the slab.\n\nThe strongest thing you did was go upstairs and look for the next wrench. An investigation is finished when something on site has changed and someone has checked it, not when the form is signed.',
+    debrief: 'Nobody was hurt, so this was free information. Most sites waste it. They find the hand that dropped the wrench, write "be more careful" and wait for the next one.\n\nLook after Priyanka first, keep the scene, and ask open questions, one person at a time. Then follow the chain upward. It leads to a missing toe board, no lanyards, a delivery path under an open edge. Any one of those fixed, and the wrench stays on the slab.\n\nThe strongest thing you can do is go upstairs and look for the next wrench. An investigation is finished when something on site has changed and someone has checked it, not when the form is signed.',
     talk: {
       'ms-h7-priyanka': {
         a: ['I am fine. It was yesterday. It just went "clang" beside my foot. I keep coming back to look at the mark in the concrete.',

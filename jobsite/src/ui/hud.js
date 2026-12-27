@@ -1,11 +1,16 @@
 // The in-world HUD: paper instruments on top of the live view. Nothing here decides anything; it shows state and presses input buttons.
 //   sim.ui.hud.objective({ text, at:[x,y,z]|()=>Vector3, title?, r? } | null)   the current job: highlighter strip, distance, arrow, marker in the world. Also readable as sim.objective
 //   sim.ui.hud.tip(text, { who, steps:[done, total], action:{label, onClick}, sub, ms }) coaching card, returns {el, close()}      sim.ui.hud.tip(null) clears it
-//   sim.ui.hud.highlight('use|inspect|tablet|jump|crouch|torch|place|kpi|look|move'|null)   points at a control
+//   sim.ui.hud.highlight('use|inspect|tablet|jump|crouch|torch|place|kpi|look|move'|null, {at})   points at a control. The ring round Use shows only while there is something to use.
+//        'look' with at:[x,y,z]|Vector3|()=>Vector3 (or an objective with a place) moves the thumb the way the player has to drag; the coaching card goes to the bottom so that it covers no sky
 //   sim.ui.hud.visible(bool)   sim.ui.hud.torch(bool?)   sim.ui.hud.lock(['tablet', ...]|null) hides controls that are not taught yet
 //   sim.ui.hud.show('kpi') opens the five-measure sheet. A personal waypoint set in the map ('map:waypoint') shows in blue.
+// The big yellow button: when the job asks for the tablet or an answer (objective.action), that is what it does, and whatever stands in front of you gets the
+// smaller white button above it. Otherwise it is what stands in front of you. While you carry something there is always a button to put it down.
+// Arrow, compass flag and marker lead to the next door, stair or corner when a wall or a floor is in the way (ui/guide.js); the distance in the strip is the whole walk.
 import * as THREE from '../../vendor/three.js';
 import { LEVELS, GRID, SITE, inRect } from '../config.js';
+import { createGuide } from './guide.js';
 
 export const KPIS = [
   { id: 'safety', name: 'Safety', ab: 'Sa', say: 'Hazards found and fixed before they hurt somebody' },
@@ -59,15 +64,19 @@ const CSS = `
 .hud-k{width:64px;height:64px;background:var(--paper);border:2px solid var(--ink);border-radius:7px;display:grid;justify-items:center;align-content:center;gap:1px;font:700 13.5px/1.1 var(--body);position:relative}.hud-k.held,.hud-k.lit{background:var(--hl)}
 .hud-s{width:48px;height:48px;border-radius:7px;background:#15181ab3;color:#fff;border:1.5px solid #ffffffd9;display:grid;place-items:center;position:relative}.hud-s.held{background:var(--paper);color:var(--ink)}.hud-s.lit{background:var(--hl);color:var(--ink);border-color:var(--ink)}
 .hud-use{min-width:137px;max-width:min(270px,66vw);min-height:68px;border-radius:7px;border:2px dashed #ffffffb3;background:#15181a66;color:#fff;display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 16px 8px 14px;text-align:left;font:700 21px/1.05 var(--head);position:relative;overflow:hidden;transition:background .12s}.hud-use>*{position:relative}
+.hud-more{position:absolute;right:0;bottom:calc(100% + 9px);display:grid;gap:7px;justify-items:end}.hud-alt{min-height:48px;max-width:min(270px,66vw);border-radius:7px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);display:flex;align-items:center;gap:8px;padding:6px 14px 6px 10px;text-align:left;font:700 18px/1.08 var(--head)}.hud-alt.held{background:var(--ink);color:#fff}
 .hud-use.on{background:var(--hl);color:var(--ink);border:2.5px solid var(--ink);justify-content:flex-start}.hud-use.on.held{background:var(--ink);color:var(--hl)}.hud-use .ho{position:absolute!important;inset:0;background:#15181a40;transform:scaleX(var(--h,0));transform-origin:left}
-.hud-ring{position:absolute;inset:-9px;border:4px solid var(--red);border-radius:12px;animation:hud-ring 1s ease-in-out infinite alternate;pointer-events:none}@keyframes hud-ring{from{transform:scale(.97);opacity:1}to{transform:scale(1.05);opacity:.55}}
+.hud-ring{position:absolute;inset:-9px;border:4px solid var(--red);border-radius:12px;animation:hud-ring 1s ease-in-out infinite alternate;pointer-events:none}@keyframes hud-ring{from{transform:scale(.97);opacity:1}to{transform:scale(1.05);opacity:.55}}.hud-use:not(.on)~.hud-ring{display:none}
+.hud.seek .hud-goal .ar{animation:hud-seek .55s ease-in-out infinite alternate}@keyframes hud-seek{to{background:var(--red);color:#fff}}
 .hud-hint{position:absolute;bottom:calc(26vh + var(--sb));width:150px;text-align:center;color:#fff;font:700 17px/1.2 var(--body);text-shadow:0 0 4px #000,0 1px 3px #000}.hud-hint svg{display:block;margin:0 auto 6px;width:110px;height:110px;filter:drop-shadow(0 0 2px #000)}.hud-hint.move{left:calc(14px + var(--sl))}.hud-hint.look{right:calc(20px + var(--sr));bottom:calc(250px + var(--sb))}
-.hud-hint .g{animation:drag-up 1.5s ease-in-out infinite}.hud-hint.look .g{animation-name:drag-side}@keyframes drag-up{0%,15%{transform:translateY(0)}70%,100%{transform:translateY(-26px)}}@keyframes drag-side{0%{transform:translateX(24px)}50%{transform:translateX(-24px)}100%{transform:translateX(24px)}}
-.lefty .hud-keys{right:auto;left:calc(var(--l) + 4px);justify-items:start}.lefty .hud-row{flex-direction:row-reverse}.lefty .hud-hint.move{left:auto;right:calc(14px + var(--sr))}.lefty .hud-hint.look{right:auto;left:calc(20px + var(--sl))}
+.hud-hint .g{animation:drag-up 1.5s ease-in-out infinite}.hud-hint.look .g{animation-name:drag-side}.hud-hint.look.aim .g{animation-name:drag-aim}@keyframes drag-up{0%,15%{transform:translateY(0)}70%,100%{transform:translateY(-26px)}}@keyframes drag-side{0%{transform:translateX(24px)}50%{transform:translateX(-24px)}100%{transform:translateX(24px)}}@keyframes drag-aim{0%,15%{transform:translate(0,0)}70%,100%{transform:translate(var(--ax,0),var(--ay,0))}}
+.hud-hint .to{display:none}.hud-hint.aim .to{display:block}.hud-hint.aim .lr{display:none}
+.hud.looking .hud-tip{top:auto;bottom:var(--b)}
+.lefty .hud-keys{right:auto;left:calc(var(--l) + 4px);justify-items:start}.lefty .hud-row{flex-direction:row-reverse}.lefty .hud-more{right:auto;left:0;justify-items:start}.lefty .hud-hint.move{left:auto;right:calc(14px + var(--sr))}.lefty .hud-hint.look{right:auto;left:calc(20px + var(--sl))}
 .no-keys .hud-keys{opacity:.94}
 @media (orientation:landscape){
  .hud-top{justify-content:space-between}.hud-comp{flex:none;width:min(300px,32vw);position:absolute;left:50%;transform:translateX(-50%)}
- .hud-goal{right:auto;width:min(390px,46vw)}.hud-tip{right:auto;width:min(360px,44vw)}.hud-hint{bottom:calc(20px + var(--sb))}.hud-hint.look{right:calc(200px + var(--sr));bottom:calc(20px + var(--sb))}.lefty .hud-hint.look{left:calc(200px + var(--sl))}
+ .hud-goal{right:auto;width:min(390px,46vw)}.hud-tip{right:auto;width:min(360px,44vw)}.hud-hint{bottom:calc(20px + var(--sb))}.hud-hint.look{right:calc(24px + var(--sr));bottom:calc(40px + var(--sb))}.lefty .hud-hint.look{left:calc(24px + var(--sl))}.lefty .hud.looking .hud-tip{left:auto;right:var(--r)}
 }
 @media (orientation:landscape) and (max-height:430px){.hud-k{width:60px;height:60px}.hud-use{min-height:62px;min-width:129px}.hud-keys,.hud-row{gap:7px}.hud-tip p{font-size:17px;line-height:1.28}.hud-hint svg{width:90px;height:90px}}
 @media (min-width:1000px) and (min-height:600px){.hud{--m:16px}.hud-goal,.hud-tip{width:430px}.hud-comp{width:420px}}
@@ -92,13 +101,19 @@ export default {
     const arrow = icon('arrow', 24), gText = h('span', { class: 'tx' }), gDist = h('span', { class: 'di' }), goalEl = press(h('button', { class: 'p hud-goal hidden', type: 'button' }, h('span', { class: 'ar' }, arrow), gText, gDist), () => { sim.audio.play('ui-tap'); sim.bus.emit('hud:objective', st.goal); if (st.goal?.onTap) st.goal.onTap(sim); else if (ui.apps.get('map')) ui.apps.open('map'); });
     const mkPin = (c) => { const d = h('b'), el = h('div', { class: 'hud-pin ' + c }, h('div', null, d, h('div', { html: '<svg viewBox="0 0 18 13"><path d="M1.5 0h15L9 11.5z" fill="#ffe100" stroke="#15181a" stroke-width="2" stroke-linejoin="round"/></svg>' }))); return { el, d, last: '', w: 0, dx: 0 }; }, pin = mkPin('goal'), pinW = mkPin('way');
     const dot = h('div', { class: 'hud-dot' });
-    const uIc = h('span', { style: { display: 'grid' } }), uTx = h('span'), hold = h('span', { class: 'ho' }), use = h('button', { class: 'hud-use', type: 'button', 'aria-label': 'Use', data: { k: 'use' } }, hold, uIc, uTx, h('kbd', null, 'E')); let holdT = 0;
-    press(use, () => { if (st.cur?.hold) return; if (st.cur) go('use')(); else if (st.act) { sim.audio.play('ui-tap'); st.act.run(); } }); use.addEventListener('pointerdown', () => { if (st.cur?.hold) holdT = .0001; }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) use.addEventListener(t, () => { holdT = 0; hold.style.setProperty('--h', 0); });
+    const face = (cls, id, size) => { const ic = h('span', { style: { display: 'grid' } }), tx = h('span'), hold = h('span', { class: 'ho' }), el = h('button', { class: cls, type: 'button', data: { k: id } }, id === 'use' && hold, ic, tx, id === 'use' && h('kbd', null, 'E')); return { el, tx, hold, wear(name, text) { if (ic._i !== name) { ic._i = name; ic.replaceChildren(icon(name, size)); } if (tx.textContent !== text) tx.textContent = text; } }; };
+    // What a button does is fixed when the finger goes down: somebody walking past cannot change it under the thumb
+    const main = face('hud-use', 'use', 30), more = face('hud-alt hidden', 'near', 24), down = face('hud-alt hidden', 'drop', 24), use = main.el, hold = main.hold; let holdT = 0, hot = null;
+    const run = (what) => { if (!what) return refuse(); sim.audio.play('ui-tap'); if (what.item) sim.interact.use(what.item.id[0] === '_' ? undefined : what.item.id); else what.run(); };
+    const refuse = () => { sim.audio.play('ui-bad'); ui.toast(st.goal && point(st.goal) ? 'Nothing in reach. Turn to the yellow marker and step closer.' : 'Nothing in reach. Step closer to a person, a sign or a machine.', { icon: 'hand', ms: 2600 }); };
+    for (const [b, key] of [[main, 'big'], [more, 'small']]) { b.el.addEventListener('pointerdown', () => { hot = st[key]; if (key === 'big' && hot?.item?.hold) holdT = .0001; }); press(b.el, (e) => { const w = e.type === 'pointerup' ? hot : st[key]; hot = null; if (key === 'big' && w?.item?.hold) return; run(w); }); }
+    press(down.el, () => { sim.audio.play('ui-tap'); sim.player.drop(); });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) use.addEventListener(t, () => { holdT = 0; hold.style.setProperty('--h', 0); });
     const B = {
       inspect: key('hud-k', 'inspect', 'camera', 'Inspect', go('inspect'), 'F'), tablet: key('hud-k', 'tablet', 'tablet', 'Tablet', () => { sim.audio.play('ui-tap'); if (ui.apps.get('home')) sim.input.press('tablet'); else menu(); }, 'Tab'),
       jump: key('hud-s', 'jump', 'jump', 'Jump', () => sim.input.press('jump'), null, { down: true }), crouch: key('hud-s', 'crouch', 'crouch', 'Crouch', () => sim.input.press('crouch'), 'C'), torch: key('hud-s', 'torch', 'torch', 'Torch', () => api.torch(), 'T'),
     };
-    const keys = h('div', { class: 'hud-keys' }, h('div', { class: 'hud-row' }, B.torch, B.crouch, B.jump), h('div', { class: 'hud-row' }, B.inspect, B.tablet), use);
+    const keys = h('div', { class: 'hud-keys' }, h('div', { class: 'hud-row' }, B.torch, B.crouch, B.jump), h('div', { class: 'hud-row' }, B.inspect, B.tablet), use, h('div', { class: 'hud-more' }, down.el, more.el));
     const top = h('div', { class: 'hud-top' }, where, comp, kpi), root = h('div', { class: 'hud' }, pin.el, pinW.el, dot, top, goalEl, deltas, keys); ui.layers.hud.append(root);
     const named = { use, place: where, kpi, ...B };
     // Until the tablet home screen is installed, the button lists the apps that are
@@ -108,7 +123,14 @@ export default {
     Object.assign(api, {
       root,
       objective(o) { sim.objective = o || null; st.goal = undefined; refresh(); },
-      highlight(what) { st.lit?.remove(); st.lit = null; if (!what) return; if (what === 'look' || what === 'move') { st.lit = h('div', { class: 'hud-hint ' + what, html: `<svg viewBox="0 0 110 110"><circle cx="55" cy="62" r="36" fill="#15181a55" stroke="#fff" stroke-width="3"/><path d="${what === 'move' ? 'M55 8v14M47 15l8-8 8 8' : 'M4 62h12M10 55l-7 7 7 7M106 62H94M100 55l7 7-7 7'}" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><g class="g"><circle cx="55" cy="62" r="17" fill="#ffe100" stroke="#15181a" stroke-width="2.5"/></g></svg>` }, h('span', null, matchMedia('(pointer:fine)').matches ? (what === 'move' ? 'W A S D' : 'Drag, or arrow keys') : what === 'move' ? 'Left thumb: walk' : 'Right thumb: look')); root.append(st.lit); return; } const el = named[what] || root.querySelector(`[data-k="${what}"]`); if (el) { st.lit = h('span', { class: 'hud-ring' }); (el === use ? wrapRing(el) : el).append(st.lit); } },
+      highlight(what, o = {}) {
+        st.lit?.remove(); st.lit = null; st.litAt = o.at || null; const look = what === 'look'; st.on = what || null; root.classList.toggle('looking', look); if (!what) return;
+        if (look || what === 'move') {
+          const word = matchMedia('(pointer:fine)').matches ? (look ? 'Drag, or arrow keys' : 'W A S D') : `${!look === !sim.state.get('settings.leftHanded') ? 'Left' : 'Right'} thumb: ${look ? 'look' : 'walk'}`; // left-handed swaps the sides, so it swaps the thumbs
+          st.lit = h('div', { class: 'hud-hint ' + what, html: `<svg viewBox="0 0 110 110"><circle cx="55" cy="62" r="36" fill="#15181a55" stroke="#fff" stroke-width="3"/><g stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round">${look ? '<path class="lr" d="M4 62h12M10 55l-7 7 7 7M106 62H94M100 55l7 7-7 7"/><g class="to"><path d="M55 14v-13M47 8l8-8 8 8"/></g>' : '<path d="M55 8v14M47 15l8-8 8 8"/>'}</g><g class="g"><circle cx="55" cy="62" r="17" fill="#ffe100" stroke="#15181a" stroke-width="2.5"/></g></svg>` }, h('span', null, word)); root.append(st.lit); return;
+        }
+        const el = named[what] || root.querySelector(`[data-k="${what}"]`); if (el) { st.lit = h('span', { class: 'hud-ring' }); (el === use ? wrapRing(el) : el).append(st.lit); } showUse();
+      },
       tip(text, o = {}) {
         clearTimeout(st.tipT); st.tip?.remove(); st.tip = null; if (!text) return null;
         const el = h('div', { class: 'hud-tip' + (o.done ? ' did' : ''), role: 'status' }, (o.who || o.steps || o.skip) && h('div', { class: 'hd' }, o.who && h('b', null, o.who), o.steps && h('div', { class: 'st', 'aria-label': `Step ${o.steps[0] + 1} of ${o.steps[1]}` }, Array.from({ length: o.steps[1] }, (_, i) => h('i', { class: i < o.steps[0] ? 'on' : i === o.steps[0] ? 'now' : null }))), o.skip && press(h('button', { class: 'skip', type: 'button' }, o.skip.label || 'Skip'), () => o.skip.onClick?.())), h('p', null, text), o.sub && h('p', { class: 'sub' }, o.sub), o.action && h('div', { class: 'ft' }, press(h('button', { class: 'go', type: 'button' }, o.action.label), () => o.action.onClick?.())));
@@ -125,7 +147,7 @@ export default {
     const wrapRing = (el) => { let w = el.parentElement; if (!w.classList.contains('hud-uw')) { w = h('span', { class: 'hud-uw', style: { position: 'relative', display: 'block' } }); el.replaceWith(w); w.append(el); } return w; };
     // One column of notices: objective strip, coaching card, what moved, then toasts. In landscape the last two get the right side to themselves
     const put = {}, setY = (el, k, n) => { if (put[k] !== n) { put[k] = n; el.style.setProperty(k, n + 'px'); } };
-    const place = () => { let y = goalEl.classList.contains('hidden') ? 54 : 60 + goalEl.offsetHeight; setY(root, '--ty', y); if (st.tip) y += st.tip.offsetHeight + 6; if (innerWidth > innerHeight) y = 54; setY(root, '--dy', y); setY(document.body, '--hud-y', y + (deltas.firstChild ? deltas.offsetHeight + 6 : 0) + (innerWidth >= 1000 && innerHeight >= 600 ? 16 : 8)); };
+    const place = () => { let y = goalEl.classList.contains('hidden') ? 54 : 60 + goalEl.offsetHeight; setY(root, '--ty', y); if (st.tip && st.on !== 'look') y += st.tip.offsetHeight + 6; if (innerWidth > innerHeight) y = 54; setY(root, '--dy', y); setY(document.body, '--hud-y', y + (deltas.firstChild ? deltas.offsetHeight + 6 : 0) + (innerWidth >= 1000 && innerHeight >= 600 ? 16 : 8)); };
 
     // ---- live values
     const us = () => sim.state.get('settings.region') === 'us', dist = (m) => (us() ? (m * 3.281 < 1000 ? Math.round(m * 3.281 / (m > 15 ? 5 : 1)) * (m > 15 ? 5 : 1) + ' ft' : (m / 1609).toFixed(1) + ' mi') : m < 10 ? Math.max(1, Math.round(m)) + ' m' : Math.round(m) + ' m');
@@ -133,13 +155,15 @@ export default {
     const point = (o) => { const a = o && (typeof o.at === 'function' ? o.at() : o.at || o.pos); if (!a) return null; if (Array.isArray(a)) v.set(a[0], a[1], a[2]); else v.copy(a); return Number.isFinite(v.x) ? v : null; };
     const lamp = { x: 0, y: 0, z: 0, color: '#fff3dc', intensity: 9, range: 15 }, lights = sim.scene.children, ray = { excludeBody: sim.player.body, groups: sim.physics.GROUPS?.solidRay }; let lampAt = 1.5, lampT = 0;
     sim.bus.on('map:waypoint', (w) => { st.way = w?.at ? w : null; refresh(); }); sim.bus.on('objective:change', () => refresh());
-    // The big button: what is in front of you or, with nothing in reach, what the job asks for ("Open Drawings", "Answer now")
+    // What the two buttons offer. The job's own action comes first, unless the person or thing in front of you is what the job is about.
     function showUse() {
-      const c = st.cur, a = st.act = c ? null : sim.objective?.action || null, on = !!(c || a), label = c?.label || a?.label || 'Use'; use.classList.toggle('on', on); dot.classList.toggle('on', !!c);
-      const ic = c ? c.icon || 'hand' : a ? sim.objective.type === 'app' ? 'tablet' : 'chat' : 'hand'; if (uIc._i !== ic) { uIc._i = ic; uIc.replaceChildren(icon(ic, 30)); } uTx.textContent = on ? label + (c?.hold ? ' (hold)' : '') : ''; use.setAttribute('aria-label', on ? label : 'Nothing to use here');
+      const c = st.cur, o = sim.objective, act = o?.action ? { label: o.action.label, icon: o.type === 'app' ? 'tablet' : 'chat', run: o.action.run } : null, item = c ? { item: c, label: c.label, icon: c.icon || 'hand' } : null;
+      const big = st.big = act && !(c && sim.interact.wanted(c)) ? act : item || act, small = st.small = big === act ? item : act, carry = sim.interact.holding, on = !!big; sim.interact.primary = act && big === act ? () => run(act) : null;
+      use.classList.toggle('on', on); dot.classList.toggle('on', !!c); main.wear(big?.icon || 'hand', on ? big.label + (big.item?.hold ? ' (hold)' : '') : ''); use.setAttribute('aria-label', on ? big.label : 'Nothing to use here');
+      const spare = !st.locked.has('use'); more.el.classList.toggle('hidden', !small || !spare); if (small) more.wear(small.icon, small.label); down.el.classList.toggle('hidden', !carry || c?.id === '_drop' || !spare); if (carry) down.wear('down', carry === 'it' ? 'Put it down' : 'Put down the ' + carry);
+      root.classList.toggle('seek', st.on === 'use' && !on && !!point(st.goal));
     }
-    sim.bus.on('interact:current', (c) => { st.cur = c; showUse(); });
-    uIc.replaceChildren(icon('hand', 30));
+    sim.bus.on('interact:current', (c) => { st.cur = c; showUse(); }); for (const e of ['player:grab', 'player:drop']) sim.bus.on(e, () => showUse());
     sim.bus.on('kpi:change', ({ key: k, delta, reason } = {}) => {
       const i = KPIS.findIndex((x) => x.id === k), d = Math.round(delta); if (i < 0 || !delta) return; paintKpi(); const el = bars[i]; el.classList.remove('fu', 'fd'); void el.offsetWidth; el.classList.add(delta > 0 ? 'fu' : 'fd');
       st.hist.unshift({ at: clock(sim.time.minutes), name: KPIS[i].name, d: d || (delta > 0 ? 1 : -1), why: reason }); st.hist.length = Math.min(st.hist.length, 40);
@@ -153,21 +177,31 @@ export default {
     function refresh() {
       const o = sim.objective || null, g = o || st.way; st.goal = o; const on = !!g; goalEl.classList.toggle('hidden', !on); goalEl.classList.toggle('way', !o && on); if (on) { set(gText, (g.text || g.label || g.title || 'Current objective') + (g.progress ? ` (${g.progress.have} of ${g.progress.need})` : '')); goalEl.setAttribute('aria-label', gText.textContent); } const has = !!point(g); goalEl.firstChild.classList.toggle('hidden', !has); gDist.classList.toggle('hidden', !has); showUse(); place();
     }
-    let lastPx = 1e9, W = 0;
-    function mark(o, m, p, eye) { // compass flag and marker in the world. Returns bearing in degrees relative to the view
+    let lastPx = 1e9, W = 0; const guide = createGuide(sim);
+    // Compass flag and marker in the world. With a wall or a floor in between they stand at the next door, stair or corner. Returns the bearing in degrees relative to the view
+    function mark(o, m, p, slot, dt) {
       const at = point(o); if (!at) { m.style.display = 'none'; show(p.el, false); return null; }
-      const p0 = sim.player.pos, dx = at.x - p0.x, dz = at.z - p0.z, far = Math.hypot(dx, dz), rel = ((Math.atan2(dx, -dz) + sim.player.yaw) * RAD % 360 + 540) % 360 - 180, half = W / 2 - 9;
-      m.style.display = ''; m.style.transform = `translateX(${Math.max(-half, Math.min(half, rel * PX)).toFixed(1)}px)`; const dy = at.y - p0.y; m.far = far; m.dy = dy; if (Math.abs(dy) > 3) m.lv = levelOf(at.x, at.y, at.z);
-      v.y += (o.lift ?? (far > 25 ? 2.6 : 1.9)); v.project(sim.camera); const on = v.z < 1 && Math.abs(v.x) < .94 && v.y > -.9 && v.y < .72 && far > (o.r ?? 2); show(p.el, on);
-      if (on) { const X = (v.x * .5 + .5) * sim.engine.width, dx = Math.round(Math.max(p.w / 2 + 8 - X, Math.min(0, sim.engine.width - p.w / 2 - 8 - X))); if (dx !== p.dx) { p.dx = dx; p.d.style.transform = `translateX(${dx}px)`; } p.el.style.transform = `translate3d(${X.toFixed(1)}px,${((.5 - v.y * .5) * sim.engine.height).toFixed(1)}px,0)`; const t = Math.abs(dy) > 3 ? (dy > 0 ? 'Up to ' : 'Down to ') + m.lv : dist(far); if (t !== p.last) { p.last = t; p.d.textContent = t; p.w = p.d.offsetWidth; } } return rel;
+      const p0 = sim.player.pos, dy = at.y - p0.y, way = guide(slot, at, dt); m.dy = dy; if (Math.abs(dy) > 3) m.lv = levelOf(at.x, at.y, at.z); const flat = Math.hypot(at.x - p0.x, at.z - p0.z); if (way) { m.far = Math.max(way.metres, flat); v.set(way.x, way.y, way.z); } else m.far = flat;
+      const dx = v.x - p0.x, dz = v.z - p0.z, far = Math.hypot(dx, dz), rel = ((Math.atan2(dx, -dz) + sim.player.yaw) * RAD % 360 + 540) % 360 - 180, half = W / 2 - 9;
+      m.style.display = ''; m.style.transform = `translateX(${Math.max(-half, Math.min(half, rel * PX)).toFixed(1)}px)`;
+      // a thing at waist height or above gets its marker just over it, a person or a spot on the floor at head height
+      v.y += way ? 1.75 : o.lift ?? (far > 25 ? 2.6 : o.type === 'use' ? Math.max(.4, 1.9 - Math.max(0, dy)) : 1.9); v.project(sim.camera); const on = v.z < 1 && Math.abs(v.x) < .94 && v.y > -.9 && v.y < .72 && (way ? far > 1 : far > (o.r ?? 2) && !tagged(o, far)); show(p.el, on);
+      if (on) { const X = (v.x * .5 + .5) * sim.engine.width, dx = Math.round(Math.max(p.w / 2 + 8 - X, Math.min(0, sim.engine.width - p.w / 2 - 8 - X))); if (dx !== p.dx) { p.dx = dx; p.d.style.transform = `translateX(${dx}px)`; } p.el.style.transform = `translate3d(${X.toFixed(1)}px,${((.5 - v.y * .5) * sim.engine.height).toFixed(1)}px,0)`; const t = way ? way.label || 'This way, ' + dist(m.far) : Math.abs(dy) > 3 ? (dy > 0 ? 'Up to ' : 'Down to ') + m.lv : dist(far); if (t !== p.last) { p.last = t; p.d.textContent = t; p.w = p.d.offsetWidth; } } return rel;
+    }
+    // Close to a person the name tag says who it is, and the marker would lie on top of it
+    function tagged(o, far) { if (o.type !== 'talk' || far > 5.8) return false; const id = sim.missions?.impl?.active?.step?.npc, n = id && sim.npc.get(id); return !!n && (n.d2 == null ? far < 5 : n.d2 < 30 && n.clear !== false); }
+    // The look lesson: the thumb moves the way it has to be dragged
+    function lookHint() {
+      const at = st.on === 'look' && st.lit && (point({ at: st.litAt }) || point(sim.objective)); if (!at) return st.lit?.classList.remove('aim'); const c = sim.camera.position, pl = sim.player, side = ((Math.atan2(at.x - c.x, -(at.z - c.z)) + pl.yaw) * RAD % 360 + 540) % 360 - 180, up = (Math.atan2(at.y - c.y, Math.hypot(at.x - c.x, at.z - c.z)) - pl.pitch) * RAD * (sim.state.get('settings.invertY') ? -1 : 1), len = Math.hypot(side, up); st.lit.classList.toggle('aim', len > 6);
+      if (len > 6) { st.lit.style.setProperty('--ax', (side / len * 30).toFixed(0) + 'px'); st.lit.style.setProperty('--ay', (-up / len * 30).toFixed(0) + 'px'); st.lit.querySelector('.to').setAttribute('transform', `rotate(${(Math.atan2(side, up) * RAD).toFixed(0)} 55 62)`); }
     }
     this.tick = (dt) => {
       if (sim.input.mode !== 'walk' || ui.openApp) return; const pl = sim.player; st.t -= dt;
-      const hd = ((-pl.yaw * RAD) % 360 + 360) % 360; if (st.t <= 0 || !svg) { st.t = .2; if (W !== comp.clientWidth || !svg) { W = comp.clientWidth; PX = W < 170 ? 1.6 : 2.4; strip.innerHTML = compassStrip(); svg = strip.firstChild; lastPx = 1e9; } const w = whereAmI(pl.pos); set(name, w.name); set(grid, w.sub); set(time, clock(sim.time.minutes)); if (sim.objective !== st.goal) refresh(); place(); B.crouch.classList.toggle('lit', pl.crouch); }
+      const hd = ((-pl.yaw * RAD) % 360 + 360) % 360; if (st.t <= 0 || !svg) { st.t = .2; if (W !== comp.clientWidth || !svg) { W = comp.clientWidth; PX = W < 170 ? 1.6 : 2.4; strip.innerHTML = compassStrip(); svg = strip.firstChild; lastPx = 1e9; } const w = whereAmI(pl.pos); set(name, w.name); set(grid, w.sub); set(time, clock(sim.time.minutes)); if (sim.objective !== st.goal) refresh(); else showUse(); place(); B.crouch.classList.toggle('lit', pl.crouch); lookHint(); }
       const px = W / 2 - (hd + 180) * PX; if (Math.abs(px - lastPx) > .2) { lastPx = px; svg.style.transform = `translate3d(${px.toFixed(1)}px,0,0)`; }
-      const a = mark(st.goal, mGoal, pin), b = mark(st.way, mWay, pinW), rel = st.goal ? a : b, mk = st.goal ? mGoal : mWay;
+      const a = mark(st.goal, mGoal, pin, 'goal', dt), b = mark(st.way, mWay, pinW, 'way', dt), rel = st.goal ? a : b, mk = st.goal ? mGoal : mWay;
       if (rel != null) { arrow.style.transform = `rotate(${rel.toFixed(0)}deg)`; const up = Math.abs(mk.dy) > 3, txt = dist(mk.far) + (up ? '|' + (mk.dy > 0 ? 'up, ' : 'down, ') + mk.lv : ''); if (gDist._t !== txt) { gDist._t = txt; const [d, l] = txt.split('|'); gDist.replaceChildren(d, l ? h('small', null, l) : ''); } }
-      if (holdT > 0 && st.cur?.hold) { holdT += dt; hold.style.setProperty('--h', Math.min(1, holdT / st.cur.hold)); if (holdT >= st.cur.hold) { holdT = 0; hold.style.setProperty('--h', 0); go('use')(); } }
+      if (holdT > 0 && hot?.item?.hold) { const n = hot.item.hold; holdT += dt; hold.style.setProperty('--h', Math.min(1, holdT / n)); if (holdT >= n) { holdT = 0; hold.style.setProperty('--h', 0); run(hot); } }
       if (st.torch) { // head torch: borrows one of the engine's point lights and keeps it just short of whatever you look at
         lampT -= dt; if (lampT <= 0) { lampT = .1; const hit = sim.physics.ray(sim.camera.position, pl.forward, 6, ray); lampAt = hit ? Math.max(.25, Math.min(3, hit.dist * .55)) : 3; } const c = sim.camera.position; lamp.x += (c.x + pl.forward.x * lampAt - lamp.x) * Math.min(1, dt * 14); lamp.y += (c.y + pl.forward.y * lampAt + .1 - lamp.y) * Math.min(1, dt * 14); lamp.z += (c.z + pl.forward.z * lampAt - lamp.z) * Math.min(1, dt * 14);
         for (const l of lights) if (l.isPointLight && l.userData.f === lamp) l.position.set(lamp.x, lamp.y, lamp.z);

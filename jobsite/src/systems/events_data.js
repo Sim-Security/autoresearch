@@ -48,24 +48,24 @@ export const EVENTS = [
     why: 'Water has a source, a path and a victim. Protect the material first, then follow the water up. Guessing the source costs more time than walking there.' },
 
   { id: 'heat-b1', title: 'Dizzy in the boiler room', from: 'cx-anya', via: 'radio', place: 'b1-plant', learn: ['safety-emergency', 'safety-hierarchy'], roles: ['hse', 'superintendent'],
-    when: { time: [540, 990] }, say: 'Anya, basement. We have both boilers up and no ventilation yet. It is 39 degrees in there. One of the insulators says he is dizzy, but he wants to finish the last pipe.',
+    when: { time: [540, 990] }, say: 'Anya, basement. We have both boilers up and no ventilation yet. It is 39 °C in there, over 100 °F. One of the insulators says he is dizzy, but he wants to finish the last pipe.',
     ask: [{ t: 'Is he sweating? Is he making sense?', say: 'Sweating a lot. He answers, but slowly. He has been in there since seven with a full suit on.' }],
     options: [
-      { t: 'Get him out and stay with him. Nobody goes back in until it is cooler.', best: true, say: 'He is sitting on the ramp with his suit open. He is annoyed. He is also grey in the face.', fx: { safety: 3 }, after: { in: 45, from: 'firstaid-omar', say: 'Heat exhaustion, caught early. He is drinking and joking again. He goes home, not back to the boiler.', fx: { team: 1 } } },
+      { t: 'Get him out, call Omar now. Open the suit, water and air on him, stay with him.', best: true, say: 'He is on the ramp with his suit open, grey in the face. Omar is on his way. If he gets confused or stops sweating, I call 911. Nobody else goes back in.', fx: { safety: 3 }, after: { in: 45, from: 'firstaid-omar', say: 'Heat exhaustion, caught early. He is drinking and joking again. He goes home, not back to the boiler.', fx: { team: 1 } } },
       { t: 'Let him finish that one pipe, then everybody takes a long break outside.', say: 'He finished it. Then he sat down on the floor and did not get up by himself.', fx: { safety: -5 }, do: [['sound', 'alert', {}]], after: { in: 30, from: 'firstaid-omar', say: 'The ambulance took him. He will be fine. The report asks who knew, and when.', fx: { safety: -2, team: -2 } } },
       { t: 'Send him up to first aid. The other two can carry on with the pipe.', say: 'He is walking up alone. The other two are still in there. Same room, same suits.', fx: { safety: -1 } }],
-    miss: { say: 'Anya shut down one boiler and took the crew out herself. She lost half a day of tests.', fx: { schedule: -1 } },
-    why: 'Heat makes people worse at judging themselves, so the person who says he is fine is the last one to ask. Get him out, never leave him alone, and fix the room: ventilation, shorter turns, water, lighter suits.' },
+    miss: { say: 'Anya took the crew out herself, called Omar and shut down one boiler. She lost half a day of tests.', fx: { schedule: -1 } },
+    why: 'Heat makes people worse at judging themselves, so the person who says he is fine is the last one to ask. Slow answers mean a medical call and not only a break: first aid now, and 911 if he gets confused, faints or stops sweating. Cool him, never leave him alone, then fix the room: ventilation, shorter turns, water, lighter suits.' },
 
   { id: 'cold-hands', title: 'Cold hands on the deck', from: 'rebar-kofi', via: 'radio', place: 'l6-deck', learn: ['trade-rebar', 'safety-hierarchy'], roles: ['hse', 'superintendent'],
     when: { time: [430, 720], temp: [-20, 6] }, say: 'Kofi, Level 6. Wind right through us up here. My youngest has dropped his pliers three times and he cannot feel his fingers. We have two rows left before the inspection.',
     ask: [{ t: 'Is he shivering?', say: 'He was. Now he stopped, and he got quiet. He says that means he is used to it.' }],
     options: [
-      { t: 'Bring him down to the trailer now. The rest warm up in turns.', best: true, say: 'He is coming down with me. And I will tell him that stopping to shiver is not a good sign.', fx: { safety: 3, team: 2, schedule: -1 }, after: { in: 60, say: 'Fingers are back and he is complaining, so he is fine. We finished the two rows at half past.', fx: { schedule: 1 } } },
+      { t: 'Call Omar to meet him, walk down with him now, wet clothes off, warm him slowly.', best: true, say: 'I am walking with him, slowly. Omar is at the hoist with blankets. If he gets confused or sleepy, Omar calls 911. The rest of my crew warms up in turns.', fx: { safety: 3, team: 2, schedule: -1 }, after: { in: 60, say: 'Omar had him in dry clothes for an hour and checked him twice. His fingers are back and he is complaining again. We finished the two rows at half past.', fx: { schedule: 1 } } },
       { t: 'Finish the two rows quickly, then everybody warms up together.', say: 'Half an hour, then. I will take his rows. He just stands in the wind instead.', fx: { safety: -3, team: -1 } },
       { t: 'Set a propane heater next to them on the deck so they can keep going.', say: 'In that wind it heats Riverbend. And I have forms and foam up here.', fx: { safety: -1, cost: -1 } }],
-    miss: { say: 'Kofi took the boy down himself and the crew waited for him. The inspection moved an hour.', fx: { schedule: -1 } },
-    why: 'When shivering stops without warming up, the body is losing, not winning. Cold also takes grip and judgement, which is how people fall. Warm breaks in turns keep the work going and the crew whole.' },
+    miss: { say: 'Kofi took the boy down to Omar himself and the crew waited for him. The inspection moved an hour.', fx: { schedule: -1 } },
+    why: 'When shivering stops without warming up, the body is losing, not winning. No shivering and gone quiet means a medical call and not only a break: first aid now, and 911 if he is confused or sleepy. Cold also takes grip and judgement, which is how people fall. Warm breaks in turns keep the work going and the crew whole.' },
 
   { id: 'first-snow', title: 'First snow', from: 'lab-queenie', via: 'radio', place: 'gc-trailer', once: true, learn: ['safety-hierarchy', 'process-logistics'], roles: ['superintendent', 'hse'],
     when: { time: [430, 900], day: [4], temp: [-20, 6] }, do: [[W, 'snow', { minutes: 220, tempC: -2 }], ['bark', 'lab-queenie', 'Snow! In October!']],

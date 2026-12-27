@@ -59,15 +59,25 @@ export const CREWS = {
 };
 export const crewOf = (trade) => { const c = CREWS[trade] || CREWS.gc; return { company: c[0], id: c[1], name: c[2], trade: TRADES[trade] || 'General contractor' }; };
 
-// Where something is, the way it is written on a deficiency log: level and nearest grid lines, or a named area outside
-const AREAS = [['steel wing', SITE.steelWing], ['excavation', SITE.pit], ['laydown yard', SITE.laydown], ['trailers', SITE.trailers], ['truck apron', SITE.apron], ['hoist', SITE.hoist]];
+// Outdoor places, first match wins. THE list of names: the HUD, the camera, the reports and the walk sheets all read it, so one spot has one name.
+// { r: [x0,z0,x1,z1], name, key: which walk sheet it counts on, y?: [from, to], short?: for narrow places, area?: the name inside a sentence after "the" }
+export const AREAS = [
+  { r: [20, -36, 34.6, -19], y: [3, 9], name: 'Infection control barrier', short: 'Hospital barrier', key: 'icra' }, { r: [24, -19, 30, -.5], y: [3, 9], name: 'Link bridge', key: 'icra' },
+  { r: [66.5, 66, 80, 76], name: 'Pedestrian gate', key: 'trailers' }, { r: SITE.trailers, name: 'Site offices', key: 'trailers' }, { r: [6, 36.6, 21, 40.5], name: 'Hoist', key: 'hoist' }, { r: [-36, -20, -11, -12.3], y: [-4, 6], name: 'Storm trench', key: 'excavation' },
+  { r: SITE.pit, name: 'Excavation', key: 'excavation' }, { r: SITE.pitRamp, name: 'Excavation ramp', key: 'excavation' }, { r: SITE.steelWing, name: 'Steel wing', key: 'steelwing' }, { r: [77, 11, 97, 21.5], name: 'Steel crane pad', key: 'steelwing' }, { r: SITE.laydown, name: 'Laydown yard', key: 'yard' },
+  { r: SITE.apron, name: 'Truck road', key: 'yard' }, { r: SITE.roadIn, name: 'Gate A road', key: 'yard' }, { r: SITE.roadOut, name: 'Gate B road', key: 'yard' }, { r: [SITE.towerCrane.x - 6, SITE.towerCrane.z - 6, SITE.towerCrane.x + 6, SITE.towerCrane.z + 6], name: 'Tower crane base', key: 'structure' },
+  { r: [55, 21.5, 107, 41], name: 'Equipment yard', key: 'lifts' }, { r: [-34, 60, -10.5, 72], name: 'Concrete testing', key: 'concrete', area: 'concrete testing area' }, { r: [SITE.street[0], 72.4, SITE.street[2], SITE.street[3]], name: 'Riverside Drive', key: 'traffic', area: 'sidewalk on Riverside Drive' },
+  { r: SITE.existingHospital, name: 'Existing hospital', key: 'icra' }, { r: [-2, -12, 56, -.5], name: 'North scaffold', key: 'facade' }, { r: [-58, 22, -10, 72], name: 'West fence', key: 'excavation' },
+];
+export function areaAt(x, y, z) { for (const pad of [0, 3]) { const a = AREAS.find((a) => inRect(a.r, x, z, pad) && (!a.y || (y >= a.y[0] && y <= a.y[1]))); if (a) return a; } return null; }
+// Where something is, the way it is written on a deficiency log: level and nearest grid lines, or a named area outside. `key` is the walk sheet it belongs to
 export function locate(x, y, z) {
   if (inRect([-2.5, -2.5, 56.5, 38.5], x, z)) {
     let code = 'l6'; for (const id in LEVELS) if (y >= LEVELS[id].y - .4 && y < LEVELS[id].y + 4.1) code = id; if (y < LEVELS.b1.y) code = 'b1';
     const near = (list, v) => list.reduce((b, g, i) => (Math.abs(g - v) < Math.abs(list[b] - v) ? i : b), 0); const grid = `${GRID.zNames[near(GRID.z, z)]}/${GRID.xNames[near(GRID.x, x)]}`;
-    return { code, level: LEVELS[code].name, short: code.toUpperCase(), grid, text: `${LEVELS[code].name}, grid ${grid}` };
+    return { code, level: LEVELS[code].name, short: code.toUpperCase(), grid, text: `${LEVELS[code].name}, grid ${grid}`, key: code };
   }
-  const a = AREAS.find(([, r]) => inRect(r, x, z, 3)); const name = a ? a[0] : 'site'; const cap = name[0].toUpperCase() + name.slice(1); return { code: 'site', level: cap, short: 'Site', grid: '', text: cap, area: name };
+  const a = areaAt(x, y, z), cap = a?.name || 'Site'; return { code: 'site', level: cap, short: 'Site', grid: '', text: cap, area: a ? a.area || (/^(Link|Ped|Inf|Exist|Truck|Tower|Steel|Storm|Lay|Conc|Equip|North|West|Site|Hoist|Exc)/.test(cap) ? cap[0].toLowerCase() + cap.slice(1) : cap) : 'site', key: a?.key || null };
 }
 
 // Site clock: absolute minutes since midnight of day 1 (Tuesday 6 October 2026)
@@ -78,10 +88,15 @@ export function siteClock(abs) { const t = Math.floor(((abs % 1440) + 1440) % 14
 // Minutes until a trade says it is fixed, by severity
 export const FIX_TIME = { 1: 100, 2: 60, 3: 25 };
 
+// Something that can kill or badly hurt a person. Stopping work for one of these is never marked down
+export const canHurt = (d) => d.kind !== 'good' && (d.category === 'safety' || d.kind === 'hazard') && d.severity >= 2;
+const careful = (d) => d.kind !== 'good' && (d.category === 'safety' || d.category === 'infection-control' || (d.kind === 'hazard' && d.severity >= 2));
+
 // Mark one report. a = { what: option from answerOptions, action, trade, sev }. hinted = a hint was used on this item
 export function mark(d, a, hinted = false) {
   const good = d.kind === 'good', parts = []; const add = (key, got, max) => parts.push({ key, got, max, ok: got >= max * .99 });
-  add('what', a.what?.ok ? PARTS.what : 0, PARTS.what); add('action', a.action === d.action ? PARTS.action : Math.round(PARTS.action * (NEAR[d.action]?.[a.action] || 0)), PARTS.action); add('trade', a.trade === d.trade ? PARTS.trade : 0, PARTS.trade);
+  add('what', a.what?.ok ? PARTS.what : 0, PARTS.what); const safeSide = a.action === 'stop-work' && d.action !== 'stop-work' && canHurt(d);
+  add('action', a.action === d.action || safeSide ? PARTS.action : Math.round(PARTS.action * (NEAR[d.action]?.[a.action] || 0)), PARTS.action); add('trade', a.trade === d.trade ? PARTS.trade : 0, PARTS.trade);
   // There is no severity to judge on good work, so it is marked out of the other three
   if (!good) add('sev', a.sev === d.severity ? PARTS.sev : Math.abs((a.sev || 0) - d.severity) === 1 && a.sev ? Math.round(PARTS.sev * .4) : 0, PARTS.sev);
   const max = parts.reduce((s, p) => s + p.max, 0); let score = Math.round(parts.reduce((s, p) => s + p.got, 0) / max * 100); if (hinted) score = Math.max(0, score - 15);
@@ -89,10 +104,10 @@ export function mark(d, a, hinted = false) {
   if (score >= 80) fx.push([key, good ? 1 : d.severity, good ? 'Good work recognised' : 'Good catch: ' + d.title]); else if (score >= 50) fx.push([key, 1, 'Reported: ' + d.title]);
   let slip = null;
   if (d.action === 'stop-work' && a.action !== 'stop-work') { const n = a.action === 'hold' ? -1 : -3; fx.push(['safety', n, 'A danger was left running']); slip = 'missed-stop'; }
-  else if (a.action === 'stop-work' && d.action !== 'stop-work' && d.action !== 'hold' && d.severity < 3) { fx.push(['team', good ? -4 : d.severity === 1 ? -3 : -2, 'Work stopped for something that did not need it']); slip = 'needless-stop'; }
+  else if (a.action === 'stop-work' && d.action !== 'stop-work' && d.action !== 'hold' && d.severity < 3 && !careful(d)) { fx.push(['team', good ? -4 : d.severity === 1 ? -3 : -2, 'Work stopped for something that did not need it']); slip = 'needless-stop'; }
   else if (good && !a.what?.ok) { fx.push(['team', -1, 'Good work written up as a problem']); slip = 'false-alarm'; }
   else if (!good && a.what?.fine) { fx.push([key, -1, 'Walked past a problem']); slip = 'missed'; }
   // A wrong call about danger is never a good report, however well the rest is filled in
   const cap = { 'missed-stop': a.action === 'hold' ? 65 : 50, 'needless-stop': 65, 'false-alarm': 40, missed: 25 }[slip]; if (cap != null) score = Math.min(score, cap);
-  return { parts, score, correct, fx, slip, xp: Math.round((good ? 12 : 10 + d.severity * 10) * score / 100) };
+  return { parts, score, correct, fx, slip, safeSide, xp: Math.round((good ? 12 : 10 + d.severity * 10) * score / 100) };
 }
