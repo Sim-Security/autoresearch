@@ -9,7 +9,7 @@ export function createEngine(sim, canvas) {
   const hemi = new THREE.HemisphereLight('#cfe3f5', '#8a7a66', 1.15); scene.add(hemi);
   const sun = new THREE.DirectionalLight('#fff1da', 2.6); sun.castShadow = true; sun.position.set(40, 60, 30); scene.add(sun, sun.target);
   const S = 34; Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 190 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .035;
-  const fixtures = [], pool = []; let q = QUALITY.medium, qName = 'medium', w = 0, h = 0, scale = 1, avg = 16, settle = 0, frame = 0; const sunDir = new THREE.Vector3(.45, .75, .48).normalize(); const lastShadow = new THREE.Vector3(1e9, 0, 0);
+  const fixtures = [], pool = []; let q = QUALITY.medium, qName = 'medium', w = 0, h = 0, scale = 1, avg = 16, settle = 0, frame = 0; const sunDir = new THREE.Vector3(.45, .75, .48).normalize(); const lastShadow = new THREE.Vector3(1e9, 0, 0), _f = new THREE.Vector3(), _t = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3();
   const lightState = { exposure: 1, hemi: 1.15, sun: 2.6 };
   const api = {
     renderer, scene, camera, hemi, sun, sunDir, fixtures, paused: false, showAll: false, base: lightState, get quality() { return q; }, get qualityName() { return qName; }, fps: 60, frame: 0,
@@ -23,7 +23,10 @@ export function createEngine(sim, canvas) {
       renderer.toneMappingExposure += (lightState.exposure * (L.exposure ?? 1) - renderer.toneMappingExposure) * k; hemi.intensity += (lightState.hemi * (L.hemi ?? 1) - hemi.intensity) * k; sun.intensity += (lightState.sun * (L.sun ?? 1) - sun.intensity) * k;
       if (frame % 12 === 1 || frame < 5) { const near = fixtures.map((f) => ({ f, d: (f.x - cam.x) ** 2 + ((f.y - cam.y) * 2.2) ** 2 + (f.z - cam.z) ** 2 })).filter((o) => o.d < 900).sort((a, b) => a.d - b.d).slice(0, q.pointLights); pool.forEach((l, i) => { const f = near[i]?.f; l.userData.f = f; if (f) { l.position.set(f.x, f.y, f.z); l.color.set(f.color); l.distance = f.range; } }); }
       for (const l of pool) { const f = l.userData.f; const target = f ? f.intensity * (f.flicker ? .75 + .25 * Math.sin(frame * .9 + f.x) * Math.sin(frame * 2.3) : 1) * (f.on === false ? 0 : 1) : 0; l.intensity += (target - l.intensity) * .25; }
-      const moved = lastShadow.distanceToSquared(cam) > 4; if (frame % q.shadowEvery === 0 || moved || frame < 4) { const tx = Math.round(cam.x), ty = Math.round(cam.y), tz = Math.round(cam.z); sun.target.position.set(tx, ty, tz); sun.position.copy(sun.target.position).addScaledVector(sunDir, 95); renderer.shadowMap.needsUpdate = true; lastShadow.copy(cam); }
+      // Shadow box: pushed ahead of the camera so the far end of a floor is covered, and snapped to whole shadow texels so edges hold still while walking
+      const texel = 2 * S / q.shadow, reach = S * .62; camera.getWorldDirection(_f); _f.y = 0; if (_f.lengthSq() < .01) _f.set(0, 0, 0); else _f.normalize(); _t.copy(cam).addScaledVector(_f, reach);
+      _r.set(0, 1, 0).cross(sunDir).normalize(); _u.copy(sunDir).cross(_r); const a = Math.round(_t.dot(_r) / texel / 32) * texel * 32, b = Math.round(_t.dot(_u) / texel / 32) * texel * 32, c = _t.dot(sunDir);
+      const moved = Math.abs(a - lastShadow.x) + Math.abs(b - lastShadow.y) > .01; if (frame % q.shadowEvery === 0 || moved || frame < 4) { lastShadow.set(a, b, 0); sun.target.position.set(0, 0, 0).addScaledVector(_r, a).addScaledVector(_u, b).addScaledVector(sunDir, c); sun.position.copy(sun.target.position).addScaledVector(sunDir, 95); renderer.shadowMap.needsUpdate = true; }
       renderer.info.reset(); renderer.render(scene, camera);
     },
     stats() { const i = renderer.info; return { fps: Math.round(api.fps), calls: i.render.calls, tris: i.render.triangles, geometries: i.memory.geometries, textures: i.memory.textures, programs: i.programs?.length, dpr: +renderer.getPixelRatio().toFixed(2), quality: qName }; },

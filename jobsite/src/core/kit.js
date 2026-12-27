@@ -6,7 +6,7 @@ const ONE = [255, 255, 255];
 const colorCache = new Map();
 export function lin(color) { if (color == null) return ONE; if (Array.isArray(color)) return color; let c = colorCache.get(color); if (!c) { _c.set(color); c = [Math.round(_c.r * 255), Math.round(_c.g * 255), Math.round(_c.b * 255)]; colorCache.set(color, c); } return c; }
 class Buf {
-  constructor() { this.cap = 1024; this.icap = 1536; this.v = 0; this.i = 0; this.pos = new Float32Array(this.cap * 3); this.nor = new Int8Array(this.cap * 4); this.uv = new Float32Array(this.cap * 2); this.col = new Uint8Array(this.cap * 4); this.idx = new Uint32Array(this.icap); }
+  constructor() { this.cap = 1024; this.icap = 1536; this.v = 0; this.i = 0; this.pos = new Float32Array(this.cap * 3); this.nor = new Int8Array(this.cap * 4); this.uv = new Float32Array(this.cap * 2); this.col = new Uint8ClampedArray(this.cap * 4); this.idx = new Uint32Array(this.icap); }
   room(v, i) {
     if (this.v + v > this.cap) { while (this.v + v > this.cap) this.cap *= 2; for (const [k, n] of [['pos', 3], ['nor', 4], ['uv', 2], ['col', 4]]) { const a = new this[k].constructor(this.cap * n); a.set(this[k]); this[k] = a; } }
     if (this.i + i > this.icap) { while (this.i + i > this.icap) this.icap *= 2; const a = new Uint32Array(this.icap); a.set(this.idx); this.idx = a; }
@@ -48,12 +48,12 @@ export class Kit {
     const h = [sx / 2, sy / 2, sz / 2], S = [sx, sy, sz]; let v = b.v, i = b.i; const { pos, nor, uv, col, idx } = b; const ox = ((e[12] * 7.3 + e[14] * 3.1) % 1), oy = ((e[13] * 5.7 + e[12] * 1.9) % 1);
     const ou = o.uv0 ? 0 : (S[0] + S[2] > 2 ? 0 : ox);
     for (let f = 0; f < 6; f++) {
-      const [na, ns, ua, va, us] = FACES[f]; if (o.skip && o.skip.includes((ns > 0 ? '+' : '-') + 'xyz'[na])) continue;
+      const [na, ns, ua, va, us] = FACES[f], turn = mat === 'lumber' && S[va] > S[ua]; /* wood grain runs along the piece */ if (o.skip && o.skip.includes((ns > 0 ? '+' : '-') + 'xyz'[na])) continue;
       const nx = e[na * 4] * ns * 127, ny = e[na * 4 + 1] * ns * 127, nz = e[na * 4 + 2] * ns * 127;
       for (let k = 0; k < 4; k++) {
         const a = (k === 0 || k === 3 ? -1 : 1), d = (k < 2 ? -1 : 1); const l = [0, 0, 0]; l[na] = ns * h[na]; l[ua] = a * us * h[ua]; l[va] = (na === 1 ? -d : d) * h[va];
         const vi = v + k; pos[vi * 3] = e[0] * l[0] + e[4] * l[1] + e[8] * l[2] + e[12]; pos[vi * 3 + 1] = e[1] * l[0] + e[5] * l[1] + e[9] * l[2] + e[13]; pos[vi * 3 + 2] = e[2] * l[0] + e[6] * l[1] + e[10] * l[2] + e[14];
-        nor[vi * 4] = nx; nor[vi * 4 + 1] = ny; nor[vi * 4 + 2] = nz; uv[vi * 2] = (a * .5 + .5) * S[ua] / t + ou; uv[vi * 2 + 1] = (d * .5 + .5) * S[va] / t + (S[1] > 1 ? 0 : oy);
+        nor[vi * 4] = nx; nor[vi * 4 + 1] = ny; nor[vi * 4 + 2] = nz; const uu = (a * .5 + .5) * S[ua] / t, vv = (d * .5 + .5) * S[va] / t; uv[vi * 2] = (turn ? vv : uu) + ou; uv[vi * 2 + 1] = (turn ? uu : vv) + (S[1] > 1 ? 0 : oy);
         const g = sh ? (l[1] < 0 ? sh[0] : sh[1]) : 1; col[vi * 4] = c[0] * g; col[vi * 4 + 1] = c[1] * g; col[vi * 4 + 2] = c[2] * g; col[vi * 4 + 3] = 255;
       }
       idx[i++] = v; idx[i++] = v + 1; idx[i++] = v + 2; idx[i++] = v; idx[i++] = v + 2; idx[i++] = v + 3; v += 4;
@@ -150,5 +150,5 @@ export class Kit {
     this.bufs.clear(); for (const [, g] of this.inst) this.sim.props.buildInstances(g, detail); this.inst.clear(); return { detail, shell };
   }
   // For machines / characters: one Group with merged meshes (no chunks, no physics). Use new Kit(sim,{noPhysics:true}).
-  group() { this.chunk = [1e9, 1e9]; const { detail, shell } = this.finish(); while (shell.children.length) detail.add(shell.children[0]); return detail; }
+  group() { this.chunk = [Infinity, Infinity]; const { detail, shell } = this.finish(); while (shell.children.length) detail.add(shell.children[0]); return detail; }
 }

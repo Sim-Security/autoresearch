@@ -23,7 +23,7 @@ export function createZones(sim) {
       const outside = !active || active.exterior;
       for (const z of list) {
         if (!z.bounds) { if (z.built) { z.detail.visible = true; } continue; }
-        const d = dist(z.bounds, cam); let show = z === active || (active && z.visibleFrom?.includes(active.id)) || (z.exterior && d < (z.drawDistance ?? 220) && !(active?.hidesExterior)) || (outside && !z.exterior && z.nearDistance != null && d < z.nearDistance);
+        const d = dist(z.bounds, cam); let show = !!(z === active || (active && z.visibleFrom?.includes(active.id)) || (z.exterior && d < (z.drawDistance ?? 220) && !(active?.hidesExterior)) || (outside && !z.exterior && z.nearDistance != null && d < z.nearDistance)); // must be a real boolean: three.js draws anything whose visible is not exactly false
         if (sim.engine.showAll) show = true;
         if (show && !z.built) { if (z === active) api.ensure(z); else if (!queue.includes(z)) queue.push(z); show = z.built; } if (z.built) { z.detail.visible = show; z.visible = show; }
       }

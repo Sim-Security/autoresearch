@@ -7,7 +7,7 @@ export function createSigns(renderer) {
   function newPage() {
     const c = document.createElement('canvas'); c.width = c.height = SIZE; const g = c.getContext('2d'); g.clearRect(0, 0, SIZE, SIZE);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.generateMipmaps = true; tex.flipY = false;
-    const mat = new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexColors: true });
+    const mat = new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: 0.05, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexColors: true });
     mat.name = 'signs' + pages.length; mat.userData.tile = 1; mat.userData.atlas = true;
     const p = { c, g, tex, mat, x: 0, y: 0, row: 0 }; pages.push(p); return p;
   }
