@@ -243,7 +243,7 @@ export const MISSIONS = [
       talk('elec-sunny', 'mt-v3-sunny', 'Ask Sunny what moving the tray costs', { zone: 'l2', hint: 'Level 2, the north rooms between grids 2 and 3.' }),
       use('l4-board', 'See what the coordination board says today', { zone: 'l4', hint: 'Level 4, north corridor, near grid 2.' }),
       app('bim', 'corridor-l4', 'Work out a corridor that everybody can build'),
-      go('Meet the four trades under the ceiling', AT.l4Clash, 'Level 4, north corridor, grids 4 to 5.', { time: '11:00', stage: { 'hvac-ben': [31.6, Y4, 10.95, 150, 'talk'], 'plumb-rosa': [32.6, Y4, 11.7, 90, 'idle'], 'elec-sunny': [31.9, Y4, 12.45, 40, 'idle'], 'spr-pete': [28.2, Y4, 12.4, -60, 'tablet'], 'super-ray': [27.6, Y4, 11.2, -100, 'idle'] } }),
+      go('Meet the four trades under the ceiling', AT.l4Clash, 'Level 4, north corridor, grids 4 to 5.', { time: '11:00', stage: { 'hvac-ben': [31.4, Y4, 11.3, 110, 'talk'], 'plumb-rosa': [32.6, Y4, 11.7, 90, 'idle'], 'elec-sunny': [31.9, Y4, 12.45, 40, 'idle'], 'spr-pete': [28.2, Y4, 12.4, -60, 'tablet'], 'super-ray': [27.6, Y4, 11.2, -100, 'idle'] } }),
       choose({ title: 'The first sentence', who: 'super-ray' }, 'Five hard hats, one ceiling. Everyone has a drawing under the arm and a reason ready. Ray nods at you. How do you start?',
         ['“Ceiling 2750, and the drain keeps its slope. The rest is open.”', 'Two facts, and half of the reasons go back under the arms. Ben looks at the drain as if he sees it for the first time.', { schedule: 2, best: true }],
         ['“Let us be fair. Each of you tells us what you need, one after the other.”', 'They do. It takes twenty-five minutes, everybody needs everything, and now all of them have said so in front of the others.', { schedule: -1 }],

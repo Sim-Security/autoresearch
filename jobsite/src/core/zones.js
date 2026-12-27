@@ -20,12 +20,20 @@ export function createZones(sim) {
     update(dt) {
       const p = sim.player.pos, cam = sim.camera.position; const a = api.at(p);
       if (a !== active) { const from = active; active = a; if (a) { api.ensure(a); sim.bus.emit('zone:enter', { zone: a, from }); } }
-      const outside = !active || active.exterior;
+      const outside = !active || active.exterior, q = sim.engine.quality, all = sim.engine.showAll;
+      // Floors seen from outside. From the ground you only look a few metres past a slab edge, so the higher floors are left empty behind the glass.
+      const peek = new Set(); if (outside) {
+        const near = []; for (const z of list) { if (!z.bounds || z.exterior || !z.nearDistance) continue; const b = z.bounds, d = dist(b, cam), keep = z.visible ? 1.1 : 1; if (d >= z.nearDistance * (q.near ?? 1) * keep) continue; const flat = Math.hypot(Math.max(b.min[0] - cam.x, 0, cam.x - b.max[0]), Math.max(b.min[2] - cam.z, 0, cam.z - b.max[2])), off = Math.max(b.min[1] - cam.y, cam.y - b.max[1], 0); if (off > 0 && (z.openTop ? 2.6 : 4.2) * flat / off * keep < (z.openTop ? 2 : 4.5)) continue; if (z.openTop) peek.add(z); else near.push([d * (z.visible ? .9 : 1), z]); }
+        near.sort((x, y) => x[0] - y[0]); for (const [, z] of near.slice(0, q.floors ?? 2)) peek.add(z);
+      }
       for (const z of list) {
-        if (!z.bounds) { if (z.built) { z.detail.visible = true; } continue; }
-        const d = dist(z.bounds, cam); let show = !!(z === active || (active && z.visibleFrom?.includes(active.id)) || (z.exterior && d < (z.drawDistance ?? 220) && !(active?.hidesExterior)) || (outside && !z.exterior && z.nearDistance != null && d < z.nearDistance)); // must be a real boolean: three.js draws anything whose visible is not exactly false
-        if (sim.engine.showAll) show = true;
-        if (show && !z.built) { if (z === active) api.ensure(z); else if (!queue.includes(z)) queue.push(z); show = z.built; } if (z.built) { z.detail.visible = show; z.visible = show; }
+        if (!z.bounds) { if (z.built) z.detail.visible = true; continue; }
+        const next = !!active && !!z.visibleFrom?.includes(active.id), d = dist(z.bounds, cam); let show = z === active || next || peek.has(z) || (!!z.exterior && (z === active || d < (z.drawDistance ?? 220) * (q.view ?? 1)) && !active?.hidesExterior); // must be a real boolean: three.js draws anything whose visible is not exactly false
+        if (all) show = true;
+        if (show && !z.built) { if (z === active) api.ensure(z); else if (!queue.includes(z)) queue.push(z); show = z.built; }
+        if (!z.built) continue; z.detail.visible = show; z.visible = show;
+        // Things on a floor only need shadows while you are on it, things outside only while you are out there
+        const cast = z === active || next || all || (z.exterior && outside); if (z.casts !== cast) { z.casters ||= []; if (!z.casters.length) z.detail.traverse((o) => { if (o.castShadow) z.casters.push(o); }); for (const o of z.casters) o.castShadow = cast; z.casts = cast; }
       }
       if (queue.length) api.ensure(queue.shift()); // one deferred build per frame
       for (const z of list) if (z.built && z.update && (z.visible || z.alwaysUpdate || !z.bounds)) { try { z.update(dt, sim); } catch (e) { sim.fault('zone update ' + z.id, e); z.update = null; } }

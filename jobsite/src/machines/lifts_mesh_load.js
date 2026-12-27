@@ -83,7 +83,7 @@ export function poseSkid(u, s) { u.b.arm.rotation.z = s.lift; u.b.head.rotation.
 
 // ---- things to carry -------------------------------------------------------------------------------------------------------------------
 // Lift of 15.9 mm board, 48 sheets, on three bunks. Long side along x, forks go in along z. Origin = middle of the board block.
-export const BOARD = { hx: 1.22, hy: .385, hz: .61, bunk: .14, mass: 1540 };
+export const BOARD = { hx: 1.22, hy: .385, hz: .61, bunk: .15, mass: 1540 };
 export function buildBoard(rig, id, i) {
   const u = rig.unit(id, 2), B = BOARD; u.part('root', (k) => {
     const n = 12, t = B.hy * 2 / n, r = k.sim.rng(id); for (let l = 0; l < n; l++) { const dx = (r() - .5) * .016, dz = (r() - .5) * .014; k.box('gypsum', dx, -B.hy + l * t + .002, dz, B.hx * 2, t - .004, B.hz * 2, { color: l % 2 ? '#f4f1e8' : '#e4e0d4' }); for (const s of [-1, 1]) k.box('paint', dx + s * (B.hx + .001), -B.hy + l * t + .004, dz, .002, t - .01, B.hz * 1.96, { color: l % 3 ? '#e9e6dc' : '#2c5f9e', ...N }); }

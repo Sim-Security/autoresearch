@@ -36,7 +36,7 @@ function create(sim) {
   const boardsAt = LOT.boards.map((x) => [x, dy, (LOT.trailer.z0 + .12 + BOARD.hz), 0]), crateAt = [LOT.crate[0], PAD_Y + CRATE.deck + CRATE.hy + .006, LOT.crate[1], 0], junkAt = junkPlan(rand);
   const uB = boardsAt.map((_, i) => buildBoard(out, 'board' + i, i)), uC = buildCrate(out, 'crate', { head: 'SPRINKLER HEADS', bg: '#b3201a', text: 'Rainguard   640 kg\nKeep upright. Do not drop.' }), uJ = junkAt.map((j, i) => buildJunk(out, 'junk' + i, j[0]));
   out.build(sim.scene);
-  const u4 = buildScissor(up4, 'sc4', { no: 'UA-23', defects: true }), set = buildTrapeze(up4); up4.build(sim.scene); set.root.position.set(...ROD); const u1 = buildScissor(up1, 'sc1', { no: 'UA-07', color: '#2f7f5b', stuff: false }); up1.build(sim.scene);
+  const u4 = buildScissor(up4, 'sc4', { no: 'UA-23', defects: true }), set = buildTrapeze(up4); up4.build(sim.scene); set.root.position.set(...ROD); const u1 = buildScissor(up1, 'sc1', { no: 'UA-07', color: '#2f7f5b', stuff: false }); buildSheets(up1); up1.build(sim.scene);
 
   const boards = boardsAt.map((at, i) => new Load(sim, uB[i], 'board', boardShape(), at)), crate = new Load(sim, uC, 'crate', crateShape(), crateAt), junk = junkAt.map((j, i) => new Load(sim, uJ[i], 'junk', junkShape(j[0]), j.slice(1)));
   const scissor = createScissor(sim, probe, { id: 'scissor-lift', name: 'Scissor lift', unit: u4, at: [31.7, Y4, 10.9, 0], zone: 'l4', target: ROD, defects: true, max: 4.6, over: [[40.2, 11.2, 47.8, 12.9, 17.18], [27.4, 10.6, 30.7, 12.7, 17.1]], blurb: 'Electric, 0.81 m wide, 227 kg on the deck. It goes straight up and down, and that is the danger: the slab does not move.', onFixed: () => {}, onFit: (v) => { set.fit = v; }, onStop: () => {} });
@@ -46,18 +46,23 @@ function create(sim) {
   const knocked = () => L.cones.reduce((n, c) => { const t = c.track.cur, h = c.home; return n + (t.p.distanceTo(h) > .35 || Math.abs(1 - 2 * (t.q.x ** 2 + t.q.z ** 2)) < .85 ? 1 : 0); }, 0);
   const fork = createLoader(sim, probe, { id: 'forklift', kind: 'fork', kindName: 'forklift', name: 'Forklift', unit: U.fork, at: [LOT.fork.x, LOT.fork.z, LOT.fork.yaw], loads: [crate], foreman: 'Harriet', blurb: '2,500 kg at 600 mm, on hard level ground. It steers with the back wheels, so the tail goes where you did not look.', inspection: ['forks', 'tire', 'hose', 'belt', 'alarm', 'leak', 'extinguisher'], tasks: forkTasks(sim, { start: LOT.fork, shelf: [LOT.rack.x, LOT.rack.z, 0, PAD_Y + LOT.rack.y + CRATE.deck + CRATE.hy], gates: LOT.gates, stop: LOT.stop, park: [LOT.fork.x, LOT.fork.z], cones: knocked, reset() { for (const c of L.cones) { c.setPose(c.home, new THREE.Quaternion()); c.body.setLinvel({ x: 0, y: 0, z: 0 }, true); c.body.setAngvel({ x: 0, y: 0, z: 0 }, true); } } }) });
   const bin = LOT.bin, skid = createLoader(sim, probe, { id: 'skid-steer', kind: 'skid', kindName: 'loader', name: 'Skid steer', unit: U.skid, at: [LOT.skid.x, LOT.skid.z, LOT.skid.yaw], loads: junk, foreman: 'Queenie', blurb: 'Turns on the spot, carries 900 kg, sees nothing behind it. The most borrowed key on the site.', inspection: ['pins', 'tire', 'hose', 'belt', 'alarm', 'leak', 'extinguisher'], tasks: skidTasks(sim, { start: LOT.skid, bin: [bin.x0 - .05, bin.z0, bin.x1, bin.z1], top: bin.h, junk }) });
-  const outside = [boom, tele, fork, skid], all = [scissor, scissorL1, ...outside], active = () => all.find((m) => sim.machines.active === m.machine); for (const m of all) sim.machines.add(m.machine);
+  const lifts2 = [scissor, scissorL1], outside = [boom, tele, fork, skid], all = [scissor, scissorL1, ...outside], active = () => all.find((m) => sim.machines.active === m.machine); for (const m of all) sim.machines.add(m.machine);
   sim.npc.spawn({ id: 'lifts-l4-spotter', name: 'Tomasz Wolny', trade: 'hvac', zone: 'l4', at: [36.2, Y4, 7.9], yaw: 200, anim: 'signal', talkLine: 'One nut. Forty people waiting for a corridor, and it comes down to one nut.' });
   const drawAll = () => { for (const m of all) m.draw(); }; drawAll();
   const api = { zone: null, scissor, scissorL1, boom, tele, fork, skid, outside, all, boards, crate, junk, cones: [], LOT, ROD, probe, trapeze: set, rigs: { out, up4, up1 }, ready: false,
-    fixed() { const m = active(); if (m || !api.ready) return; for (const x of all) if (Math.abs(x.rv.vy) > .001 || x.wake > 0) { /* parked machines sleep */ } },
+    fixed(dt) { if (active()) return; scissor.ride(dt); scissorL1.ride(dt); },
     update(dt) {
-      const m = active(); if (m) m.draw(); const z4 = sim.zones.get('l4'), z1 = sim.zones.get('l1'); up4.visible(z4 ? !!z4.visible : true); up1.visible(z1 ? !!z1.visible : true); const on = !api.zone?.built || api.zone.visible || outside.includes(m); out.visible(on); if (on) out.settle(); up4.settle(); up1.settle();
+      const m = active(); if (m) m.draw(); else for (const x of lifts2) if (x.S.goal !== undefined || x.moved) { x.moved = x.S.goal !== undefined; x.draw(); } const z4 = sim.zones.get('l4'), z1 = sim.zones.get('l1'); up4.visible(z4 ? !!z4.visible : true); up1.visible(z1 ? !!z1.visible : true); const on = !api.zone?.built || api.zone.visible || outside.includes(m); out.visible(on); if (on) out.settle(); up4.settle(); up1.settle();
       const k = set.fit ? 0 : 1; if (set.k !== k) { set.k = k; set.b.bar.rotation.x = k * .045; set.show('nut', !k); set.show('wire', !!k); }
     } };
   return api;
 }
 const LOBBY = { at: [44.2, 0, 31.5, Math.PI / 2], sheets: [[42.9, 27.2, 45.6, 35.4]], over: [[36, 27, 46.4, 35.6, 3.2]] };
+
+// Hardboard over the finished lobby floor, taped at the joints: the lane this lift may use
+function buildSheets(rig) {
+  const [x0, z0, x1, z1] = LOBBY.sheets[0], u = rig.unit('sheets', 5); u.part('root', (k) => { const nx = 2, nz = 4, w = (x1 - x0) / nx, d = (z1 - z0) / nz; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = x0 + (i + .5) * w, z = z0 + (j + .5) * d; k.box('ply', x, .001, z, w - .006, .006, d - .006, { ry: (k.rand() - .5) * .006, color: j % 2 ? '#a98a64' : '#b1936c', cast: false, skip: '-y' }); } for (let j = 1; j < nz; j++) k.box('plastic', (x0 + x1) / 2, .0072, z0 + j * d, x1 - x0, .0008, .06, { color: '#2c6fb3', cast: false }); k.box('plastic', (x0 + x1) / 2, .0074, (z0 + z1) / 2, .06, .0008, z1 - z0, { color: '#2c6fb3', cast: false }); k.sign({ text: 'LIFT LANE   SHEETS ONLY', fg: '#fff', bg: '#c8102e', px: 260 }, x0 + .09, .0092, (z0 + z1) / 2, 1.5, .13, { ry: -Math.PI / 2, rx: -Math.PI / 2 }); }); return u;
+}
 
 // The next trapeze for the prefabricated racks: one end has its nut, the other hangs in tie wire. Origin = the end that needs the nut
 function buildTrapeze(rig) {

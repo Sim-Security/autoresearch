@@ -104,7 +104,7 @@ export default {
     sim.pour14 = createPour(sim);
     sim.zones.define({ id: 'l6-deck', name: 'Level 6 deck', lazy: false, chunk: ONE, build(k, s) { k.bucket = 'shell'; deck(k); guards(k); blockouts(k); core(k); westColumns(k); shellColliders(k, s); } });
     sim.zones.define({
-      id: 'l6', name: 'Level 6', blurb: 'Forms, rebar and the climbing core', lazy: true, chunk: ONE, nearDistance: 45, ambience: 'rooftop', light: { exposure: 1, hemi: 1, sun: 1 },
+      id: 'l6', name: 'Level 6', blurb: 'Forms, rebar and the climbing core', lazy: true, chunk: ONE, nearDistance: 45, openTop: true, ambience: 'rooftop', light: { exposure: 1, hemi: 1, sun: 1 },
       // the deck is 300 mm below the slab, inside the Level 5 box too: the smaller volume wins, so this stays a hair smaller than a standard level
       bounds: { min: [-.5, D - .05, -.5], max: [54.5, D + 4.4, 36.5] },
       build(k, s) { this.extra = []; build(k, s, this); },

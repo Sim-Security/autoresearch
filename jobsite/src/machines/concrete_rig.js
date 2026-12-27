@@ -1,15 +1,15 @@
 // The moving equipment of the pour: one boom pump and three ready-mix trucks, placed anywhere on the ground, plus falling concrete and wash water.
-// rig.setStage('tuesday' | 'pour') moves everything between today's parking spot in the east yard and Thursday's set-up on the south road.
+// rig.setStage('tuesday' | 'pour') moves everything between today's parking spot beside gate A and Thursday's set-up on the south road.
 import * as THREE from '../../vendor/three.js';
 import { SITE, GRADE } from '../config.js';
 import { BOOM, FOLDED, MIXER, COL, Line, Lumps, pumpChassis, pumpTurret, boomSection, pumpLegs, mixerBody, mixerDrum, mixerChute, solveBoom, clamp, lerp, ease } from './concrete_mesh.js';
 
 const { PI, sin, cos, min, max, abs, hypot, atan2, sqrt } = Math, G = GRADE, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
-export const PARKED = { x: 62.7, z: 34.6, yaw: PI };                                    // Tuesday: beside the walkway, nose to the west
+export const PARKED = { x: -28.3, z: 67.3, yaw: PI };                                   // Tuesday: concrete corner west of gate A, backed in, nose to the west
 export const SETUP = { x: SITE.pump.x, z: SITE.pump.z, yaw: 0 };                        // Thursday: on the closed south road, hopper to the west
-export const WASHBIN = [76.2, 34.6];
+export const WASHER = [-22, 62.9, PI], WASHBIN = [-17.15, 62.9];
 // [x, z, yaw, long chute, chute swing, drum speed rad/s (minus = discharge)]
-const TRUCKS = { tuesday: [[80.0, 34.6, 0, 1, 0, .5], null, null], pour: [[25.7, 42.5, PI + .015, 0, 0, -1.5], [25.7, 45.25, PI + .13, 0, -.1, .55], [-6.5, 60, PI / 2, 0, 0, .55]] };
+const TRUCKS = { tuesday: [[...WASHER, 1, 0, .5], null, null], pour: [[25.7, 42.5, PI + .015, 0, 0, -1.5], [25.7, 45.25, PI + .13, 0, -.1, .55], [-6.5, 60, PI / 2, 0, 0, .55]] };
 
 export function createRig(sim) {
   const root = new THREE.Group(); root.name = 'concrete'; sim.scene.add(root);
@@ -60,7 +60,7 @@ export function createRig(sim) {
       stage = name; TRUCKS[name].forEach((d, i) => setTruck(i, d)); if (name === 'tuesday') { place(PARKED, false); P.r = FOLDED.slice(); P.yaw = PI; strapHose(); } else { place(SETUP, true); P.r = FOLDED.slice(); P.yaw = PI; P.dirty = true; } api.feeding = 0; drawTrucks(0);
     },
     update(dt) {
-      clock += dt; const c = sim.camera.position, near = stage === 'tuesday' ? hypot(c.x - 71, c.z - 35) : 0; far = near > 150; root.visible = !far; if (far) return; drawTrucks(dt); if (P.dirty) pose();
+      clock += dt; const c = sim.camera.position, near = stage === 'tuesday' ? hypot(c.x + 22, c.z - 65) : 0; far = near > 150; root.visible = !far; if (far) return; drawTrucks(dt); if (P.dirty) pose();
       if (stage === 'tuesday' && near < 70) { const w = (sin(clock * .23) > -.55); api.wet = w; if (w) chuteFlow(trucks[0], trucks[0].chute.y - G - .45, water, .75); } else if (stage === 'pour' && api.feeding >= 0) chuteFlow(trucks[api.feeding], trucks[api.feeding].chute.y - G - 1.55, mud); water.flush();
     },
   };

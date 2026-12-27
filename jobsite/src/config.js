@@ -81,8 +81,8 @@ export const TRADES = {
   'labour': 'Site labour', 'gc': 'General contractor', 'commissioning': 'Commissioning', 'consultant': 'Architect / engineer', 'owner': 'Owner / hospital',
 };
 export const QUALITY = {
-  low: { dpr: 1.0, shadow: 1024, shadowEvery: 6, pointLights: 2, far: 260, aniso: 2, tex: 256, npcFar: 35 },
-  medium: { dpr: 1.5, shadow: 1536, shadowEvery: 3, pointLights: 3, far: 380, aniso: 4, tex: 512, npcFar: 55 },
-  high: { dpr: 2.0, shadow: 2048, shadowEvery: 2, pointLights: 4, far: 520, aniso: 8, tex: 512, npcFar: 90 },
+  low: { dpr: 1.0, shadow: 1024, shadowEvery: 6, pointLights: 2, far: 260, aniso: 2, tex: 256, npcFar: 35, near: .6, floors: 1, view: .6 },
+  medium: { dpr: 1.5, shadow: 1536, shadowEvery: 3, pointLights: 3, far: 380, aniso: 4, tex: 512, npcFar: 55, near: .85, floors: 2, view: .85 },
+  high: { dpr: 2.0, shadow: 2048, shadowEvery: 2, pointLights: 4, far: 520, aniso: 8, tex: 512, npcFar: 90, near: 1.1, floors: 4, view: 1.4 },
 };
 export const inRect = (r, x, z, pad = 0) => x >= r[0] - pad && x <= r[2] + pad && z >= r[1] - pad && z <= r[3] + pad;
