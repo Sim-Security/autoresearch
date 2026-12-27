@@ -10,7 +10,7 @@ const VARIANTS = [
 ];
 const DYN = ['cone', 'drum', 'barricade', 'propane-bottle', 'stepladder', 'wheelbarrow', 'broom', 'shovel', 'bucket', 'tool-bag', 'hardhat', 'radio'];
 export default async ({ sim, step, shot, log, page }) => {
-  const env = process.env, ok = (name, c, v = '') => { log((c ? 'PASS ' : 'FAIL ') + name, typeof v === 'string' ? v : JSON.stringify(v)); if (!c) process.exitCode = 1; return c; };
+  const env = process.env, ok = (name, c, v = '') => { log((c ? 'PASS ' : 'FAIL ') + name, typeof v === 'string' ? v : JSON.stringify(v)); if (!c) failed.push(name); return c; }, failed = [];
   const catalogue = (await import('../src/world/props_site.js')).NAMES; const list = env.VAR ? VARIANTS : (env.PROPS ? env.PROPS.split(',') : catalogue).map((n) => [n, {}, '']);
   // lay everything out in rows on a slab, each with a floor label
   const info = await sim(({ list }) => {
@@ -31,15 +31,16 @@ export default async ({ sim, step, shot, log, page }) => {
   const [gc, gr] = (env.GRID || '4x3').split('x').map(Number); for (let n = 0, g = 0; n < info.out.length; n += gc * gr, g++) {
     await sim(({ items, first, gc, gr, back }) => {
       const S = window.__sim, T = S.THREE, R = S.renderer, sun = S.engine.sun, size = R.getSize(new T.Vector2()), w = size.x / gc, h = size.y / gr, cam = new T.PerspectiveCamera(30, w / h, .02, 200), keep = { p: sun.position.clone(), t: sun.target.position.clone(), b: sun.shadow.normalBias }; S.step(1); R.setScissorTest(true);
-      items.forEach((i, q) => { S.sheet.forEach((m, j) => { m.visible = j === first + q; }); const lo = Math.max(-.1, i.min[1]), W = i.max[0] - i.min[0], H = i.max[1] - lo, Z = i.max[2] - i.min[2], c = new T.Vector3(i.x + (i.max[0] + i.min[0]) / 2, (i.max[1] + lo) / 2, i.z + (i.max[2] + i.min[2]) / 2), rad = .5 * Math.hypot(W, H, Z), dir = back ? new T.Vector3(-.62, .42, -.8) : new T.Vector3(.5, .42, .9); dir.normalize(); const fit = Math.max(rad * .82, .5 * H, .5 * W / (w / h)) / Math.tan(15 * Math.PI / 180) + Z * .22; cam.position.copy(c).addScaledVector(dir, fit); cam.lookAt(c); cam.updateMatrixWorld();
+      items.forEach((i, q) => { S.sheet.forEach((m, j) => { m.visible = j === first + q; }); const lo = Math.max(-.1, i.min[1]), W = i.max[0] - i.min[0], H = i.max[1] - lo, Z = i.max[2] - i.min[2], c = new T.Vector3(i.x + (i.max[0] + i.min[0]) / 2, (i.max[1] + lo) / 2, i.z + (i.max[2] + i.min[2]) / 2), rad = .5 * Math.hypot(W, H, Z), dir = back ? new T.Vector3(-.62, .42, -.8) : new T.Vector3(.5, .42, .9); dir.normalize(); cam.position.copy(c).addScaledVector(dir, 10); cam.lookAt(c); cam.updateMatrixWorld(); const inv = cam.matrixWorldInverse.copy(cam.matrixWorld).invert(), tan = Math.tan(15 * Math.PI / 180); let fit = .3; for (const X of [i.min[0], i.max[0]]) for (const Y of [lo, i.max[1]]) for (const D of [i.min[2], i.max[2]]) { const p = new T.Vector3(i.x + X, Y, i.z + D).applyMatrix4(inv), near = p.z + 10; fit = Math.max(fit, near + Math.max(Math.abs(p.y), Math.abs(p.x) / (w / h)) / tan * 1.1); } cam.position.copy(c).addScaledVector(dir, fit); cam.lookAt(c); cam.updateMatrixWorld();
         const s = sun.shadow.camera; Object.assign(s, { left: -rad * 1.5, right: rad * 1.5, top: rad * 1.5, bottom: -rad * 1.5 }); s.updateProjectionMatrix(); sun.shadow.normalBias = .004 + rad * .004; sun.target.position.copy(c); sun.position.copy(c).add(back ? new T.Vector3(-30, 78, -50) : new T.Vector3(42, 78, 50)); sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); R.shadowMap.needsUpdate = true; const x = (q % gc) * w, y = size.y - (Math.floor(q / gc) + 1) * h; R.setViewport(x, y, w - 2, h - 2); R.setScissor(x, y, w - 2, h - 2); R.render(S.scene, cam); });
       S.sheet.forEach((m) => { m.visible = true; }); R.setScissorTest(false); R.setViewport(0, 0, size.x, size.y); Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = keep.b; sun.position.copy(keep.p); sun.target.position.copy(keep.t);
     }, { items: info.out.slice(n, n + gc * gr), first: n, gc, gr, back: !!env.TURN }); log('  ' + info.out.slice(n, n + gc * gr).map((i) => i.name).join(', ')); await shot(`${env.TURN ? 'back' : 'grid'}-${env.VAR ? 'var-' : ''}${String(g).padStart(2, '0')}`);
   }
   // drop every loose prop from a height and check it comes to rest on the floor instead of sinking, exploding or sliding for ever
-  if (env.DROP !== '0' && !env.PROPS && !env.VAR) {
+  if (env.DROP !== '0' && !env.PROPS && !env.VAR && !env.TURN) {
     await sim((names) => { const S = window.__sim; S.dropped = names.map((n, i) => S.props.spawn(n, 22 + (i % 4) * 1.8, .9, 3 + Math.floor(i / 4) * 2.2, { ry: i, rz: .35, sleep: false })); }, DYN); await step(420);
     const r = await sim(() => window.__sim.dropped.map((d) => { const v = d.body.linvel(), p = d.pos(); return { n: d.name, y: +p.y.toFixed(2), v: +Math.hypot(v.x, v.y, v.z).toFixed(3), carry: !!d.def.carry }; })); ok('loose props settle on the floor', r.every((d) => d.y > 0 && d.y < 1.2 && d.v < .25), r); await look([24.7, 3.4, 13.5], [24.7, .3, 5]); await shot('dropped');
     const S2 = await sim(() => { const S = window.__sim, l = S.player.ladders; return l.map((q) => ({ x: +q.x.toFixed(2), z: +q.z.toFixed(2), y0: q.y0, y1: q.y1, ry: +q.ry.toFixed(2) })); }); ok('scaffolds registered a climb line', S2.length >= 2, S2);
   }
+  if (failed.length) throw new Error('failed: ' + failed.join(', '));
 };

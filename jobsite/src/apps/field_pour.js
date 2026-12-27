@@ -27,7 +27,7 @@ export const HOLD_POINTS = [
 const CURE = ['Curing compound right after final trowel, then insulated blankets overnight', 'Flood it with a garden hose and leave it', 'Nothing until Friday, the crew will be tired'];
 const VIBE = { need: 2 };
 const EVENTS = [
-  { at: 4, who: 'lab', role: 'Testing technician, at the hopper', kids: 'ticket1', text: '"Truck 4. Slump is 190. Spec is 120, plus or minus 30."', options: [
+  { at: 4, who: 'lab', role: 'At the hopper', kids: 'ticket1', text: '"Truck 4. Slump is 190. Spec is 120, plus or minus 30."', options: [
     { t: 'Pump it. Wet concrete places faster.', s: 0, re: 'It goes in at grid 5/D. The seven-day break comes back low and Wes Bright asks for cores.', why: 'Extra slump usually means extra water, and extra water means less strength and more cracking. You had the proof in a cone.', fx: { quality: -3 } },
     { t: 'Hold the truck and test a second sample. If that is also out, send it back and write the ticket number down.', s: 1, reject: true, re: 'Second sample: 185. Truck 4 goes home. The plant fixes the water on the next batch.', why: 'One check test is fair, because samples go wrong. Two failures is a rejection. 150 is the top of the range.', fx: { quality: 2 } },
     { t: 'Reject it on the spot and call the plant manager.', s: .5, reject: true, re: 'Right truck, but the driver argues for six minutes that the sample was bad.', why: 'Correct result. A quick check test first ends the argument and usually saves time.' }] },

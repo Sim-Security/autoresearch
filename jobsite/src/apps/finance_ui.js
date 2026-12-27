@@ -15,8 +15,10 @@ const watchSize = (el, fn) => new ResizeObserver(() => requestAnimationFrame(() 
 // A chart redraws itself whenever its box changes width, so text never scales below its real pixel size.
 export function chart(height, draw, label) {
   const box = h('div', { class: 'chart', role: 'img', 'aria-label': label || 'Chart' });
-  const paint = () => { const w = Math.round(box.clientWidth); if (!w) return; box.w = w; const H = typeof height === 'function' ? height(w) : height; const g = s('svg', { width: w, height: H, viewBox: `0 0 ${w} ${H}` }); draw(g, w, H); box.replaceChildren(g); };
-  watchSize(box, () => { if (Math.round(box.clientWidth) !== box.w) paint(); }); box.redraw = paint; return box;
+  const tall = (w) => (typeof height === 'function' ? height(w) : height);
+  box.style.minHeight = tall(320) + 'px'; // hold the space so nothing below jumps when the chart arrives
+  const paint = () => { const w = Math.round(box.clientWidth); if (!w) return; box.w = w; const H = tall(w); box.style.minHeight = H + 'px'; const g = s('svg', { width: w, height: H, viewBox: `0 0 ${w} ${H}` }); draw(g, w, H); box.replaceChildren(g); };
+  watchSize(box, () => { if (Math.round(box.clientWidth) !== box.w) paint(); }); box.redraw = paint; queueMicrotask(() => { if (!box.w) paint(); }); return box;
 }
 export const text = (x, y, str, cls = '', anchor = 'start') => s('text', { x, y, class: cls, 'text-anchor': anchor }, str);
 export const pathOf = (pts) => pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
@@ -90,7 +92,7 @@ const CSS = `
 & .lead{font-size:17px;line-height:1.45}& .dim{color:var(--ink-2);font-size:14px;line-height:1.4}
 & .tb{background:var(--paper);border:2px solid var(--ink)}& .tb-title{padding:12px 14px}& .tb-title p{color:var(--ink-2);margin-top:4px;font-size:15px}
 & .tb-cells{margin:0;display:grid;grid-template-columns:repeat(2,1fr);border-top:2px solid var(--ink);gap:1px;background:var(--ink)}& .tb-cells>div{background:var(--paper);padding:7px 12px 8px}& .tb-cells dt{font-size:13px;color:var(--ink-2)}& .tb-cells dd{margin:0;font:700 24px/1.1 var(--head)}& .tb-cells .bad dd{color:var(--red)}& .tb-cells .hl{background:var(--hl)}& .tb-cells .hl dt{color:var(--ink)}
-& .two{display:grid;gap:14px;align-items:start}& .two>div{display:grid;gap:12px;align-content:start}
+& .two{display:grid;gap:14px;align-items:start}& .two>div{display:grid;gap:12px;align-content:start}& .two>.rows{gap:0}
 @media(min-width:700px){& .run .two>.ref{position:sticky;top:10px}& .two{grid-template-columns:1fr 1fr;gap:18px}& .two.wide-l{grid-template-columns:3fr 2fr}& .tb-cells{grid-template-columns:repeat(4,1fr)}}
 & .tasks{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}& .tasks li{border-bottom:1px solid var(--line)}& .tasks button{width:100%;text-align:left;display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;padding:11px 2px;min-height:56px}& .tasks .n{font:700 24px/1 var(--head)}& .tasks b{display:block;font-size:17px;line-height:1.2}& .tasks small{display:block;color:var(--ink-2);font-size:14px;line-height:1.35;margin-top:2px}& .tasks .sc{font:700 22px/1 var(--head);display:flex;align-items:center;gap:4px}& .tasks .sc.ok{color:var(--green)}
 & .seg{display:inline-flex;justify-self:start;border:2px solid var(--ink);background:var(--paper)}& .seg button{padding:6px 12px;min-height:44px;font-weight:600;font-size:15px}& .seg button+button{border-left:1px solid var(--ink)}& .seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}

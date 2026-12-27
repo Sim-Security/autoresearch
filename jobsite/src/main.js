@@ -44,19 +44,20 @@ async function start() {
   sim.zones.update(0); progress(.97, 'Toolbox talk');
   if (sim.modules.has('title') && !params.get('skip')) sim.bus.emit('boot:title'); else { sim.input.setMode('walk'); sim.bus.emit('boot:play'); }
   let last = performance.now(), held = 0;
-  function tick(now, forced) {
+  function tick(now, forced, quiet, drawDt) {
     const raw = Math.min(100, now - last); last = now; const dt = Math.min(.05, raw / 1000); sim.elapsed += dt;
     const covered = sim.ui.openApp && !document.body.classList.contains('see-through');
     try {
       if (!sim.time.paused && !sim.ui.blocking) sim.time.minutes += dt * sim.time.scale * .5; // 1 real second = 0.5 site minutes
       if (!sim.ui.blocking) { sim.player.update(dt); sim.physics.step(dt, (h) => { for (const [id, m] of live) if (m.fixed) { try { m.fixed(h, sim); } catch (e) { sim.fault('fixed ' + id, e); m.fixed = null; } } sim.player.fixed(h); }); sim.player.syncCamera(sim.physics.alpha, dt); sim.interact.update(dt); sim.zones.update(dt); }
       for (const [id, m] of live) if (m.update) { try { m.update(dt, sim); } catch (e) { sim.fault('update ' + id, e); m.faults = (m.faults || 0) + 1; if (m.faults > 5) m.update = null; } }
-      sim.ui.update(dt); sim.input.endFrame(); if (!covered || forced) sim.engine.render(dt); if (!forced) sim.engine.govern(raw);
+      sim.ui.update(dt); sim.input.endFrame(); if (quiet) { sim.scene.updateMatrixWorld(); sim.camera.updateMatrixWorld(); } else if (!covered || forced) sim.engine.render(drawDt || dt); if (!forced && !quiet) sim.engine.govern(raw);
     } catch (e) { sim.fault('frame', e); }
   }
   const loop = (t) => { if (!sim.frozen) tick(t); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   // test hooks (used by tools/)
-  sim.step = (frames = 1, dt = 1 / 60) => { for (let i = 0; i < frames; i++) { last = performance.now() - dt * 1000; tick(last + dt * 1000, i === frames - 1); } }; sim.goto = (x, y, z, yaw = 0, pitch = 0) => { sim.player.teleport(x, y, z, yaw * Math.PI / 180, pitch * Math.PI / 180); sim.zones.update(0); };
+  sim.step = (frames = 1, dt = 1 / 60) => { for (let i = 0; i < frames; i++) { const end = i === frames - 1; last = performance.now() - dt * 1000; tick(last + dt * 1000, end, !end, Math.min(3, dt * frames)); } };
+  sim.goto = (x, y, z, yaw = 0, pitch = 0) => { sim.player.teleport(x, y, z, yaw * Math.PI / 180, pitch * Math.PI / 180); sim.zones.update(0); };
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); sim.state.flush(); sim.ui.modal({ title: 'Graphics paused', body: 'Your phone reclaimed graphics memory. Your progress is saved.', dismiss: false, actions: [{ label: 'Reload the site', kind: 'primary', onClick: () => location.reload() }] }); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) sim.state.flush(); else last = performance.now(); });
   progress(1); sim.ready = true; boot?.classList.add('out'); setTimeout(() => boot?.remove(), 600); sim.bus.emit('boot:ready');

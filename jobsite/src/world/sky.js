@@ -1,6 +1,7 @@
 // Sky, sun, time of day and weather.
 //   sim.weather  what the sky is doing: kind, wind, temperature, wetness, forecast (see createWeather)
-//   sim.sky      sun position and how dark it is (elevation, azimuth, day, night)
+//   sim.sky      elevation and azimuth of the sun in degrees, day 0..1, night 0..1, lightsOn (also bus event 'sky:lights' {on}), indoor 0..1
+//                (how roofed-over the camera is), setTime(minutes), sunAt(minutes), uniforms (the live sky colours, for glass that reflects them)
 // Lighting is written to engine.sunDir, engine.sun.color, engine.hemi and engine.base; the engine multiplies base by zone.light.
 // Sky colours are display colours (sRGB, not tone mapped) because three.js applies fog after tone mapping: that is what lets
 // the horizon, the haze on distant buildings and scene.fog be exactly the same colour.
@@ -17,7 +18,7 @@ const put = (u, a, k = 1) => { u.x = a[0] * k; u.y = a[1] * k; u.z = a[2] * k; }
 
 // ---- sun ---------------------------------------------------------------------------------------------------------------
 // Early October at 50 degrees north, clock time: up about 06:30, highest (36 degrees) at 12:12, down about 17:55, dark by 18:30.
-const LAT = 50 * DEG, DECL = -4 * DEG, SOLAR_NOON = 732, LIGHT_MIN = 5.5 * DEG;
+const LAT = 50 * DEG, DECL = -4 * DEG, SOLAR_NOON = 732, LIGHT_MIN = 8 * DEG;
 export function sunAt(minutes, out = { x: 0, y: 0, z: 0 }) {
   const H = (minutes - SOLAR_NOON) / 4 * DEG;
   out.x = -Math.cos(DECL) * Math.sin(H);
@@ -33,9 +34,9 @@ const LOOK = [
   [-9, '#0f1c38', '#2c3448', '#3a1c0c', '#b4c5e8', .60, '#92a4cc', '#5f5f64', 1.22, 1.38, '#3d4660', '#161d2e'],
   [-5, '#1d345f', '#625d72', '#8a4018', '#b8c4e0', .22, '#9dadd2', '#6a666a', 1.38, 1.30, '#8f6e76', '#2f3953'],
   [-1.5, '#34588f', '#a98a8c', '#c25a26', '#ff8038', .45, '#a8b6d5', '#7d736c', 1.28, 1.2, '#e79a78', '#6a6480'],
-  [2, '#4272ab', '#cba692', '#c4682a', '#ff9446', 1.85, '#b6c5e0', '#92847a', 1.42, 1.14, '#ffc391', '#927f92'],
-  [5, '#4679b6', '#cfbca8', '#b06c2c', '#ffad62', 2.75, '#bfcde6', '#9c8c7a', 1.55, 1.12, '#ffdcb4', '#a493a0'],
-  [12, '#4782c6', '#d0d5d3', '#5a4020', '#ffd9a4', 2.95, '#c3d5ee', '#9a8d7c', 1.36, 1.03, '#fff3e0', '#a7b0c0'],
+  [2, '#4272ab', '#cba692', '#c4682a', '#ff9a4c', 2.4, '#bcc8e0', '#978a7e', 1.46, 1.22, '#ffc391', '#927f92'],
+  [5, '#4679b6', '#cfbca8', '#b06c2c', '#ffb068', 3.3, '#c6d0e4', '#a29280', 1.60, 1.22, '#ffdcb4', '#a493a0'],
+  [12, '#4782c6', '#d0d5d3', '#5a4020', '#ffd9a4', 3.15, '#c3d5ee', '#9a8d7c', 1.38, 1.06, '#fff3e0', '#a7b0c0'],
   [24, '#3f7dc8', '#c5d6e3', '#2a2014', '#ffeed4', 3.0, '#cbddf3', '#9a8f80', 1.24, 1, '#ffffff', '#a6b5c8'],
   [40, '#3a77c4', '#bdd2e5', '#1a150c', '#fff4e2', 3.05, '#cfe3f5', '#9c9182', 1.24, 1, '#ffffff', '#a4b4c8'],
 ].map((r) => r.flatMap((v) => (typeof v === 'string' ? hex(v) : v)));
@@ -47,7 +48,7 @@ const L = { zen: 1, hor: 4, glow: 7, sun: 10, sunI: 13, sky: 14, ground: 17, hem
 // haze start (m) and full haze (share of draw distance), rain or snow amount, snow 0/1, wind and gust km/h at 10 m, temperature offset
 const KIND = {
   clear: { label: 'Clear', cover: .30, soft: .20, cirrus: .45, grey: 0, sun: 1, hemi: 1, near: 60, far: 1.1, precip: 0, snow: 0, wind: 9, gust: 17, dT: 0, hor: '#c5d6e3', zen: '#4a80c0', lit: '#ffffff', dark: '#a6b5c8' },
-  cloud: { label: 'Overcast', cover: .86, soft: .42, cirrus: 0, grey: .86, sun: .20, hemi: 1.12, near: 45, far: 1.0, precip: 0, snow: 0, wind: 14, gust: 25, dT: -2, hor: '#bfc6ca', zen: '#8f9ba5', lit: '#d3d8db', dark: '#8d979f' },
+  cloud: { label: 'Overcast', cover: .95, soft: .46, cirrus: 0, grey: .94, sun: .20, hemi: 1.12, near: 45, far: 1.0, precip: 0, snow: 0, wind: 14, gust: 25, dT: -2, hor: '#bfc6ca', zen: '#8f9ba5', lit: '#d3d8db', dark: '#8d979f' },
   wind: { label: 'Windy', cover: .52, soft: .16, cirrus: .8, grey: .14, sun: .96, hemi: 1, near: 50, far: 1.05, precip: 0, snow: 0, wind: 29, gust: 46, dT: -2, hor: '#cbd2d3', zen: '#5b86ba', lit: '#ffffff', dark: '#93a2b4' },
   rain: { label: 'Rain', cover: 1, soft: .55, cirrus: 0, grey: 1, sun: .05, hemi: .98, near: 10, far: .70, precip: .85, snow: 0, wind: 21, gust: 34, dT: -4, hor: '#a3abb0', zen: '#7c868e', lit: '#a2aab0', dark: '#78828a' },
   snow: { label: 'Snow', cover: 1, soft: .6, cirrus: 0, grey: 1, sun: .07, hemi: 1.22, near: 5, far: .52, precip: .8, snow: 1, wind: 13, gust: 24, dT: -7, hor: '#cacfd3', zen: '#b0b7bd', lit: '#cbd0d4', dark: '#b1b8be' },
@@ -187,18 +188,18 @@ float siteNoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f *= f * ( 3. -
 	vec2 ea = min( sp.xz - siteBox.xy, siteBox.zw - sp.xz ), eb = min( sp.xz - siteRoom.xy, siteRoom.zw - sp.xz ); float edge = min( ea.x, ea.y );
 	siteDeep = sp.y > ${(LEVELS.l6.y - .1).toFixed(2)} || edge < 0. ? 0. : sp.y < -.2 ? 1. : .3 + .7 * smoothstep( 0., 8., edge );
 	if ( min( eb.x, eb.y ) > 0. && sp.y > ${(TR.floor - .1).toFixed(2)} && sp.y < ${(TR.floor + TR.h).toFixed(2)} ) siteDeep = 1.;
+	#ifndef SITE_OWN_WET
 	if ( siteDeep == 0. && siteWet.x + siteWet.y > .01 ) {
 		float up = clamp( dot( nonPerturbedNormal, viewMatrix[ 1 ].xyz ), 0., 1. ), wet = siteWet.x * mix( .45, 1., up ), puddle = 0.;
 		float n = siteNoise( sp.xz * .42 ) * .62 + siteNoise( sp.xz * 1.7 + 7. ) * .28 + siteNoise( sp.xz * 6.3 ) * .10;
-		#ifndef SITE_OWN_WET
-			puddle = siteWet.x * smoothstep( .60, .70, n ) * smoothstep( .985, .998, up ) * ( 1. - siteWet.y ) * ( 1. - smoothstep( 30., 80., vViewPosition.z ) );
-			diffuseColor.rgb *= mix( 1., .66, wet ) * mix( 1., .72, puddle );
-			${std ? 'roughnessFactor = mix( mix( roughnessFactor, roughnessFactor * .45, wet ), .06, puddle ); normal = normalize( mix( normal, nonPerturbedNormal, puddle ) );' : ''}
-		#endif
+		puddle = siteWet.x * smoothstep( .60, .70, n ) * smoothstep( .985, .998, up ) * ( 1. - siteWet.y ) * ( 1. - smoothstep( 30., 80., vViewPosition.z ) );
+		diffuseColor.rgb *= mix( 1., .66, wet ) * mix( 1., .72, puddle );
+		${std ? 'roughnessFactor = mix( mix( roughnessFactor, roughnessFactor * .45, wet ), .06, puddle ); normal = normalize( mix( normal, nonPerturbedNormal, puddle ) );' : ''}
 		float white = clamp( siteWet.y * 1.7 - n * .8, 0., 1. ) * smoothstep( .55, .85, up );
 		diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .80, .83, .87 ), white );
 		${std ? 'roughnessFactor = mix( roughnessFactor, .9, white );' : ''}
 	}
+	#endif
 }
 `;
   C.lights_physical_fragment = weathering(true) + C.lights_physical_fragment; C.lights_lambert_fragment = weathering(false) + C.lights_lambert_fragment;
@@ -332,9 +333,10 @@ export default {
   id: 'sky',
   init(sim) {
     patchMaterials(); const { scene } = sim, weather = sim.weather = createWeather(sim);
-    sim.sky = { elevation: 0, azimuth: 0, day: 1, night: 0, indoor: 0, sunAt, setTime(minutes) { sim.time.minutes = minutes; }, get haze() { return scene.fog.far; } };
+    sim.sky = { elevation: 0, azimuth: 0, day: 1, night: 0, indoor: 0, lightsOn: false, sunAt, setTime(minutes) { sim.time.minutes = minutes; }, get haze() { return scene.fog.far; } };
     const noise = cloudTexture(sim.rng('clouds')), tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-    u = { uHor: { value: vec() }, uZen: { value: vec() }, uGlow: { value: vec() }, uSun: { value: vec() }, uLit: { value: vec() }, uDark: { value: vec() }, uSunDir: { value: S.trueSun }, uMoonDir: { value: MOON }, uCloud: { value: vec() }, uDrift: { value: vec(.10, .76, .3, .1) }, uNight: { value: new THREE.Vector2() }, uNoise: { value: noise } };
+    u = { uHor: { value: vec() }, uZen: { value: vec() }, uGlow: { value: vec() }, uSun: { value: vec() }, uLit: { value: vec() }, uDark: { value: vec() }, uSunDir: { value: S.trueSun }, uMoonDir: { value: MOON }, uCloud: { value: vec() }, uDrift: { value: vec(.10, .76, .3, .1) }, uNight: { value: new THREE.Vector2() }, uNoise: { value: noise }, uFog: { value: vec() } };
+    sim.sky.uniforms = u;                    // facade.js reflects this sky in its glass: keep these names
     sky = new THREE.Mesh(tri, new THREE.ShaderMaterial({ uniforms: u, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, depthWrite: false, fog: false, toneMapped: false })); sky.name = 'sky'; sky.renderOrder = 1000;   // last of the opaque things, so hidden sky costs nothing
     // rain, snow, leaves
     roof = createRoofMap(sim); const n = COUNT.high, r = sim.rng('rain'), seed = new Float32Array(n * 4); for (let i = 0; i < seed.length; i++) seed[i] = r();
@@ -353,9 +355,8 @@ export default {
     };
     scene.onAfterRender = function (...a) { for (const k of LIVE) copy(site[k].value, OFF[k]); after?.apply(this, a); };
     sim.bus.on('player:teleport', () => { S.snap = 2; }); sim.bus.on('zone:built', (z) => { if (!z.exterior && !z.light) z.light = { ...DEFAULT_LIGHT }; roof.reset(); if (z.id !== 'terrain') return;
-      // the ground shader has its own mud and standing water: keep only our snow on it, and lend it the colour of the sky overhead for its puddles
-      for (const o of [z.detail, z.shell, ...(z.extra || [])]) o?.traverse((m) => { if (m.material?.name === 'ground' && !('SITE_OWN_WET' in m.material.defines)) { m.material.defines.SITE_OWN_WET = ''; m.material.needsUpdate = true; } });
-      import('./terrain.js').then((m) => { S.ground = m.sky?.uZenith ? m.sky : null; }).catch(() => {}); });
+      // the ground shader draws its own mud, puddles and snow from sim.weather, so ours stays off it
+      for (const o of [z.detail, z.shell, ...(z.extra || [])]) o?.traverse((m) => { if (m.material?.name === 'ground' && !('SITE_OWN_WET' in m.material.defines)) { m.material.defines.SITE_OWN_WET = ''; m.material.needsUpdate = true; } }); });
     const t = sim.params.get('time'), k = sim.params.get('weather'); if (t) { const [h, m] = t.split(':').map(Number); sim.time.minutes = h * 60 + (m || 0); } if (k) weather.set(k, { instant: true });      // ?time=17:30&weather=rain for testing
     this.update(0, sim);
   },
@@ -386,13 +387,15 @@ export default {
     hs.position.set(mix(engine.sunDir.x * .4, .24, inK), 1, mix(engine.sunDir.z * .4, .15, inK));                 // sky light leans a little to one side so the four walls of a room never read as one flat tone
     // haze. Indoors it starts further away: nobody should lose the end of a corridor
     const farMax = engine.quality.far; scene.fog.near = mix(P[W.near], Math.max(P[W.near], 34), inK); scene.fog.far = Math.min(farMax + 45, mix(P[W.far] * farMax, Math.max(P[W.far] * farMax, 130), inK));
+    const F = u.uFog.value; F.x = scene.fog.near; F.y = scene.fog.far; F.z = smooth(4, 40, F.x);
+    const dark = day < .62 || (grey > .9 && day < .8); if (dark !== sim.sky.lightsOn) { sim.sky.lightsOn = dark; sim.bus.emit('sky:lights', { on: dark }); }      // cue for light towers, headlights, windows
     const snapped = S.snap > 0; if (snapped) { const Z = sim.zones.active?.light || {}; sim.renderer.toneMappingExposure = B.exposure * (Z.exposure ?? 1); engine.hemi.intensity = B.hemi * (Z.hemi ?? 1); engine.sun.intensity = B.sun * (Z.sun ?? 1); S.snap--; }
     // what sky light outside and deep inside should be, relative to the one ambient light three.js applies to everything
     const zl = sim.zones.active, zh = zl?.light?.hemi ?? 1, now = Math.max(.05, engine.hemi.intensity), kOut = hOut * (!zl || zl.exterior ? zh : 1) / now, zi = zl && !zl.exterior ? zh : mix(1.5, .7, day); S.inside = snapped ? zi : S.inside + (zi - S.inside) * Math.min(1, dt * 2.5); const kIn = hIn * S.inside / now;
     live.siteOut.x = cOut.r / hs.color.r * kOut; live.siteOut.y = cOut.g / hs.color.g * kOut; live.siteOut.z = cOut.b / hs.color.b * kOut; live.siteIn.x = cIn.r / hs.color.r * kIn; live.siteIn.y = cIn.g / hs.color.g * kIn; live.siteIn.z = cIn.b / hs.color.b * kIn;
     engine.sun.shadow.intensity = mix(1, .5, night); engine.sun.shadow.radius = 2;
     // wet and snowy ground
-    const wet = live.siteWet; wet.x = w.autoWet ? w.wet : 0; wet.y = w.autoWet ? w.snowCover : 0; if (sim.terrain && w.autoWet) sim.terrain.wetness = mix(.28, 1, w.wet); if (S.ground) { const z = u.uZen.value; S.ground.uZenith.value.setRGB(z.x, z.y, z.z, THREE.SRGBColorSpace); }
+    const wet = live.siteWet; wet.x = w.autoWet ? w.wet : 0; wet.y = w.autoWet ? w.snowCover : 0;
     precipitation(sim, dt, day); halos(sim, night, inK); env.update(el, P);
   },
 };

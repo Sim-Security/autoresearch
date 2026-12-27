@@ -89,19 +89,20 @@ function loft(rings) {
 const PLANE = new THREE.PlaneGeometry(1, 1), HEX = new THREE.CircleGeometry(1, 6);
 // Rectangle on the local z = d plane facing +Z; x centre, y bottom
 export const patch = (k, mat, x, y, w, h, d, color) => k.geo(mat, PLANE, x, y + h / 2, d, { scale: [w, h, 1], uvU: w, uvV: h, color, cast: false });
-const JOINT = '#cfccc7', KICK = '#e2dfda', TIE = '#77746f', GROUT = '#dedbd5'; // tints multiply the concrete colour, so they stay close to white
+const JOINT = '#cfccc7', KICK = '#e2dfda'; // tints multiply the concrete colour, so they stay close to white
 
-// Marks left on a formed wall face: panel joints, lift joints, tie holes. Local +X along the wall, +Z out of it. skip = [[x0,y0,x1,y1]]
+// Lift joints on a formed wall face: the kicker at the floor and the pour joint under the slab. Panel joints, tie holes and bug holes are
+// already in the concreteRaw texture. Local +X along the wall, +Z out of it. skip = [[x0,y0,x1,y1]] openings
 function formedFace(k, x, y, z, ry, len, h, skip = [], o = {}) {
-  const clear = (u, v, r) => !skip.some(([a, b, c, d]) => u > a - r && u < c + r && v > b - r && v < d + r);
   k.at(x, y, z, ry, () => {
-    const col = (u, w, color) => { let y0 = 0; for (const s of skip.filter((s) => u > s[0] && u < s[2]).sort((a, b) => a[1] - b[1])) { if (s[1] > y0 + .05) patch(k, 'concreteRaw', u, y0, w, s[1] - y0, .002, color); y0 = s[3]; } if (h > y0 + .05) patch(k, 'concreteRaw', u, y0, w, h - y0, .002, color); };
     const row = (v, t, color) => { let x0 = 0; for (const s of skip.filter((s) => v > s[1] && v < s[3]).sort((a, b) => a[0] - b[0])) { if (s[0] > x0 + .05) patch(k, 'concreteRaw', (x0 + s[0]) / 2, v, s[0] - x0, t, .0025, color); x0 = s[2]; } if (len > x0 + .05) patch(k, 'concreteRaw', (x0 + len) / 2, v, len - x0, t, .0025, color); };
-    for (let u = 2.4; u < len - .3; u += 2.4) col(u, .014, JOINT);
-    row(2.44, .012, JOINT); row(.09, .02, KICK);   // panel joint, kicker joint
-    if (o.top !== false) row(h - .05, .03, JOINT); // pour joint under the slab
-    for (let u = .6; u < len - .25; u += 1.2) for (const v of [.5, 1.6, 2.9, 3.8]) if (v < h - .1 && clear(u, v, .06)) k.geo('concreteRaw', HEX, u, v, .003, { scale: .026, color: k.rand() < .18 ? GROUT : TIE, cast: false });
+    row(.09, .02, KICK); if (o.top !== false) row(h - .05, .03, JOINT);
   });
+}
+// Ragged flat patch for spalls, voids and stains. rx, ry = half size, rough = how uneven the outline is
+function blob(k, mat, x, y, rx, ry, d, color, rough = .3) {
+  const n = 24, P = [0, 0, 0], I = [], N = [0, 0, 1], U = [0, 0]; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, q = 1 - rough * k.rand(), sq = (v) => Math.sign(v) * Math.abs(v) ** .6; P.push(sq(Math.cos(a)) * rx * (1 - rough * k.rand()), sq(Math.sin(a)) * ry * (1 - (1 - q) * Math.min(1, rx / ry * 1.5)), 0); N.push(0, 0, 1); U.push(Math.cos(a) * rx, Math.sin(a) * ry); I.push(0, i + 1, (i + 1) % n + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); k.geo(mat, g, x, y, d, { cast: false, color });
 }
 // Spray stencil: heavy condensed letters with bridges cut through them and a little overspray
 export function stencil(k, text, x, y, z, w, h, o = {}) {
@@ -229,7 +230,7 @@ function levelDetail(k, id, sim) {
   const y = LEVELS[id].y, rough = ROUGH.has(id);
   for (const { x, z, tag } of columns()) {
     // kicker and pour joints around the shaft
-    for (const [v, t, d, color] of [[.075, .018, .303, KICK], [2.44, .012, .3025, JOINT], [3.54, .014, .3025, JOINT]]) for (let f = 0; f < 4; f++) k.at(x, y, z, f * Math.PI / 2, () => patch(k, 'concreteRaw', 0, v, COL - .04, t, d, color));
+    for (const [v, t, d, color] of [[.075, .018, .303, KICK], [3.54, .014, .3025, JOINT]]) for (let f = 0; f < 4; f++) k.at(x, y, z, f * Math.PI / 2, () => patch(k, 'concreteRaw', 0, v, COL - .04, t, d, color));
     if (rough) { stencil(k, tag, x, y + 2.05, z + .306, .4, .19, { px: 170 }); stencil(k, tag, x + .306, y + 2.05, z, .4, .19, { px: 170, ry: Math.PI / 2 }); }
   }
   soffitJoints(k, id); if (id === 'l4' || id === 'l5') slabEdge(k, id);
@@ -328,16 +329,19 @@ function stairDetail(k, r, west, name, id, y, rough) {
 }
 // Voids and loose aggregate where the vibrator never reached. z = the south face of the column.
 function honeycomb(k, x, y, z) {
-  const stone = new THREE.IcosahedronGeometry(1, 0), n = { cast: false };
-  for (const [u, v, r] of [[-.1, .3, .15], [.06, .22, .17], [.16, .42, .11], [-.02, .5, .1], [-.19, .14, .1]]) k.geo('concreteRaw', HEX, x + u, y + v, z + .004, { ...n, scale: [r, r * .8, 1], rz: u * 9, color: '#8f8b85' });
-  for (let i = 0; i < 74; i++) { const u = (k.rand() + k.rand() - 1) * .27, v = .1 + (k.rand() + k.rand()) * .26, s = .009 + k.rand() * .014; k.geo('concreteRaw', stone, x + u, y + v, z + .004, { ...n, scale: [s, s * .8, s * .7], rx: k.rand() * 3, ry: k.rand() * 3, color: ['#ffffff', '#efe6d8', '#cdc8bf', '#fff6e6'][i % 4] }); }
-  for (const u of [-.13, .09]) k.pipe('rebar', [x + u, y + .16, z + .001], [x + u + .01, y + .5, z + .001], .011, n);
-  for (let i = 0; i < 9; i++) { const s = .01 + k.rand() * .015; k.geo('concreteRaw', stone, x + (k.rand() - .5) * .5, y + s * .6, z + .04 + k.rand() * .12, { ...n, scale: s, color: '#f4ecdf' }); }
+  const stone = new THREE.IcosahedronGeometry(1, 0), n = { cast: false }, cu = -.02, cv = .33;
+  blob(k, 'concreteRaw', x + cu, y + cv, .27, .27, z + .003, '#e9e4dc', .22); blob(k, 'concreteRaw', x + cu, y + cv, .235, .235, z + .0045, '#8d8780', .35);
+  for (let i = 0; i < 150; i++) { const a = k.rand() * Math.PI * 2, q = Math.sqrt(k.rand()), u = cu + Math.cos(a) * q * .205, v = cv + Math.sin(a) * q * .205, s = .008 + k.rand() * k.rand() * .022; k.geo('concreteRaw', stone, x + u, y + v, z + .002, { ...n, scale: [s, s * .85, s * .6], rx: k.rand() * 3, ry: k.rand() * 3, rz: k.rand() * 3, color: ['#ffffff', '#efe8dc', '#d6d1c8', '#f6eee0', '#c4beb4'][i % 5] }); }
+  for (const u of [-.14, .08]) k.pipe('rebar', [x + u, y + .2, z + .002], [x + u + .008, y + .47, z + .002], .011, n);
+  for (let i = 0; i < 14; i++) { const s = .007 + k.rand() * .014; k.geo('concreteRaw', stone, x + (k.rand() - .5) * .5, y + s * .6, z + .03 + k.rand() * .16, { ...n, scale: s, color: '#f4ecdf' }); }
 }
 // Bars showing at the face with rust running down from them. x = the west face of the core.
 function lowCover(k, x, y, z) {
   const n = { cast: false }; k.at(x, y, z, -Math.PI / 2, () => {
-    for (const [u, v, w, h] of [[-.3, .95, .1, .75], [.0, 1.05, .09, .72], [.28, .98, .1, .55]]) { patch(k, 'concreteRaw', u, v, w, h, .0035, '#aaa49b'); patch(k, 'concreteRaw', u + .005, v - .62, w * .55, .66, .003, '#e0b48f'); patch(k, 'concreteRaw', u - .02, v - .3, w * .3, .32, .0045, '#c47f55'); k.pipe('rebar', [u, v + .03, .001], [u + .01, v + h - .03, .001], .011, { ...n, seg: 6 }); }
-    patch(k, 'concreteRaw', 0, 1.36, .76, .075, .004, '#aaa49b'); k.pipe('rebar', [-.36, 1.395, .004], [.36, 1.4, .004], .009, { ...n, seg: 6 });
+    for (const [u, v, h] of [[-.32, .98, .62], [-.02, 1.12, .5], [.29, 1.02, .42]]) {
+      for (let i = 0; i < 4; i++) { const w = .012 + k.rand() * .022, len = .3 + k.rand() * .55, c = u + (k.rand() - .5) * .07; k.quad('concreteRaw', [c - w * .3, v - len, .0028 + i * .0003], [c + w * .3, v - len, .0028 + i * .0003], [c + w, v + .06, .0028 + i * .0003], [c - w, v + .06, .0028 + i * .0003], { ...n, color: ['#e2b48c', '#cf9264', '#edcdaf', '#b9784c'][i] }); }
+      blob(k, 'concreteRaw', u, v + h / 2, .1, h / 2 + .08, .0045, '#d9d2c7', .4); blob(k, 'concreteRaw', u, v + h / 2, .062, h / 2 + .03, .0055, '#a89b8c', .3); k.pipe('rebar', [u - .004, v, .004], [u + .006, v + h, .003], .011, { ...n, seg: 6, color: '#ffc9a0' });
+    }
+    blob(k, 'concreteRaw', .13, 1.34, .26, .07, .005, '#c9c0b3', .4); k.pipe('rebar', [-.04, 1.34, .006], [.32, 1.345, .006], .009, { ...n, seg: 6, color: '#ffc9a0' });
   });
 }

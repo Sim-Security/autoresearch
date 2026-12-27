@@ -1,8 +1,11 @@
 // Shared parts for the Safety app: the step runner every task uses, form controls that get marked up like a
 // checked drawing, and unit formatting. Task modules receive one `kit` object from createKit().
 export function createKit(sim) {
-  const { h, icon } = sim.ui;
+  const { icon } = sim.ui;
   const us = sim.state.get('settings.region', 'ca') === 'us';
+  // Written copy carries both unit systems as [[200 mm|8 in]]; the region picks one when it is drawn.
+  const loc = (v) => typeof v === 'string' ? v.replace(/\[\[(.+?)\|(.+?)\]\]/g, (_, metric, imperial) => us ? imperial : metric) : Array.isArray(v) ? v.map(loc) : v;
+  const h = (tag, props, ...kids) => sim.ui.h(tag, props, ...kids.map(loc));
   const n0 = (v) => Math.round(v).toLocaleString('en-US');
   const units = {
     us,
@@ -13,7 +16,7 @@ export function createKit(sim) {
     temp: (c) => us ? `${Math.round(c * 9 / 5 + 32)}°F` : `${c}°C`,
   };
   const raw = (html, cls) => { const el = document.createElement('div'); if (cls) el.className = cls; el.innerHTML = html; return el; };
-  const svg = (w, hh, inner, o = {}) => { const el = raw(`<svg viewBox="0 0 ${w} ${hh}" class="sf-svg ${o.class || ''}" role="${o.role || 'img'}" aria-label="${o.label || 'Drawing'}" preserveAspectRatio="xMidYMid meet">${inner}</svg>`, 'sf-scene' + (o.wrap ? ' ' + o.wrap : '')); return el; };
+  const svg = (w, hh, inner, o = {}) => { const el = raw(loc(`<svg viewBox="0 0 ${w} ${hh}" class="sf-svg ${o.class || ''}" role="${o.role || 'img'}" aria-label="${o.label || 'Drawing'}" preserveAspectRatio="xMidYMid meet">${inner}</svg>`), 'sf-scene' + (o.wrap ? ' ' + o.wrap : '')); return el; };
   const mark = (good) => h('span', { class: 'sf-mark ' + (good ? 'good' : 'bad'), 'aria-label': good ? 'Right' : 'Wrong' }, icon(good ? 'check' : 'x', 22));
 
   // A block of form rows. items: [{id, t, sub?, ok, why, missed?}]. check() marks every row and returns {pts,max}.
@@ -104,7 +107,7 @@ export function createKit(sim) {
     ctx.ready = (ok, text) => { if (phase !== 'work') return; btn.disabled = !ok; hint.textContent = text ?? ''; };
     // result: {pts, max, title, note} -> prints the marker's note and turns the button into Next
     ctx.finish = (r) => {
-      if (phase !== 'work' || dead) return; phase = 'done'; clean(); ctx.log.push({ step: task.steps[i].title, pts: r.pts, max: r.max, note: r.line || r.title });
+      if (phase !== 'work' || dead) return; phase = 'done'; clean(); inner.classList.remove('pin'); ctx.log.push({ step: task.steps[i].title, pts: r.pts, max: r.max, note: r.line || r.title });
       ticks.children[i].className = r.pts >= r.max * .75 ? 'good' : r.pts >= r.max * .4 ? 'part' : 'bad';
       const k = r.pts >= r.max * .75 ? 'good' : 'bad'; const el = h('div', { class: 'sf-verdict ' + k }, h('div', { class: 'sf-verdict-h' }, mark(k === 'good'), h('h3', null, r.title)), (Array.isArray(r.note) ? r.note : [r.note]).filter(Boolean).map((t) => t.nodeType ? t : h('p', null, t)));
       const right = inner.classList.contains('has-scene') && inner.querySelector('.sf-right'); if (r.into) r.into.append(el); else (right || inner).prepend(el); btn.disabled = false; btn.className = 'btn btn-go sf-go'; btn.replaceChildren(i === task.steps.length - 1 ? 'See how it turned out' : 'Next'); btn.onclick = next; hint.textContent = '';
@@ -114,13 +117,14 @@ export function createKit(sim) {
       phase = 'work'; clean(); const f = task.steps[i]; headText.textContent = f.title; [...ticks.children].forEach((t, k) => t.setAttribute('aria-current', k === i ? 'step' : 'false'));
       btn.className = 'btn btn-primary sf-go'; btn.disabled = false; btn.style.display = ''; inner.replaceChildren(); main.scrollTop = 0; hint.textContent = '';
       cur = f.make(ctx); btn.replaceChildren(cur.cta || 'Check'); inner.append(...[h('div', { class: 'sf-lead' }, (Array.isArray(cur.lead) ? cur.lead : [cur.lead]).filter(Boolean).map((t) => t.nodeType ? t : h('p', null, t))), ...[].concat(cur.body)].filter(Boolean));
-      if (cur.scene) inner.classList.add('has-scene'); else inner.classList.remove('has-scene');
+      inner.classList.toggle('has-scene', !!cur.scene); inner.classList.toggle('pin', !!cur.pin);
+      const right = cur.scene && inner.querySelector('.sf-right'), lead = inner.querySelector('.sf-lead'); if (right && lead.childNodes.length) right.prepend(lead); // the drawing comes first, the words beside or below it
       btn.onclick = () => { if (phase !== 'work') return; const r = cur.check?.(); if (r) ctx.finish(r); }; cur.start?.();
     };
     const next = () => { i++; if (i >= task.steps.length) finish(); else enter(); };
     const finish = () => {
       phase = 'end'; clean(); const max = ctx.log.reduce((a, l) => a + l.max, 0), pts = ctx.log.reduce((a, l) => a + l.pts, 0); const score = Math.max(0, Math.min(100, Math.round(pts / max * 100))); const d = task.debrief(ctx, score);
-      headText.textContent = 'Debrief'; ticks.classList.add('sf-hide'); hint.textContent = ''; btn.className = 'btn btn-primary sf-go'; btn.replaceChildren('Back to today'); btn.onclick = () => onExit(); inner.classList.remove('has-scene'); main.scrollTop = 0;
+      headText.textContent = 'Debrief'; ticks.classList.add('sf-hide'); hint.textContent = ''; btn.className = 'btn btn-primary sf-go'; btn.replaceChildren('Back to today'); btn.onclick = () => onExit(); inner.classList.remove('has-scene', 'pin'); main.scrollTop = 0;
       inner.replaceChildren(sheet({ class: 'sf-debrief', tb: [['Document', task.doc], ['Marked by', task.marker || 'Ife Adeyemi, HSE'], ['Date', 'Tue 6 Oct 2026'], ['Score', `${score} of 100`]] },
         h('div', { class: 'sf-dhead' }, h('h2', null, d.head), stamp(d.stamp[0], d.stamp[1], `${score} of 100`)), h('p', { class: 'sf-story' }, d.story), d.extra || null,
         h('h3', null, 'How it was marked'), h('ul', { class: 'sf-marks' }, ctx.log.map((l) => h('li', null, mark(l.pts >= l.max * .75), h('span', null, h('b', null, l.step), h('small', null, l.note)), h('em', null, `${Math.round(l.pts / l.max * 100)}`)))),

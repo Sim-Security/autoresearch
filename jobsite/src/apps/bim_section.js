@@ -1,6 +1,6 @@
 // The cross-section drawing: a live 2D cut through the corridor, looking east. North is left, south is right.
 // Cut items are drawn solid in trade colour with an ink outline, insulation as a lighter ring, work beyond the cut in pale lines.
-import { SYSTEMS, FLOOR, SOFFIT, aff } from './bim_l4_model.js';
+import { SYSTEMS, FLOOR, SOFFIT } from './bim_l4_model.js';
 import { solids, points, bounds, isConnected, noiseKind, accessZones } from './bim_clash.js';
 const INK = '#15181a', RED = '#d92b1c', HL = '#ffe100';
 export const FONT = '600 13px Barlow, system-ui, sans-serif';
@@ -62,7 +62,7 @@ export function drawSection(g, o) {
   g.font = FONT; g.textBaseline = 'middle'; const level = (mm, name, y = py(FLOOR + mm / 1000)) => { if (y < 14 || y > H - (o.inset?.b || 0) - 4) return; g.strokeStyle = '#1d57cf'; g.lineWidth = 1; g.setLineDash([10, 4, 2, 4]); g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); g.setLineDash([]); tag(g, `${name} ${mm}`, 6, y, { color: '#1d57cf', align: 'left' }); };
   level(4200, 'Soffit'); level(2750, 'Ceiling'); if (py(FLOOR) < H) level(0, 'Floor');
   for (const d of o.dims || []) { const x0 = px(d.p[2]), y0 = py(d.p[1]), x1 = px(d.q[2]), y1 = py(d.q[1]); if (Math.hypot(x1 - x0, y1 - y0) < 3 && !d.bad) continue; g.strokeStyle = d.bad ? RED : '#1d57cf'; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); for (const [x, y] of [[x0, y0], [x1, y1]]) { g.beginPath(); g.moveTo(x - 4, y + 4); g.lineTo(x + 4, y - 4); g.stroke(); } tag(g, d.text, (x0 + x1) / 2 + 8, (y0 + y1) / 2, { color: d.bad ? RED : '#1d57cf', align: 'left' }); }
-  if (o.selected) selDims(g, all, o, quick, px, py);
+  o.under?.(px, py); if (o.selected) selDims(g, all, o, quick, px, py);
   if (o.labels !== false) labels(g, hits, o, W, H, py);
   g.restore(); return { hits, bad, px, py };
 }
@@ -77,10 +77,13 @@ export function tag(g, text, x, y, { color = INK, align = 'center', bg = '#fffff
 // Leader-line labels: big shapes carry their name inside, small ones are tagged in rows above the slab line or below the ceiling.
 function labels(g, hits, o, W, H, py) {
   const seen = new Set(), list = []; for (const h of hits.slice().reverse()) { if (!h.cut || seen.has(h.id)) continue; seen.add(h.id); if (h.bb[2] < 4 || h.bb[0] > W - 4 || h.bb[3] < 4 || h.bb[1] > H - 4) continue; list.push(h); }
-  g.font = FONT; const lo = (o.inset?.t || 0) + 11, hi = H - (o.inset?.b || 0) - 11, rowsB = [], rowsT = [], yb = Math.min(hi, py(FLOOR + 2.75) + 24), yt = Math.max(lo, py(SOFFIT) - 16); list.sort((a, b) => a.bb[0] - b.bb[0]);
+  // Three label bands: in the slab for high work, under the pipe layer for mid work, below the ceiling for low work
+  g.font = FONT; list.sort((a, b) => a.bb[0] - b.bb[0]); const lo = (o.inset?.l || 0) + 11, hi = H - (o.inset?.b || 0) - 11, mid = (y) => y > py(FLOOR + 3.7) && y < py(FLOOR + 2.95), rows = { top: [], mid: [], low: [] };
+  const small = (h) => h.bb[2] - h.bb[0] <= g.measureText(h.id).width + 18 || h.bb[3] - h.bb[1] <= 22, cyOf = (h) => (h.bb[1] + h.bb[3]) / 2; const base = { top: Math.max(lo, py(SOFFIT) - 16), mid: Math.max(0, ...list.filter((h) => small(h) && mid(cyOf(h)) && h.s.t !== 'l').map((h) => h.bb[3])) + 18, low: Math.min(hi, py(FLOOR + 2.75) + 24) };
   for (const h of list) {
-    const text = h.id, w = g.measureText(text).width + 8, cx = (h.bb[0] + h.bb[2]) / 2, cy = (h.bb[1] + h.bb[3]) / 2, sel = h.id === o.selected; const bw = h.bb[2] - h.bb[0], bh = h.bb[3] - h.bb[1];
-    if (bw > w + 10 && bh > 22) { tag(g, text, cx, cy, { bg: sel ? HL : '#fffffff0' }); continue; }
-    const low = aff(o.T.cy + (H / 2 + (o.T.oy || 0) - cy) / o.T.s) < 3560, rows = low ? rowsB : rowsT, base = low ? yb : yt, dir = low ? 1 : -1; const x0 = Math.max(4, Math.min(W - w - 4, cx - w / 2)); let r = 0; while (rows[r] !== undefined && rows[r] > x0 - 5) r++; const y = base + dir * r * 21; if (y > hi + 1 || y < lo - 1) continue; rows[r] = x0 + w; g.strokeStyle = sel ? INK : '#5c6468'; g.lineWidth = 1; g.beginPath(); g.moveTo(cx, low ? h.bb[3] : h.bb[1]); g.lineTo(cx, y - dir * 9); g.stroke(); tag(g, text, x0 + w / 2, y, { bg: sel ? HL : '#fffffff0', color: INK });
+    const text = h.id, w = g.measureText(text).width + 8, cx = Math.max(4, Math.min(W - 4, (h.bb[0] + h.bb[2]) / 2)), cy = cyOf(h), sel = h.id === o.selected;
+    if (!small(h)) { tag(g, text, cx, cy, { bg: sel ? HL : '#fffffff0' }); continue; }
+    const band = cy <= py(FLOOR + 3.7) ? 'top' : mid(cy) ? 'mid' : 'low', R = rows[band], up = band === 'top', dir = up ? -1 : 1; const x0 = Math.max(4, Math.min(W - w - 4, cx - w / 2)); let r = 0; while (R[r] !== undefined && R[r] > x0 - 4) r++; const y = base[band] + dir * r * 20; if (y > hi + 1 || y < lo - 1 || (band === 'mid' && y > py(FLOOR + 2.75) - 10 && py(FLOOR + 2.75) < hi)) continue;
+    R[r] = x0 + w; g.strokeStyle = sel ? INK : '#5c6468'; g.lineWidth = 1; g.beginPath(); g.moveTo(cx, up ? h.bb[1] : h.bb[3]); g.lineTo(cx, y - dir * 9); g.stroke(); tag(g, text, x0 + w / 2, y, { bg: sel ? HL : '#fffffff0', color: INK });
   }
 }

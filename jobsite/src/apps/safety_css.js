@@ -32,7 +32,7 @@ export const CSS = `
 .app-safety .sf-tick.done{border-color:var(--green)}
 .app-safety .sf-score{display:grid;justify-items:center;gap:2px;font:600 16px/1 var(--head);color:var(--green);min-width:34px}
 .app-safety .sf-floors{border-top:1.5px solid var(--ink)}
-.app-safety .sf-floor{display:grid;grid-template-columns:52px minmax(0,1fr) auto;width:100%;border-bottom:7px solid #c3c8c9;box-shadow:inset 0 -1.5px 0 var(--ink);min-height:64px}
+.app-safety .sf-floor{display:grid;grid-template-columns:62px minmax(0,1fr) auto;width:100%;border-bottom:7px solid #c3c8c9;box-shadow:inset 0 -1.5px 0 var(--ink);min-height:64px}
 .app-safety .sf-floor:active{background:var(--hl)}
 .app-safety .sf-floor>span{padding:9px 10px 10px 14px}.app-safety .sf-floor .lv{font:700 24px/1.05 var(--head);border-right:1.5px solid var(--ink);padding-right:4px}
 .app-safety .sf-floor b{display:block;line-height:1.25}.app-safety .sf-floor small{display:block;line-height:1.3;margin-top:2px}.app-safety .sf-floor .hd{text-align:right;font:600 20px/1.05 var(--head)}.app-safety .sf-floor .hd small{font:500 13px/1 var(--body);margin-top:4px}
@@ -126,6 +126,9 @@ export const CSS = `
  .app-safety .sf-split{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)}.app-safety .has-scene .sf-left{margin:0;border:1.5px solid var(--ink);position:sticky;top:0;align-self:start}
  .app-safety .sf-page.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
  .app-safety .sf-bins.five{grid-template-columns:repeat(5,1fr)}.app-safety .sf-sorter{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:start}.app-safety .sf-split.even{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}.app-safety .sf-debrief .sf-scene{max-width:560px}
+}
+@media (max-width:759px) and (min-height:501px){
+ .app-safety .pin>.sf-split{display:flex;flex-direction:column}.app-safety .pin .sf-left{position:sticky;top:0;z-index:2}
 }
 @media (max-height:500px){
  .app-safety{--m:10px;--ts:1.15}.app-safety .sf-task{grid-template:minmax(0,1fr) auto/minmax(0,1fr) auto}.app-safety .sf-main{grid-column:1/-1;grid-row:1}

@@ -147,7 +147,7 @@ function curtainWall(kits, s, id, u0, u1, o = {}) {
     if (base < .2) k.collider((u0 + u1) / 2, 0, .19, wide, F2F, .22, { tag: 'facade' }); if (id === 'l1' && base === 0) k.boxMM('concreteRaw', u0, GRADE - .3, 0, u1, .02, .27, {});
     // slab edge firestop on the floor above: mineral wool below, red spray on top
     const gap = o.noFirestop; for (const [p, q] of gap ? [[u0, gap[0]], [gap[1], u1]] : [[u0, u1]]) k.boxMM('metal', p, F2F - .12, 0, q, F2F - .012, .1, { ...N, color: '#a8322a', skip: '+x-x' });
-    if (gap) k.box('metal', gap[1] + .1, F2F - .14, .05, .24, .1, .09, { ...N, color: '#a59a6a' });
+    if (gap) for (const [u, w, drop] of [[gap[0] + .16, .32, .05], [gap[1] - .3, .6, .03]]) k.box('metal', u, F2F - .12 - drop, .05, w, .1, .085, { ...N, color: '#d9c98a', rz: drop * 2 });
   });
 }
 // North and west: rainscreen panels over a back-up wall, with 3 m wide windows. Module 0 and 3 of every bay are solid.
@@ -327,7 +327,7 @@ function looseItems(k) {
 
 // ---- open edges on Levels 5 and 6 -------------------------------------------------
 // Clamped steel posts with mesh panels. Runs are [side, u0, u1]; gaps are the hoist landing, the scaffold access and the formwork deck.
-const ACCESS = [46.5, 47.7];
+const ACCESS = [46.5, 47.7], STRIPPED = 20.4; // STRIPPED = centre of the Level 6 west bay with its panel removed
 function openEdge(k, id, sim) {
   const y = Y(id), six = id === 'l6', cut = sim.structure?.L6_POUR_BREAK ?? 33.6;
   const runs = six ? [['S', -.42, 14.9], ['S', 19.1, cut - .1], ['N', 54 - cut + .1, ACCESS[0]], ['N', ACCESS[1], 54.42], ['W', -.42, 36.42]] : [['S', -.42, 14.9], ['S', 19.1, 54.42], ['N', -.42, ACCESS[0]], ['N', ACCESS[1], 54.42], ['E', -.42, 36.42], ['W', -.42, 36.42]];
@@ -335,13 +335,13 @@ function openEdge(k, id, sim) {
     const n = Math.max(1, Math.round((c - a) / 2.4)), w = (c - a) / n;
     for (let i = 0; i <= n; i++) { const u = a + w * i; k.box('metal', u, 0, -.12, .05, 1.2, .04, { ...N, color: C.orange, skip: '-y' }); k.boxMM('metal', u - .04, -.34, -.18, u + .04, .02, .03, { ...N, color: '#d8661a' }); }
     for (let i = 0; i < n; i++) {
-      const p = a + w * i + .03, q = p + w - .06, m = (p + q) / 2, noToe = id === 'l5' && s === 'E' && m > 12 && m < 14.4, stripped = six && s === 'W' && Math.abs(m - 20.4) < 1.2;
+      const p = a + w * i + .03, q = p + w - .06, m = (p + q) / 2, noToe = id === 'l5' && s === 'E' && m > 12 && m < 14.4, stripped = six && s === 'W' && Math.abs(m - STRIPPED) < 1.2;
       k.boxMM('metal', p, 1.06, -.09, q, 1.1, -.06, { ...N, color: C.orange, skip: '+x-x' }); k.collider(m, stripped ? .95 : 0, -.1, w + .02, stripped ? .2 : 1.15, .08, { tag: 'guardrail' }); if (stripped) continue;
       k.boxMM('metal', p, .53, -.085, q, .56, -.065, { ...N, color: C.orange, skip: '+x-x' }); k.quad('chainlink', [p, .1, -.075], [q, .1, -.075], [q, 1.08, -.075], [p, 1.08, -.075], { ...N, color: '#ffb27a' }); if (!noToe) k.boxMM('metal', p, .01, -.09, q, .16, -.06, { ...N, color: C.yellow, skip: '+x-x' });
     }
     // netting: slab to slab on the two street sides of Level 5, rail height elsewhere
-    const tall = !six && (s === 'E' || s === 'S'); if (tall) for (const [p, q] of gapsOf(a, c, s === 'S' ? [[10.4, 14.9], [19, 36]] : [[21.6, 24]])) netWall(k, p, q); else net(k, a, c, .1, 1.12, -.05);
-    for (let u = a + 3.2; u < c - 1; u += 9) k.sign({ head: 'DANGER', text: 'Open edge. Do not remove or climb the barrier.', border: C.red }, u, .8, -.13, .62, .4, { ry: Math.PI });
+    const tall = !six && (s === 'E' || s === 'S'); if (tall) for (const [p, q] of gapsOf(a, c, s === 'S' ? [[10.4, 14.9], [19, 36]] : [[21.6, 24]])) netWall(k, p, q); else for (const [p, q] of gapsOf(a, c, six && s === 'W' ? [[STRIPPED - 1.2, STRIPPED + 1.2]] : [])) net(k, p, q, .1, 1.12, -.05);
+    for (let u = a + 3.2; u < c - 1; u += 9) if (!six || s !== 'W' || Math.abs(u - STRIPPED) > 1.6) k.sign({ head: 'DANGER', text: 'Open edge. Do not remove or climb the barrier.', border: C.red }, u, .8, -.13, .62, .4, { ry: Math.PI });
   });
 }
 // Full height debris netting, tied top and bottom, bellying out a little in every bay
@@ -442,8 +442,8 @@ function scaffoldDetail(k) {
     for (const [y, d] of [[8.62, .1], [13.1, .1], [17.6, 0], [22.1, 0]]) for (let i = 0; i < us.length; i += 2) { const u = us[i] + .12; k.pipe('metal', [u, y, d], [u, y, SC.out + .1], .024, { ...N, color: C.galv, seg: 6 }); k.box('metal', u, y - .08, d, .16, .16, .02, { ...N, color: '#d8661a' }); }
     // tag at the stair foot
     const tag = { key: 'scaf-tag', px: 420, custom(g, W, H) {
-      g.fillStyle = '#1f8f4a'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.fillRect(W * .07, H * .3, W * .86, H * .64); g.textAlign = 'center'; g.font = `800 ${H * .1}px Barlow, Arial`; g.fillText('SCAFFOLD', W / 2, H * .13); g.fillText('SAFE TO USE', W / 2, H * .25); g.fillStyle = '#15181a'; g.textAlign = 'left'; g.font = `700 ${H * .062}px Barlow, Arial`;
-      [['No.', 'N-02   7 bays'], ['Duty', 'Medium'], ['Inspected', '21 SEP 2026'], ['Next due', '28 SEP 2026'], ['Signed', 'M. Silva']].forEach(([a, b], i) => { g.fillText(a, W * .11, H * (.39 + i * .115)); g.fillText(b, W * .44, H * (.39 + i * .115)); g.fillRect(W * .11, H * (.405 + i * .115), W * .78, 1.5); });
+      g.fillStyle = '#1f8f4a'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.fillRect(W * .07, H * .3, W * .86, H * .64); g.textAlign = 'center'; g.font = `800 ${H * .1}px Barlow, Arial`; g.fillText('SCAFFOLD', W / 2, H * .13); g.fillText('SAFE TO USE', W / 2, H * .25); g.fillStyle = '#15181a'; g.textAlign = 'left'; g.font = `700 ${H * .05}px Barlow, Arial`;
+      [['No.', 'N-02   7 bays'], ['Duty', 'Medium'], ['Inspected', '21 SEP 2026'], ['Next due', '28 SEP 2026'], ['Signed', 'M. Silva']].forEach(([a, b], i) => { g.fillText(a, W * .1, H * (.39 + i * .115)); g.fillText(b, W * .43, H * (.39 + i * .115)); g.fillRect(W * .11, H * (.405 + i * .115), W * .78, 1.5); });
     } };
     k.sign(tag, 39.6, 1.3, TW.d1 + .09, .3, .42, {}); k.box('metal', 39.6, 1.08, TW.d1 + .068, .32, .44, .02, { ...N, color: '#15181a' }); k.sign({ head: 'SCAFFOLD ACCESS', headBg: '#1f5fd6', text: 'One person per flight. Do not remove ties, boards or guards.', border: '#1f5fd6' }, 44.4, 1.4, TW.d1 + .09, .55, .5);
     for (const [u, y, d] of [[50.4, 13.25, 1.3], [50.1, 13.25, 1.35]]) k.cyl('metal', u, y, d, .13, .26, { ...N, seg: 12, color: '#3a3c40' }); for (let i = 0; i < 3; i++) k.cyl('metal', 48.9 + i * .02, 13.39 + (i === 2 ? .22 : 0), 1.0 + (i % 2) * .26, .13, .92, { ...N, rz: Math.PI / 2, seg: 12, color: '#2f6699' }); // membrane rolls

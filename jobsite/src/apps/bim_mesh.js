@@ -9,7 +9,7 @@ class Builder {
   box(c, u, h, o = {}) {
     const at = (i, j, k) => [0, 1, 2].map((a) => c[a] + u[0][a] * h[0] * i + u[1][a] * h[1] * j + u[2][a] * h[2] * k);
     if (!o.linesOnly) for (let n = 0; n < 3; n++) for (const s of [1, -1]) { const p = (n + 1) % 3, q = (n + 2) % 3, base = this.pos.length / 3; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const e = [0, 0, 0]; e[n] = s; e[p] = a; e[q] = b; this.pos.push(...at(e[0], e[1], e[2])); this.nor.push(u[n][0] * s, u[n][1] * s, u[n][2] * s); } this.idx.push(...(s > 0 ? [base, base + 1, base + 2, base, base + 2, base + 3] : [base, base + 2, base + 1, base, base + 3, base + 2])); }
-    if (!o.noLines) for (const [a, b] of [[[-1, -1], 0], [[1, -1], 0], [[1, 1], 0], [[-1, 1], 0]]) { void b; this.line.push(...at(-1, a[0], a[1]), ...at(1, a[0], a[1]), ...at(a[0], -1, a[1]), ...at(a[0], 1, a[1]), ...at(a[0], a[1], -1), ...at(a[0], a[1], 1)); }
+    if (!o.noLines) for (const a of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { this.line.push(...at(-1, a[0], a[1]), ...at(1, a[0], a[1]), ...at(a[0], -1, a[1]), ...at(a[0], 1, a[1]), ...at(a[0], a[1], -1), ...at(a[0], a[1], 1)); }
   }
   aabb(x0, y0, z0, x1, y1, z1, o) { this.box([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], I3, [Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, Math.abs(z1 - z0) / 2], o); }
   frame(a, b) { const z = V(b).sub(V(a)).normalize(); const up = Math.abs(z.y) > .95 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0); const x = up.cross(z).normalize(), y = z.clone().cross(x); return { x, y, z }; }

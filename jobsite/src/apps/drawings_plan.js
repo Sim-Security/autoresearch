@@ -1,6 +1,6 @@
 // The sheet list, title block, shared symbols, and the Level 3 and 4 floor model that every trade draws over.
-import { GRID, LEVELS, PLAN, COL } from '../config.js';
-import { Pen, INK, GREY, WHITE, RED, BLUE, GREEN, STUD, CONC, W, H, TB, A, mmText } from './drawings_pen.js';
+import { GRID, PLAN, COL } from '../config.js';
+import { Pen, INK, GREY, WHITE, BLUE, STUD, CONC, W, H, TB, A } from './drawings_pen.js';
 
 // ---------------------------------------------------------------- the set
 export const DISC = { G: 'General', C: 'Civil and logistics', S: 'Structural', A: 'Architectural', M: 'Mechanical', P: 'Plumbing', E: 'Electrical', FP: 'Fire protection', MG: 'Medical gas' };

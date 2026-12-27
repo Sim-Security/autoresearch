@@ -170,7 +170,7 @@ export const PENDING_TOTAL = sum(PENDING, (c) => c.value);
 export const COST_LINES = LINES.map(([code, name, original, other, pct, planned, spent, delta, note]) => {
   const isFee = code === '99-900', isCont = code === '99-100';
   const approved = isFee ? sum(CHANGES, (c) => c.fee) : sum(CHANGES.filter((c) => c.code === code), (c) => c.cost);
-  const transfers = isCont ? sum(CONTINGENCY, (c) => c.value) : -sum(CONTINGENCY.filter((c) => c.code === code), (c) => c.value);
+  const transfers = isCont ? sum(CONTINGENCY, (c) => c.value) : 0 - sum(CONTINGENCY.filter((c) => c.code === code), (c) => c.value);
   const revised = original + approved + transfers;
   const subs = SUBCONTRACTS.filter((s) => s.code === code), pos = PURCHASES.filter((p) => p.code === code);
   return { code, name, original, approved, transfers, revised, other, committed: sum(subs, (s) => s.current) + sum(pos, (p) => p.value) + other, pct, planned, spent, projected: revised + (delta || 0), note, subs, pos, kind: isFee ? 'fee' : isCont ? 'contingency' : 'work' };
@@ -342,7 +342,7 @@ export function noticeDeadline(region, start = '2026-10-01') { if (region === 'u
 
 // Formatting shared by every sheet.
 const nf = new Intl.NumberFormat('en-US');
-export const $ = (v) => (v < 0 ? '-$' : '$') + nf.format(Math.abs(Math.round(v)));
-export const acct = (v) => v < 0 ? '(' + nf.format(Math.abs(Math.round(v))) + ')' : nf.format(Math.round(v));
+export const $ = (v) => (Math.round(v) < 0 ? '-$' : '$') + nf.format(Math.abs(Math.round(v)));
+export const acct = (v) => { const r = Math.round(v) || 0; return r < 0 ? '(' + nf.format(-r) + ')' : nf.format(r); }; // || 0 turns negative zero into zero
 export const short = (v) => { const a = Math.abs(v), s = v < 0 ? '-$' : '$'; return a >= 9.95e6 ? s + (a / 1e6).toFixed(1) + 'M' : a >= 9.995e5 ? s + (a / 1e6).toFixed(2) + 'M' : a >= 1000 ? s + Math.round(a / 1000) + 'k' : s + Math.round(a); };
 export const date = (s, y = true) => { const [Y, m, d] = s.split('-').map(Number); return d + ' ' + M[m - 1] + (y ? ' ' + Y : ''); };
