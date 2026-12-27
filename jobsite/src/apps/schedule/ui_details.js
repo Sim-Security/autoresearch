@@ -1,6 +1,6 @@
 // The activity details pane: General, Status, Resources, Predecessors, Successors, Codes, Notebook.
 import { CONSTRAINTS, HARD_CONSTRAINTS, addWorkdays, addDays, isMilestone, calendarOf, activityOf, edit } from './cpm.js';
-import { rowOf, crewsOf } from './scenario_build.js';
+import { rowOf, crewsOf, matchScope } from './scenario_build.js';
 import { daysOf } from './ui_terms.js';
 import { LEVEL_CODES, ELEMENT_GROUPS, NOTES, COMPANIES } from './hospital.js';
 import { TRADES } from '../../config.js';
@@ -38,7 +38,7 @@ function general(cx, id, a, r) {
 }
 /** Lesson 11: quantity, production rate and crews, so the duration can be worked out where it is typed. */
 function crews(cx, id, a) {
-  const { k, h, doc: d } = cx, row = d.lesson?.scope && rowOf(a.codes?.scope); if (!row?.qty) return null; const n = crewsOf(a);
+  const { k, h, doc: d } = cx, row = d.lesson?.scope && rowOf(a.codes?.scope || Object.entries(matchScope(d.p).at).find(([, x]) => x.id === id)?.[0]); if (!row?.qty) return null; const n = crewsOf(a);
   return k.field('Crews', h('div', { class: 'sch-two' }, k.stepper({ value: n, min: 1, max: 4, unit: n === 1 ? 'crew' : 'crews', label: 'crews', onChange: (v) => tell(cx, d.set(id, { crews: v > 1 ? v : null, res: [{ id: row.trade, units: row.men * v }] }, 'Crews of ' + id)) }), h('p', { class: 'sch-mini', data: { sum: id } }, `${row.qty} ${row.unit}. `, k.term('rate', `${row.rate} ${row.per} a day`), ' for one crew.')));
 }
 function actions(cx, id) {
@@ -46,7 +46,7 @@ function actions(cx, id) {
     d.can('delete', id) && h('button', { class: 'btn', type: 'button', data: { act: 'dissolve' }, onClick: async () => { if (await ui.confirm(`Dissolve ${id}?`, 'The activity goes, and its predecessors are tied straight to its successors, so the chain stays whole.', 'Dissolve')) { cx.undock(); tell(cx, d.remove(id, true)); } } }, 'Dissolve'), d.can('delete', id) && h('button', { class: 'btn', type: 'button', data: { act: 'delete' }, onClick: async () => { if (await ui.confirm(`Delete ${id}?`, `Its ${plural(d.linksIn(id).length + d.linksOut(id).length, 'link')} go with it. Anything that waited for it is left open. Dissolve keeps the chain whole.`, 'Delete', 'Cancel', { danger: true })) { cx.undock(); tell(cx, d.remove(id, false)); } } }, 'Delete'));
 }
 function status(cx, id, a, r) {
-  const { h, k, ui, doc: d } = cx, can = d.can('status', id), dd = d.p.dataDate || d.p.start, back = addWorkdays(d.p, addDays(dd, -1), 0, a.cal), last = back < dd ? back : addWorkdays(d.p, dd, -1, a.cal), say = (x) => { tell(cx, x); cx.redock(); }, ms = isMilestone(a), con = (c, second) => h('div', { class: 'sch-two' }, k.select([{ value: '', label: 'None' }, ...Object.entries(CONSTRAINTS).filter(([t]) => t !== 'AS-LATE').map(([value, c2]) => ({ value, label: c2.name }))], c?.type || '', (t) => say(d.constrain(id, t, t && t !== 'ALAP' ? c?.date || (/F/.test(t.replace('SNET', '')) ? r?.finish : r?.start) || dd : undefined, second)), { off: !d.can('constraint', id), label: second ? 'Secondary constraint' : 'Primary constraint' }), c?.date ? k.date(c.date, (v) => v && say(d.constrain(id, c.type, v, second)), { off: !d.can('constraint', id), label: 'Constraint date' }) : h('span'));
+  const { h, k, ui, doc: d } = cx, can = d.can('status', id), dd = d.p.dataDate || d.p.start, back = addWorkdays(d.p, addDays(dd, -1), 0, a.cal), last = back < dd ? back : addWorkdays(d.p, dd, -1, a.cal), say = (x) => { tell(cx, x); cx.redock(); }, ms = isMilestone(a), con = (c, second) => h('div', { class: 'sch-two' }, k.select([{ value: '', label: 'None' }, ...Object.entries(CONSTRAINTS).filter(([t]) => t !== 'AS-LATE').map(([value, c2]) => ({ value, label: c2.name }))], c?.type || '', (t) => say(d.constrain(id, t, t && t !== 'ALAP' ? c?.date || (/F/.test(t) ? r?.finish : r?.start) || dd : undefined, second)), { off: !d.can('constraint', id), label: second ? 'Secondary constraint' : 'Primary constraint' }), c?.date ? k.date(c.date, (v) => v && say(d.constrain(id, c.type, v, second)), { off: !d.can('constraint', id), label: 'Constraint date' }) : h('span'));
   return [
     d.lesson && !can && !d.can('constraint', id) && !d.can('move', id) && k.lock('Status is locked in this lesson.'),
     ms ? (() => { const at = a.actualFinish || a.actualStart; return h('div', null, h('div', { class: 'sch-line' }, h('span', null, 'Reached', h('small', null, at ? 'It has happened' : `Forecast ${r ? dow(r.finish) : ''}`)), can ? ui.toggle(!!at, (on) => say(d.status(id, on ? (a.type === 'finish-ms' ? { actualFinish: last } : { actualStart: last, actualFinish: last }) : { actualStart: null })), 'Reached') : ui.tag(at ? 'Yes' : 'No')), at && h('div', { class: 'sch-line' }, h('span', null, k.term('actual', 'Actual date')), h('div', { style: { width: '180px' } }, k.date(at, (v) => v && say(d.status(id, a.type === 'finish-ms' ? { actualFinish: v } : { actualStart: v, actualFinish: v })), { off: !can, label: 'Actual date' })))); })()

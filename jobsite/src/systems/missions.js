@@ -50,7 +50,7 @@ function createRunner(sim) {
   function label(s) {
     const d = H[s.type], t = s.title || '', p = first(s.who), at = /, (\d\d:\d\d)$/.exec(t)?.[1]; if (s.label) return s.label;
     if (s.type === 'note') return !p ? `Read: ${t || 'a message'}` : (/radio/i.test(t) ? `Listen to ${p} on the radio` : `Read the message from ${p}`) + (at ? ', ' + at : '');
-    if (s.type === 'choice') return `Decide: ${!t ? 'what happens next' : p && at ? `${p}, ${low(t)}` : t}`;
+    if (s.type === 'choice') { const place = at || /^(Radio|By|On the)\b/.test(t), ask = place && !p && /(?:^|[.?!]\s+)([A-Z][^.?!\n]{10,58}\?)\s*$/.exec(s.text || '')?.[1]; return ask || `Decide: ${!t ? 'what happens next' : p && place ? `${p}, ${low(t)}` : t}`; } // 'Level 4, 07:10' says where, the question says what
     if (s.type === 'quiz') { const n = (s.ids || []).filter((id) => sim.knowledge.quiz.has(id)).length || 1; return /question/i.test(s.text || '') ? s.text : `Answer ${n} question${n > 1 ? 's' : ''}${s.text ? ': ' + s.text : ''}`; }
     return s.text || (typeof d?.text === 'function' ? d.text(s) : d?.text) || 'Carry on';
   }
@@ -124,8 +124,8 @@ function createRunner(sim) {
   function ask(fn, verb) { const mine = st; st.reask = () => whenFree(() => { if (st === mine) fn(); }); st.action = { label: verb, run: () => { if (st === mine && !st.shown) fn(); } }; publish(); st.reask(); }
   const clearToasts = () => (score()?.hush ? score().hush() : ui.layers.toast.replaceChildren());
   function dialog(o) { const mine = st; st.shown = true; clearToasts(); const m = open = ui.modal({ ...o, class: 'ms-dlg ' + (o.class || ''), onClose: (v) => { if (open === m) open = null; mine.shown = false; o.onClose?.(v); if (st === mine && !mine.done && !mine.finishing) mine.again = 14; } }); return m; }
-  // A second tap that was meant for the answer must not press what has just taken its place
-  const settled = (fn) => { const t = performance.now(); return (e) => { if (e?.isTrusted && performance.now() - t < 450) return; fn(e); }; };
+  // A second tap that was meant for the answer must not press what has just taken its place. Measured by when the finger came up, because a slow phone hands the tap over late
+  const settled = (fn) => { const t = performance.now(); return (e) => { if (e?.isTrusted && e.timeStamp - t < 450) return; fn(e); }; };
   const paras = (text, cls = 'ms-say') => String(text || '').split(/\n\s*\n/).filter((p) => p.trim()).map((p) => h('p', { class: cls }, p.trim()));
   const carryOn = (m, label = 'Carry on', fn = () => m.close('ok')) => m.actions.replaceChildren(h('button', { class: 'btn btn-primary', type: 'button', onClick: settled(fn) }, label));
   function choice() {
@@ -165,7 +165,7 @@ function createRunner(sim) {
     const from = was ? there(was.node) : there(dlg?.start || Object.keys(dlg?.nodes || {})[0]); if (from) go(from, was?.said, !!was); else close();
   }
   // A finished tablet task leaves its result on the screen. The bar under it says what comes next and leads back; it has a row of its own, so it covers nothing
-  function wayBack() { const el = ui.openApp && ui.layers.screen.lastElementChild; if (!el) return; el.querySelector('.ms-back')?.remove(); el.append(h('div', { class: 'ms-back' }, h('p', null, st ? [h('b', null, 'Next: '), label(st.step)] : 'That was the last step.'), h('button', { class: 'btn btn-primary', type: 'button', onClick: () => ui.apps.close() }, 'Back to the job'))); }
+  function wayBack() { const el = ui.openApp && ui.layers.screen.lastElementChild; if (!el) return; clearToasts(); el.querySelector('.ms-back')?.remove(); el.append(h('div', { class: 'ms-back' }, h('p', null, st ? [h('b', null, 'Next: '), label(st.step)] : 'That was the last step.'), h('button', { class: 'btn btn-primary', type: 'button', onClick: () => ui.apps.close() }, 'Back to the job'))); }
 
   // ---- objective --------------------------------------------------------------------------------------------
   function publish(o = {}) {
@@ -183,11 +183,11 @@ function createRunner(sim) {
   }
   // Is the target here, on this floor and on this side of the wall?
   function beside() { const at = st?.at, p = sim.player.pos, s = st?.step; if (!at) return false; if (sim.interact.current && sim.interact.wanted?.(sim.interact.current)) return true; if (Math.hypot(at.x - p.x, at.z - p.z) > 3.5 || Math.abs(footing(at, s.type) - p.y) > 1.5) return false; return sim.physics.clear(sim.player.eyePoint(), V.set(at.x, at.y + (s.type === 'talk' ? 1.3 : s.type === 'goto' ? 1 : 0), at.z), 1.2); }
-  // The target as the map wants it: a place name, the floor to stand on (at), what to look at (face), and what kind of thing it is
+  // The target as the map wants it (aimOf in apps/map_stand.js): a place name, the floor to stand on, and who or what it is about, so that you arrive in front of it and look at it
   function travel() {
-    const s = st.step, v = st.at, y = footing(v, s.type), here = locate(v.x, y + .1, v.z), spot = (sim.map?.PLACES || []).find((q) => Math.abs(q.at[1] - y) < 1 && Math.hypot(q.at[0] - v.x, q.at[2] - v.z) < 4), t = { name: s.type === 'talk' ? who(s.npc)?.name || 'the crew' : s.type === 'machine' ? low(sim.machines.get(s.machine)?.name || 'the machine') : spot?.name || here.text, at: [v.x, Math.max(y, -5.5), v.z] };
-    if (s.type === 'goto') { const n = cur.m.steps[cur.i + 1], q = n && (n.type === 'talk' ? sim.npc.get(n.npc)?.pos : n.type === 'use' ? sim.interact.get(n.interact) && sim.interact.pos(sim.interact.get(n.interact)) : null), d = q && Math.hypot(q.x - v.x, q.z - v.z); if (q && d > .5 && d < 14 && Math.abs(q.y - v.y) < 3) { t.face = [q.x, q.y + (n.type === 'talk' ? 1.5 : 0), q.z]; t.yaw = Math.atan2(v.x - q.x, v.z - q.z) * 180 / Math.PI; } else if (spot) t.yaw = spot.yaw; return t; }
-    t.face = [v.x, v.y + (s.type === 'talk' ? 1.5 : 0), v.z]; t.kind = s.type === 'machine' ? 'machine' : 'crew'; if (s.type === 'machine') t.id = s.machine; return t;
+    const s = st.step, v = st.at, y = footing(v, s.type), at = [v.x, Math.max(y, -5.5), v.z], spot = (sim.map?.PLACES || []).find((q) => Math.abs(q.at[1] - y) < 1 && Math.hypot(q.at[0] - v.x, q.at[2] - v.z) < 4), name = spot?.name || locate(v.x, y + .1, v.z).text;
+    if (s.type === 'talk') return { name: who(s.npc)?.name || 'the crew', at, kind: 'crew', id: s.npc }; if (s.type === 'machine') return { name: sim.machines.get(s.machine)?.name || 'the machine', at, kind: 'machine', id: s.machine };
+    return s.type === 'use' ? { name, at, interact: s.interact } : { name, at, kind: 'goal' };
   }
 
   // ---- running --------------------------------------------------------------------------------------------------
@@ -236,11 +236,11 @@ function createRunner(sim) {
   }
   // The step at hand comes first with everything you can do about it, the rest of the job below (beside it on a phone held sideways)
   function panel() {
-    if (!cur) return null; const m = cur.m, s = st?.step, o = sim.objective, prior = s?.type === 'app' && s.task ? score()?.best(s.app, s.task) : s?.type === 'machine' && s.task ? score()?.bestMachine(s.machine, s.task) : null, here = beside(), way = st?.at && !here ? travel() : null; let mdl;
+    if (!cur) return null; clearToasts(); const m = cur.m, s = st?.step, o = sim.objective, prior = s?.type === 'app' && s.task ? score()?.best(s.app, s.task) : s?.type === 'machine' && s.task ? score()?.bestMachine(s.machine, s.task) : null, here = beside(), way = st?.at && !here ? travel() : null; let mdl;
     const act = (text, ic, fn, cls = '') => h('button', { class: 'btn ' + cls, type: 'button', onClick: () => { mdl.close(); setTimeout(fn, 0); } }, icon(ic, 18), text), before = cur.i + (s ? 0 : 1), near = !here ? '' : s.type === 'talk' ? `${first(s.npc) || 'The person'} is right beside you. Look at them and tap the yellow button.` : s.type === 'goto' ? 'A few steps more.' : 'It is right beside you. Look at it and tap the yellow button.';
     const now = s && h('section', { class: 'ms-now' }, h('small', null, `Step ${cur.i + 1} of ${m.steps.length}`), h('b', null, stepText(s), o?.progress ? ` (${o.progress.have} of ${o.progress.need})` : ''), o?.hint && h('p', null, o.hint), near && h('p', null, near),
       h('div', { class: 'ms-acts' }, o?.action && act(o.action.label, s.type === 'app' ? 'tablet' : s.type === 'note' ? 'mail' : 'chat', o.action.run, 'btn-go'), way && sim.map?.walkTo && act('Show me the way', 'target', () => sim.map.walkTo(way), o?.action ? '' : 'btn-go'), way && sim.map?.takeTo && act('Take me there', 'map', () => sim.map.takeTo(way)), prior != null && act(`Use my earlier result (${prior})`, 'check', () => { if (st?.step === s) finish(prior, 'Earlier result'); })));
-    const list = h('ol', { class: 'ms-list' + (before > 1 ? ' short' : '') }, before > 1 && h('li', { class: 'fold' }, h('button', { type: 'button', 'aria-expanded': 'false', onClick: (e) => e.currentTarget.setAttribute('aria-expanded', String(!list.classList.toggle('short'))) }, icon('check', 18), h('span', null, `${before} steps behind you`), icon('down', 18))),
+    const list = h('ol', { class: 'ms-list' + (before > 1 ? ' short' : '') }, before > 1 && h('li', { class: 'fold' }, h('button', { type: 'button', 'aria-expanded': 'false', onClick: (e) => e.currentTarget.setAttribute('aria-expanded', String(!list.classList.toggle('short'))) }, icon('check', 18), h('span', null, `${before} steps done`), icon('down', 18))),
       m.steps.map((q, i) => { const r = cur.res[i], on = !!s && i === cur.i; return h('li', { class: i < before ? (r?.skipped ? 'skip' : 'did') : on ? 'now' : 'todo', data: { n: i + 1 } }, stepText(q), i < before && r?.score != null && !r.skipped ? h('em', null, r.score) : ''); }));
     mdl = ui.modal({ class: 'ms-dlg ms-panel', wide: true, body: [h('div', { class: 'ms-left' }, cur.daily ? h('h2', null, m.title) : block(m), now), (m.steps.length > 1 || !s) && list].filter(Boolean),
       actions: [{ label: cur.daily ? 'Not today' : 'Leave for now', kind: 'quiet', onClick: () => { setTimeout(() => { if (cur?.daily) seen.add(cur.m.id + sim.time.day); leave(); }, 0); } }, s && { label: 'Skip this step', kind: 'quiet', onClick: () => { setTimeout(() => { if (cur?.m === m && st?.step === s) (cur.daily ? Promise.resolve(true) : ui.confirm('Skip this step?', 'It counts as zero in your score, and two stars is the most you can get.', 'Skip it', 'Keep going')).then((y) => { if (y && st?.step === s) skip(); }); }, 0); } }, { label: 'Back to work', kind: 'primary' }].filter(Boolean) }); return mdl;
@@ -309,9 +309,9 @@ const CSS = `
 .ms-list li.more{color:var(--ink-2)}.ms-list li.more::before{content:''}.ms-list li.did::before{content:'\\2713';color:var(--green)}.ms-list li.skip::before{content:'\\2013'}.ms-list li.did,.ms-list li.skip,.ms-list li.todo{color:var(--ink-2)}.ms-list li.now{background:var(--hl);font-weight:600}.ms-list li.now::before{color:var(--ink)}
 .ms-list em,.ms-done em{position:absolute;right:8px;top:8px;font:700 19px/1.2 var(--head);font-style:normal}
 .ms-list.short .did,.ms-list.short .skip,.ms-list .now{display:none}.ms-list:not(.short) .fold~.now{display:block}.ms-list .fold{padding:0}.ms-list .fold::before{content:none}
-.ms-list .fold button{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;padding:0 8px 0 6px;background:none;border:0;text-align:left;font:600 16px/1.2 var(--body);color:var(--ink-2)}.ms-list .fold span{flex:1}.ms-list .fold .ico:first-child{color:var(--green)}.ms-list .fold [aria-expanded=true] .ico:last-child{transform:rotate(180deg)}
+.ms-list .fold button{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;padding:0 8px 0 6px;background:none;border:0;text-align:left;font:600 16px/1.2 var(--body);color:var(--ink-2)}.ms-list .fold span:not(.ico){flex:1}.ms-list .fold .ico:first-child{color:var(--green)}.ms-list .fold [aria-expanded=true] .ico:last-child{transform:rotate(180deg)}
 .ms-now{border:2px solid var(--ink);background:var(--hl-2,#fffbe0);padding:10px 12px 12px;margin:0 0 14px;border-radius:4px}.ms-now small{display:block;font:700 15px/1.2 var(--head);letter-spacing:.02em;color:var(--ink-2)}.ms-now>b{display:block;font:600 18px/1.3 var(--body);margin:2px 0 8px;text-wrap:pretty}.ms-now p{margin:0 0 10px;color:var(--ink-2)}
-.ms-learn{margin:0;color:var(--ink-2)}.ms-acts{display:flex;flex-wrap:wrap;gap:8px}.ms-acts .btn{flex:1 1 140px}.ms-acts:empty{display:none}
+.ms-learn{margin:0;color:var(--ink-2)}.ms-acts{display:flex;flex-wrap:wrap;gap:8px}.ms-acts .btn{flex:1 1 auto;padding-left:10px;padding-right:10px;white-space:nowrap}.ms-now .btn:not(.btn-go){background:var(--paper);box-shadow:inset 0 0 0 2px var(--ink)}.ms-acts:empty{display:none}
 .ms-back{flex:none;display:flex;align-items:center;gap:12px;padding:10px max(14px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:var(--hl);border-top:2px solid var(--ink)}.ms-back p{flex:1;margin:0;font-size:15px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.ms-back .btn{flex:none}
 @media (min-width:640px) and (max-height:560px){.ms-opts{grid-template-columns:1fr 1fr}.ms-panel .modal-body{display:grid;grid-template-columns:1.15fr 1fr;gap:0 18px;align-items:start}.ms-left{position:sticky;top:0}.ms-panel .ms-list{margin-top:0}.ms-panel .ms-now{margin-bottom:0}}
 .ms-result{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 4px 12px}

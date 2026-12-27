@@ -81,7 +81,7 @@ export function createDoc(sim, changed) {
     /** Run the engine. Returns what moved, for the message. */
     calc() {
       const old = d.run, p = d.p = viewProject(d.st), r = schedule(p); if (!r.ok) { d.loops = r.loops; d.log = scheduleLog(p, r); d.stale = true; if (!d.run) d.run = d.first; changed('loop'); return { ok: false, loops: r.loops }; }
-      d.loops = null; d.was = old; d.run = r; d.stale = false; d.log = scheduleLog(p, r); let moved = 0; if (old) for (const x of r.list) { const q = x && old.acts[x.id]; if (x && (!q || q.start !== x.start || q.finish !== x.finish)) moved++; } const slip = old ? workdaysBetween(p, old.finish, r.finish) : 0; changed('calc'); return { ok: true, moved, slip, from: old?.finish, to: r.finish };
+      d.loops = null; d.was = old; d.run = r; d.stale = false; d.log = scheduleLog(p, r); let moved = 0; if (old) for (const x of r.list) { const q = x && old.acts[x.id]; if (x && (!q || q.start !== x.start || q.finish !== x.finish)) moved++; } const slip = old ? workdaysBetween(p, old.finish, r.finish) : 0; changed('calc'); return { ok: true, first: !!old && !old.list.length, moved, slip, from: old?.finish, to: r.finish };
     },
     /** Every change goes through here, so undo, saving and the F9 light always work. fn returns {ok, error} or nothing. */
     edit(label, fn, { silent = false } = {}) {

@@ -17,7 +17,7 @@ export default async ({ page, sim, step, shot, log }) => {
   const ok = (name, c, v) => { log((c ? 'PASS ' : 'FAIL ') + name, JSON.stringify(v)); if (!c) throw new Error(name); };
   const state = () => sim(() => { const T = window.__sim.towercrane, S = T.S, r = (v) => Math.round(v * 100) / 100, l = S.load; return { slew: r(S.slew), trolley: r(S.trolley), hook: S.hook.toArray().map(r), rope: r(S.rope), t: r(S.tonnes), pct: r(S.pct), swing: r(S.swing), max: r(window.BOT?.max || 0), lockout: S.lockout, warn: S.warn, wind: r(S.wind), hits: S.hits, load: l && { id: l.id, at: Object.values(l.body.translation()).map(r), sup: r(l.support), impact: r(l.impact) }, text: document.querySelector('.mc-task p')?.textContent, say: document.querySelector('.mc-say')?.textContent, penalties: window.__sim.machines.impl.penalties().map(([k, v]) => k + ' ' + Math.round(v.points)) }; });
   const bot = (o) => sim((o) => { Object.assign(window.BOT, o); }, o), until = async (fn, arg, sec = 60, every = 30) => { for (let i = 0; i < sec * 60; i += every) { if (await sim(fn, arg)) return true; await step(every); } return false; };
-  const free = async () => { await bot({ at: null, y: null, raw: null }); await sim(() => { document.querySelectorAll('.modal-wrap').forEach((w) => w.dispatchEvent(new PointerEvent('pointerdown'))); window.__sim.input.synthetic = null; }); };
+  const free = async () => { await bot({ at: null, y: null, raw: null }); await sim(() => { for (let i = 0; i < 4 && document.querySelector('.modal-wrap'); i++) window.__sim.ui.closeTop?.(); window.__sim.input.synthetic = null; }); };
   await sim(installBot); await step(10);
 
   if (want('physics')) {

@@ -199,8 +199,8 @@ const PAINT = {
   // ---- tintable coatings: average close to white so vertex tints read true
   paint(s, F) { const { cloud, mid, fine, white } = F; s.each((i) => { s.mul(i, .972 + cloud[i] * .006 + mid[i] * .004 + fine[i] * .011 + white[i] * .007); s.h[i] = fine[i] * .05; }); },
   metal(s, F, R) {
-    const { cloud, mid, fine, white } = F, { N, M } = s; s.each((i, x, y) => { const j = ((y + 77) & M) * N + ((x + 31) & M); s.mul(i, .955 + cloud[i] * .012 + fine[i] * .007 + white[i] * .006 - .07 * sm(1.1, 2.4, cloud[j] + mid[i] * .4)); s.q[i] = .42 + cloud[j] * .05 + mid[i] * .03; });
-    s.ink((G) => { for (let i = 0; i < 34; i++) s.crack(G, R, R(), R(), R() * TAU, .03 + R() * .16, .0022, R() < .6 ? '#ffffff' : '#8b8a88', .4, .08); s.dots(G, R, 16, [.003, .012], ['#8f8780', '#a39c94'], .28, .4); }, { rough: .65 });
+    const { cloud, mid, fine, white } = F, { N, M } = s; s.each((i, x, y) => { const j = ((y + 77) & M) * N + ((x + 31) & M); s.mul(i, .955 + cloud[i] * .012 + fine[i] * .007 + white[i] * .006 - .02 * sm(1.1, 2.4, cloud[j] + mid[i] * .4)); s.q[i] = .42 + cloud[j] * .04 + mid[i] * .025; });
+    s.ink((G) => { for (let i = 0; i < 26; i++) s.crack(G, R, R(), R(), R() * TAU, .03 + R() * .16, .0018, R() < .75 ? '#ffffff' : '#a9a7a3', .14, .08); s.dots(G, R, 12, [.002, .006], ['#aaa49d', '#bab4ac'], .09, .4); }, { rough: .6 });
   },
   plastic(s, F) { const { cloud, fine, white } = F; s.each((i) => { s.mul(i, .968 + cloud[i] * .008 + white[i] * .006); s.q[i] = .5 + fine[i] * .03 + cloud[i] * .03; }); },
   fabric(s, F) { const { cloud, slow, white } = F; s.each((i, x, y) => { const t = ((x + y) & 3) < 2 ? .035 : -.035; s.mul(i, .95 + t + ((x & 1) ? .012 : -.012) + white[i] * .022 + cloud[i] * .012 + slow[i] * .02); }); },

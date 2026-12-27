@@ -2,10 +2,10 @@
 //   safeSpot(sim, at, yawDeg, { reach, roads }) -> { at:[x,y,z], yaw } | null    clear floor next to a point. The point may be a sign on the wall: the floor under it counts.
 //   aimOf(sim, t) -> { kind:'person'|'thing'|'machine'|'goal'|'look'|'place', item, point, feet, r }    what a target is about, whoever asked for it
 //   arrive(sim, t) -> { at, yaw, pitch, aim, ok } | null    free on your feet, facing it, near enough that its button is the one on offer. ok: that was all checked
-import { LEVELS, SITE, inRect } from '../config.js';
-import { viewAt, isInside, onBridge } from './map_ways.js';
+import { LEVELS, SITE, GRADE, inRect } from '../config.js';
+import { viewAt, isInside, onBridge, GRAPH } from './map_ways.js';
 
-const RAD = 180 / Math.PI, ROADS = [SITE.roadIn, SITE.apron, SITE.roadOut], DOWN = { x: 0, y: -1, z: 0 }, UPRIGHT = { x: 0, y: 0, z: 0, w: 1 }, EYE = 1.66;
+const RAD = 180 / Math.PI, ROADS = [SITE.roadIn, SITE.apron, SITE.roadOut], HALL = [7.35, 11.55, 46.65, 24.45], clamp = (v, a, b) => Math.max(a, Math.min(b, v)), DOWN = { x: 0, y: -1, z: 0 }, UPRIGHT = { x: 0, y: 0, z: 0, w: 1 }, EYE = 1.66;
 export const xyz = (v) => { const a = v ? (Array.isArray(v) ? v : [v.x, v.y, v.z]) : null; return a && a.every(Number.isFinite) ? a : null; };
 const covered = (x, y, z) => isInside(x, z) || onBridge(x, y, z), flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 
@@ -19,8 +19,15 @@ function probe(sim) { // questions about the solid world
   const between = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (d < .05) return null; const h = ray(a, { x: (b[0] - a[0]) / d, y: (b[1] - a[1]) / d, z: (b[2] - a[2]) / d }, d); return h && h.dist < d - .07 ? d - h.dist : null; }; // how far short of b something solid stops you
   const drop = (x, y, z) => { const h = ray([x, y, z], DOWN, 12); return h ? h.dist - .7 : 12; };
   const ledge = (x, f, z) => { for (let i = 0; i < 8; i++) { const t = i * Math.PI / 4, u = { x: Math.sin(t), y: 0, z: Math.cos(t) }; if (drop(x + u.x * 1.05, f + .7, z + u.z * 1.05) >= 2.4 && ![.5, .95, 1.1].some((h) => ray([x, f + h, z], u, 1.05))) return true; } return false; }; // an open edge within a step
-  const roomy = (x, f, z, want = 60) => { // can you walk away from here, or is it a cage, a cupboard or the back of a fence?
-    const G = .45, seen = new Set(['0,0']), q = [[0, 0, f]]; let n = 0; while (q.length && n < want) { const [i, j, y] = q.shift(); n++; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (i + a) + ',' + (j + b); if (seen.has(k)) continue; const px = x + (i + a) * G, pz = z + (j + b) * G, g = floorAt(px, pz, y, .45); if (g == null || !(room(px, g, pz, .28) || (Math.abs(g - y) > .05 && room(px, g + .3, pz, .28)))) continue; seen.add(k); q.push([i + a, j + b, g]); } } return n >= want;
+  // Can you walk away from here, or is it a cage, a trench without a ladder or the back of a desk? You have to be able to reach a corridor or one of the footpaths in map_ways.js.
+  const G = .45, good = new Set(), poor = new Set(), key = (i, j, y) => i + ',' + j + ',' + Math.round(y / 1.2);
+  const roomy = (x, f, z) => {
+    const v = viewAt(x, f, z), indoors = v !== 'site' && !onBridge(x, f, z), marks = GRAPH.nodes.filter((n) => n.view === v && Math.abs(n.y - f) < 1.3 && Math.hypot(n.x - x, n.z - z) < 60).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, 5);
+    const way = (px, pz) => { let d = 99; for (const m of marks) d = Math.min(d, Math.hypot(px - m.x, pz - m.z)); if (indoors) { const cx = clamp(px, HALL[0], HALL[2]), cz = clamp(pz, HALL[1], HALL[3]); d = Math.min(d, Math.hypot(px - HALL[0], pz - cz), Math.hypot(px - HALL[2], pz - cz), Math.hypot(px - cx, pz - HALL[1]), Math.hypot(px - cx, pz - HALL[3])); } return d; };
+    const i0 = Math.round(x / G), j0 = Math.round(z / G), open = [[i0, j0, f, way(x, z)]], seen = new Set([key(i0, j0, f)]); let n = 0, yes = false;
+    while (open.length) { let m = 0; for (let k = 1; k < open.length; k++) if (open[k][3] < open[m][3]) m = k; const [i, j, y, d] = open.splice(m, 1)[0], k0 = key(i, j, y); if (d < 1 || good.has(k0)) { yes = true; break; } if (poor.has(k0) || ++n > 700) break;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const px = (i + a) * G, pz = (j + b) * G, g = floorAt(px, pz, y, .45); if (g == null || !(room(px, g, pz, .28) || (Math.abs(g - y) > .05 && room(px, g + .3, pz, .28))) || !room((i + a / 2) * G, Math.max(g, y) + .05, (j + b / 2) * G, .28)) continue; const k = key(i + a, j + b, g); if (seen.has(k)) continue; seen.add(k); open.push([i + a, j + b, g, way(px, pz)]); } }
+    for (const k of seen) (yes ? good : poor).add(k); return yes;
   };
   return { ray, floorAt, room, level, people, between, ledge, roomy };
 }
@@ -35,9 +42,9 @@ function floors(sim, P, [x, y, z], feet) {
     const id = viewAt(x, y, z), L = LEVELS[id].y; if (feet) { if (Math.abs(y - L) < .45) { put(y); put(L); } else { put(L); put(y); } return out; }
     if (y < L - .02) { const ids = Object.keys(LEVELS), low = LEVELS[ids[ids.indexOf(id) - 1]]; if (y > L - .4) put(L); if (low) put(low.y); } put(L); return out;
   }
-  if (feet) { put(y); return out; }
+  if (feet) { put(y); if (y < GRADE - .3 && y > -3.6) put(GRADE); return out; } // somebody down in the trench is spoken to from the edge
   const hits = []; for (const r of [.9, 1.6, 2.4]) for (let i = 0; i < 8; i++) { const t = i * Math.PI / 4 + r, h = P.ray([x + Math.cos(t) * r, y + .3, z + Math.sin(t) * r], DOWN, 5.6); if (h && h.dist > .02 && h.normal.y > .85) hits.push(h.point.y); }
-  const by = []; for (const f of hits.sort((a, b) => a - b)) { const g = by[by.length - 1]; if (g && f - g[g.length - 1] < .2) g.push(f); else by.push([f]); } by.sort((a, b) => b.length - a.length || a[0] - b[0]); for (const g of by) if (g.length > 2) put(g[g.length >> 1]); if (!out.length) put(Math.abs(y + .15) < 1.6 ? -.15 : y); return out;
+  const by = []; for (const f of hits.sort((a, b) => a - b)) { const g = by[by.length - 1]; if (g && f - g[g.length - 1] < .2) g.push(f); else by.push([f]); } by.sort((a, b) => b.length - a.length || a[0] - b[0]); for (const g of by) if (g.length > 2) put(g[g.length >> 1]); if (!out.length) put(Math.abs(y - GRADE) < 1.6 ? GRADE : y); if (y < GRADE - .2 && y > -3.6) put(GRADE); return out; // things in a trench are looked at from the edge
 }
 
 export function safeSpot(sim, at, yawDeg = 0, o = {}) {
@@ -78,7 +85,8 @@ export function offered(sim, item, at, yaw, pitch) {
   try {
     pl.pos.set(...at); pl.yaw = yaw; pl.pitch = pitch; it.wanted(item); const eye = pl.eyePoint(); eye.y = at[1] + EYE;
     for (const def of it.items.values()) { const p = it.pos(def); if (!p || Math.abs(p.x - at[0]) > 6 || Math.abs(p.z - at[2]) > 6 || Math.abs(p.y - at[1]) > 5) continue; const s = it.rate(def, p, eye, half); if (!(s < bs)) continue; if (def !== item) { if (def.id.startsWith('npc:')) { if (sim.npc.get(def.id.slice(4))?.hidden) continue; } else { try { if (def.when && !def.when(sim)) continue; } catch { continue; } } } bs = s; best = def; }
-  } catch (e) { sim.fault?.('map offered', e); } finally { pl.pos.set(keep[0], keep[1], keep[2]); pl.yaw = keep[3]; pl.pitch = keep[4]; } return best === item;
+  } catch (e) { sim.fault?.('map offered', e); } finally { pl.pos.set(keep[0], keep[1], keep[2]); pl.yaw = keep[3]; pl.pitch = keep[4]; }
+  return best === item || (best?.id === 'hoist-panel' && item.id === 'machine-material-hoist'); // the panel in the car has the lever on it
 }
 
 export function arrive(sim, t) {
@@ -92,8 +100,8 @@ export function arrive(sim, t) {
   const ideal = a.kind === 'person' ? 1.45 : a.kind === 'machine' ? Math.max(.7, Math.min(1.9, a.r * .65)) : a.kind === 'look' ? 1.5 : Math.max(.75, Math.min(1.3, a.r * .6)), max = a.kind === 'look' ? 3.6 : a.r + .35;
   for (const base of floors(sim, P, from, !!a.feet)) {
     const list = []; for (let r = a.kind === 'person' ? .95 : .35; r <= max; r += .22) { const n = Math.max(8, Math.round(r * 11)); for (let i = 0; i < n; i++) { const q = i / n * Math.PI * 2 + r * 2, x = c[0] + Math.cos(q) * r, z = c[2] + Math.sin(q) * r;
-      if (inside !== covered(x, base + .5, z)) continue; const f = P.floorAt(x, z, base, inside ? .4 : .6); if (f == null || (a.kind !== 'person' && f > c[1] + .3) || !P.level(x, f, z) || !P.room(x, f, z) || P.people(x, f, z, .8)) continue;
-      const short = P.between([x, f + EYE, z], [c[0], c[1] + (a.feet ? .1 : 0), c[2]]), own = a.kind === 'person' ? .45 : a.kind === 'machine' ? 1.6 : .5; let s = Math.abs(r - ideal) * 1.3 + (short == null ? 0 : short < own ? 2.2 : a.kind === 'machine' ? 6 : 99); if (s > 90) continue;
+      if (inside !== covered(x, base + .5, z)) continue; const f = P.floorAt(x, z, base, inside ? .4 : .6); if (f == null || (a.kind !== 'person' && f > c[1] + (a.kind === 'look' && !inside ? 3.4 : .3)) || !P.level(x, f, z) || !P.room(x, f, z) || P.people(x, f, z, .8)) continue;
+      const short = P.between([x, f + EYE, z], [c[0], c[1] + (a.feet ? .1 : 0), c[2]]), own = a.kind === 'person' ? .45 : a.kind === 'machine' ? 1.6 : .5; let s = Math.abs(r - ideal) * 1.3 + (short == null ? 0 : short < own ? 2.2 : a.kind === 'machine' ? 6 : a.kind === 'look' && !inside ? 12 : 99); if (s > 90) continue;
       if (a.kind === 'person') { const w = (a.n.yaw || 0) / RAD; s += (1 + (Math.sin(w) * Math.cos(q) + Math.cos(w) * Math.sin(q))) * .6; } if (f < 1 && f > -1 && !inside && ROADS.some((k) => inRect(k, x, z, .3))) s += 6; if (P.ledge(x, f, z)) s += 4; if (zone && sim.zones.at({ x, y: f + 1, z }) !== zone) s += 1.5; list.push({ at: [x, f, z], s }); } }
     list.sort((p, q) => p.s - q.s); let tries = 0;
     for (const k of list) { if (++tries > 40) break; const f = facing(k.at, a.look ? [from[0], from[1] + a.look, from[2]] : c), seen = !a.item || offered(sim, a.item, k.at, f.yaw, f.pitch); if (!seen && half) continue; if (!P.roomy(...k.at)) continue; const out = { at: k.at, ...f, aim: a, ok: seen }; if (seen) return out; half = out; }

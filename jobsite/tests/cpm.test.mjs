@@ -141,9 +141,10 @@ test('400 activities recalculate in under 15 ms', () => {
 
 // ------------------------------------------------------------------ Riverbend schedule
 import * as H from '../src/apps/schedule/hospital.js'; import * as S from '../src/apps/schedule/scenarios.js'; import { TRADES } from '../src/config.js';
+import * as B from '../src/apps/schedule/scenario_build.js';
 const hosp = () => { const p = H.buildHospital(); return { p, r: schedule(p) }; };
 test('hospital: clean network with valid codes', () => {
-  const { p, r } = hosp(); eq(r.ok, true); eq(r.issues.length, 0); assert.ok(p.activities.length >= 150 && p.activities.length <= 190, String(p.activities.length)); eq(new Set(p.activities.map((a) => a.id)).size, p.activities.length); eq(Object.values(r.openEnds).flat().length, 0);
+  const { p, r } = hosp(); eq(r.ok, true); eq(r.issues.length, 0); eq(p.activities.length, 192); eq(p.relationships.length, 299); // texts elsewhere quote these two numbers eq(new Set(p.activities.map((a) => a.id)).size, p.activities.length); eq(Object.values(r.openEnds).flat().length, 0);
   const wbs = new Set(p.wbs.map((w) => w.id)); for (const a of p.activities) { assert.ok(H.LEVEL_CODES[a.codes.level] && H.ELEMENT_GROUPS[a.codes.phase] && TRADES[a.codes.trade] && wbs.has(a.wbs), a.id); for (const x of a.res) assert.ok(TRADES[x.id] && x.units > 0, a.id); if (a.actualStart) assert.ok(a.actualStart < p.dataDate, a.id); if (a.actualFinish) assert.ok(a.actualFinish < p.dataDate && a.actualFinish >= a.actualStart, a.id); for (const l of a.codes.levels || []) assert.ok(H.LEVEL_CODES[l], a.id); }
   eq(p.activities.filter((a) => a.constraint).map((a) => a.id).join(), H.KEY.magnet); eq(p.activities.reduce((t, a) => t + (a.cost || 0), 0), H.PROJECT.activityBudget); eq(H.PROJECT.activityBudget + H.PROJECT.contingencyBudget, H.PROJECT.gmp);
 });
@@ -159,7 +160,12 @@ test('hospital: crews on site, element map and roll-up', () => {
 });
 
 // ------------------------------------------------------------------ practice scenarios
-const start = (id) => S.startScenario(id), check = S.checkScenario, line = (res, key) => res.messages.find((m) => m.key === key), IDS = ['basics', 'logic-types', 'open-ends', 'calendar', 'constraint-abuse', 'update', 'recover-10', 'trade-stack', 'tia-co41', 'switchgear-late', 'sandbox'];
+const start = (id) => S.startScenario(id), check = S.checkScenario, line = (res, key) => res.messages.find((m) => m.key === key), IDS = ['basics', 'logic-types', 'open-ends', 'calendar', 'constraint-abuse', 'update', 'recover-10', 'trade-stack', 'tia-co41', 'switchgear-late', 'from-drawing', 'sandbox'];
+test('hospital: the magnet opening is closed before the envelope is signed off, and its notes quote the schedule', () => {
+  const { p, r } = hosp(), a = r.acts; assert.ok(a['L1-92'].finish < a['L1-93'].start && a['L1-93'].finish < a['EN-450'].finish && a['L1-93'].finish < a['MS-050'].finish, 'wall behind the magnet'); assert.ok(p.relationships.some((l) => l.pred === 'L1-93' && l.succ === 'EN-450'));
+  eq(a['PC-120'].tf, -5); eq(a['B1-140'].ff, 8); eq(activityOf(p, 'CX-210').type, 'loe'); assert.ok(a['CX-210'].start <= a['L1-50'].start); for (const id in H.NOTES) assert.ok(activityOf(p, id), id);
+  eq(r.finish, '2028-01-06'); eq(r.projectFloat, -11);
+});
 test('scenarios: every task starts at zero, the expert answer scores 100, state survives saving', () => {
   assert.deepEqual(S.SCENARIOS.map((s) => s.id), IDS); for (const s of S.SCENARIOS) {
     const st = s.start(), a = check(st); eq(st.scenario, s.id); eq(a.done, false, s.id); eq(a.score, 0, s.id + ' start'); assert.ok(a.messages.length && s.brief && s.goals.length && s.tools.length && s.hints.length, s.id); assert.deepEqual(JSON.parse(JSON.stringify(st)), st); if (s.id === 'sandbox') continue;
@@ -178,6 +184,32 @@ test('logic types: start-to-start alone and leads do not pass', () => {
 });
 test('open ends: tying everything to the milestone is not a repair', () => {
   const st = start('open-ends'), p = st.project; for (const id of ['E50', 'E120', 'E110']) edit.link(p, id, 'E150'); edit.link(p, 'E00', 'E45'); edit.link(p, 'E00', 'E90'); st.answers.why = 'truth'; const a = check(st); eq(a.done, false); eq(line(a, 'clean').ok, true); eq(a.messages.filter((m) => m.key.startsWith('fix-') && m.ok).length, 0);
+});
+test('open ends: done before Christmas on paper, in January once the work is tied in', () => {
+  const a = start('open-ends').project, b = S.solveScenario('open-ends').project; eq(schedule(a).finish, '2026-12-18'); eq(schedule(b).finish, '2027-01-12'); eq(a.dataDate, '2026-10-06');
+  // By hand: 3+8+6+6+6+7+6+3 = 45, then the headwalls: two days behind the start of the floor plus six = 8. 53 working days from 6 October, holiday on the 12th, end on Friday 18 December. Tied in: 3+8+6+6+2+2+6+7+6+1+3+7+6+4 = 67.
+  eq(C.workdaysBetween(a, '2026-10-06', '2026-12-18') + 1, 53); eq(C.workdaysBetween(b, '2026-10-06', '2027-01-12') + 1, 67);
+});
+test('calendar: the lag can be fixed on the link, for the whole file, or with an activity of its own', () => {
+  const file = (cal) => { const st = S.solveScenario('calendar'); edit.link(st.project, 'W10', 'W20', 'FS', 3); delete st.project.relationships.find((l) => l.succ === 'W20').lagCal; st.project.options.lagCal = cal; return check(st); };
+  for (const cal of ['24h', '7d']) { const a = file(cal); eq(a.done, true, cal); eq(a.score, 100); } eq(line(file('pred'), 'lag').ok, false); eq(line(file('succ'), 'lag').ok, false);
+  const st = S.solveScenario('calendar'), p = st.project; edit.addActivity(p, { id: 'W15', name: 'Forms stay on', dur: 3, cal: '7d' }); edit.link(p, 'W10', 'W15'); edit.link(p, 'W15', 'W20'); delete p.relationships.find((l) => l.pred === 'W10' && l.succ === 'W20').lagCal; assert.match(line(check(st), 'lag').text, /old link with its lag/);
+});
+const BUILD = [['frame', 4], ['rough', 7], ['inspect', 1], ['board', 8], ['tape', 6], ['ceiling', 2], ['floor', 3], ['head', 2]];
+test('from a drawing: durations come from quantity, crews and production rate', () => {
+  for (const [key, d] of BUILD) eq(B.daysFor(B.rowOf(key), 1), d, key); eq(B.daysFor(B.rowOf('board'), 2), 4); eq(B.daysFor(B.rowOf('tape'), 2), 3); eq(B.daysFor(B.rowOf('floor'), 2), 2);
+  const st = start('from-drawing'); eq(st.project.activities.length, 0); eq(schedule(st.project).ok, true); eq(check(st).score, 0);
+  // built by hand with names only, one crew on everything: 33 working days from 17 May over two holidays is Friday 2 July
+  const p = st.project; BUILD.forEach(([key, d], i) => { edit.addActivity(p, { id: 'X' + i, name: B.rowOf(key).name, dur: d }); if (i) edit.link(p, 'X' + (i - 1), 'X' + i); }); eq(schedule(p).finish, B.LEVEL5.oneCrew); st.answers = { one: '2027-07-02', where: 'long' };
+  let a = check(st); eq(a.done, false); eq(line(a, 'due').ok, false); assert.match(line(a, 'due').text, /4 working days/); for (const m of a.messages) if (m.key !== 'due') eq(m.ok, true, m.key + ' ' + m.text);
+  Object.assign(activityOf(p, 'X3'), { dur: 4, crews: 2 }); a = check(st); eq(schedule(p).finish, B.LEVEL5.due); eq(a.done, true); eq(a.score, 100);
+});
+test('from a drawing: shortcuts to the date are caught', () => {
+  const t = (fn) => { const st = S.solveScenario('from-drawing'); fn(st.project); return check(st); }, bad = (a, key) => { eq(a.done, false, key); eq(line(a, key).ok, false, key); };
+  let a = t((p) => { delete activityOf(p, 'A1030').crews; }); bad(a, 'work-board'); assert.match(line(a, 'work-board').text, /4 days is too short/); a = t((p) => Object.assign(activityOf(p, 'A1010'), { dur: 4, crews: 2 })); bad(a, 'work-rough'); bad(t((p) => { activityOf(p, 'A1060').dur = 2; }), 'work-floor'); bad(t((p) => { activityOf(p, 'A1040').dur = 9; }), 'work-tape');
+  bad(t((p) => edit.remove(p, 'A1020', { dissolve: true })), 'hold'); bad(t((p) => { edit.link(p, 'A1010', 'A1030'); edit.unlink(p, 'A1020', 'A1030'); }), 'hold'); bad(t((p) => edit.link(p, 'A1040', 'A1050', 'FS', -2)), 'plain'); bad(t((p) => edit.constrain(p, 'A1000', 'SNET', '2027-05-17')), 'pins'); bad(t((p) => edit.unlink(p, 'A1060', 'A1070')), 'ends');
+  a = t((p) => { edit.unlink(p, 'A1050', 'A1060'); edit.unlink(p, 'A1040', 'A1050'); edit.link(p, 'A1040', 'A1060'); edit.link(p, 'A1060', 'A1050'); edit.unlink(p, 'A1060', 'A1070'); edit.link(p, 'A1050', 'A1070'); }); assert.match(line(a, 'order-ceiling').text, /puts the floor before the ceilings/);
+  a = t((p) => Object.assign(activityOf(p, 'A1040'), { dur: 3, crews: 2 })); eq(a.done, true); assert.ok(a.score < 100 && a.score >= 90, String(a.score)); a = t((p) => edit.addActivity(p, { id: 'A2000', name: 'Move the site office', dur: 3 })); eq(line(a, 'extra').ok, false);
 });
 test('calendar: a cure activity instead of the lag is accepted, putting everything on seven days is not', () => {
   const st = S.solveScenario('calendar'), p = st.project; edit.unlink(p, 'W10', 'W20'); edit.addActivity(p, { id: 'W15', name: 'Forms stay on', dur: 3, cal: '7d', codes: {}, res: [] }); edit.link(p, 'W10', 'W15'); edit.link(p, 'W15', 'W20'); eq(check(st).done, true); const s2 = S.solveScenario('calendar'); s2.project.activities.forEach((a) => (a.cal = '7d')); eq(check(s2).done, false);

@@ -1,3 +1,4 @@
+import { ROLES } from '../config.js';
 // Persistent player state. One plain JSON object, addressed by dotted path.
 //   state.get('kpi.safety'), state.set('role', 'hse'), state.update('xp.total', v => (v||0)+5), state.on('kpi', fn)
 // Saved to localStorage (debounced), handed over on hot reload, and mirrored by systems/cloudsave.js when available.
@@ -15,7 +16,18 @@ export const DEFAULTS = () => ({
   apps: {},             // app id -> any JSON the app wants to keep
   settings: { quality: 'auto', region: 'ca', sound: 0.7, look: 1, invertY: false, leftHanded: false, reducedMotion: false, textSize: 1 },
 });
-const merge = (a, b) => { if (b && typeof b === 'object' && !Array.isArray(b) && a && typeof a === 'object' && !Array.isArray(a)) { const o = { ...a }; for (const k in b) o[k] = k in a ? merge(a[k], b[k]) : b[k]; return o; } return b === undefined ? a : b; };
+// A value of the wrong kind (a word where a number belongs, a list where an object belongs, nothing at all) never replaces a good default
+const plain = (x) => !!x && typeof x === 'object' && !Array.isArray(x), num = (x, lo, hi, d) => (Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d);
+const merge = (a, b) => { if (a == null) return b === undefined ? a : b; if (b == null || typeof a !== typeof b || Array.isArray(a) !== Array.isArray(b) || (typeof b === 'number' && !Number.isFinite(b))) return a; if (!plain(a)) return b; const o = { ...a }; for (const k in b) o[k] = k in a ? merge(a[k], b[k]) : b[k]; return o; };
+const only = (o, good) => { for (const k in o) if (!good(o[k])) delete o[k]; };
+// Every save goes through here: this phone's, a save code, the copy in the account. A damaged one loses the damaged parts and nothing else
+export function clean(save) {
+  const d = merge(DEFAULTS(), plain(save) ? save : {}), D = DEFAULTS(), t = d.time, s = d.settings; d.v = 1;
+  if (!Object.hasOwn(ROLES, d.role)) d.role = null; if (typeof d.name !== 'string') d.name = ''; t.day = Math.floor(num(t.day, 1, 9999, 1)); t.minutes = num(t.minutes, 0, 1439, D.time.minutes);
+  if (!plain(d.pos) || ![d.pos.x, d.pos.y, d.pos.z].every(Number.isFinite)) d.pos = null; else d.pos.yaw = num(d.pos.yaw, -1e4, 1e4, 0);
+  for (const k in D.kpi) d.kpi[k] = num(d.kpi[k], 0, 100, D.kpi[k]); d.xp.total = num(d.xp.total, 0, 1e9, 0); only(d.xp.byRole, Number.isFinite); only(d.found, plain); only(d.missions, plain);
+  if (!['auto', 'low', 'medium', 'high'].includes(s.quality)) s.quality = D.settings.quality; if (!['ca', 'us'].includes(s.region)) s.region = D.settings.region; s.sound = num(s.sound, 0, 1, D.settings.sound); s.look = num(s.look, .1, 5, 1); s.textSize = num(s.textSize, .8, 1.5, 1); return d;
+}
 export function createState(bus) {
   let data = DEFAULTS();
   const subs = new Set(); let timer = 0;
@@ -32,8 +44,8 @@ export function createState(bus) {
     },
     update(path, fn) { return api.set(path, fn(api.get(path))); },
     on(path, fn) { const s = { path, fn }; subs.add(s); return () => subs.delete(s); },
-    load(obj) { data = merge(DEFAULTS(), obj || {}); },
-    init() { const hot = window.claude?.hot?.data?.save; const s = hot || read(); if (s && s.v === 1) api.load(s); try { window.claude?.hot?.snapshot?.(() => ({ save: data })); } catch { /* not in the viewer */ } },
+    load(obj) { data = clean(obj); },
+    init() { const hot = window.claude?.hot?.data?.save; const s = hot || read(); if (plain(s) && s.v === 1) api.load(s); try { window.claude?.hot?.snapshot?.(() => ({ save: data })); } catch { /* not in the viewer */ } },
     hasSave() { return !!data.role; },
     reset() { const keep = data.settings; data = DEFAULTS(); data.settings = keep; write(); },
     flush: write,

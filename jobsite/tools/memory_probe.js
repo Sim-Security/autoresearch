@@ -21,6 +21,9 @@
   if (window.OffscreenCanvas) { const O = OffscreenCanvas; window.OffscreenCanvas = class extends O { constructor(w, h) { super(w, h); this.__by = 'offscreen'; cs.add(new WeakRef(this)); } }; }
   M.list = () => [...cs].map((r) => r.deref()).filter(Boolean).map((c) => [c.width + 'x' + c.height, +(c.width * c.height * 4 / 1048576).toFixed(1), c.__by]);
   const tl = M.tlist = new Map(); wrap('texStorage2D', (g, [t, l, f, w, h]) => { const x = cur(g, t); if (x) tl.set(x, [w, h, l, f]); }); wrap('deleteTexture', (g, [x]) => tl.delete(x)); M.texs = () => { const o = {}; for (const [w, h, l, f] of tl.values()) { const k = `${w}x${h} m${l} f${f}`; o[k] = (o[k] || 0) + 1; } return o; };
+  // what the screen itself costs: colour and depth for every sample of every live WebGL canvas
+  const gls = new Set(), gc = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, o) { const g = gc.call(this, t, o); if (g && /webgl/.test(t) && !g.__counted) { g.__counted = true; gls.add(new WeakRef(g)); } return g; };
+  M.screens = () => { let n = 0; for (const r of gls) { const g = r.deref(); if (!g || g.isContextLost()) { gls.delete(r); continue; } const a = g.getContextAttributes() || {}; n += g.drawingBufferWidth * g.drawingBufferHeight * (a.antialias ? Math.max(4, g.getParameter(g.SAMPLES)) : 1) * 8; } return n; };
   M.canvases = () => { let n = 0, b = 0; for (const r of cs) { const c = r.deref(); if (!c) { cs.delete(r); continue; } n++; b += c.width * c.height * 4; } return [n, b]; };
 })();
 

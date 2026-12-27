@@ -22,7 +22,7 @@ const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), lerp = (a, b, k)
 // ======== the bank: renders recipes when the page is idle, keeps the recent ones ===============================================
 function createBank(sim) {
   const has = new Map(), jobs = new Map(), broken = new Set(), stats = { rendered: 0, ms: 0, longest: 0, evicted: 0 }; let busy = false, bytes = 0, tick = 0, quiet = 0;
-  const low = () => sim.engine?.qualityName === 'low' || (navigator.deviceMemory || 4) <= 2, budget = () => (low() ? 18 : 34) * 1048576, able = !!(globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext);
+  const low = () => sim.engine?.qualityName === 'low' || (navigator.deviceMemory || 4) <= 2, budget = () => (low() ? 16 : sim.engine?.qualityName === 'high' && (navigator.deviceMemory || 0) >= 6 ? 34 : 20) * 1048576, able = !!(globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext);
   const idle = (fn, urgent) => (urgent ? setTimeout(fn, 0) : globalThis.requestIdleCallback ? requestIdleCallback(fn, { timeout: 900 }) : setTimeout(fn, 60));
   function trim() { if (bytes <= budget()) return; for (const [k, e] of [...has].sort((a, b) => a[1].used - b[1].used)) { if (e.def.bus === 'ui' || tick - e.used < 12) continue; has.delete(k); bytes -= e.size; stats.evicted++; if (bytes <= budget() * .85) break; } }
   async function run() {

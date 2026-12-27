@@ -105,10 +105,10 @@ function finish(ctx, full, T) {
   const b = ctx.createBuffer(1, n, sr); b.copyToChannel(d, 0); return b;
 }
 
-// Render one recipe. Low-pitched beds are made at half rate to save memory; if a browser refuses that rate we fall back.
+// Render one recipe. Low-pitched beds and long loops are made at 22 kHz to save memory: they lie under everything else, and a phone speaker is quiet above 11 kHz; if a browser refuses that rate we fall back.
 export async function render(name, def, variant = 0, rate = 44100, hurry = false) {
   const C = Offline(); if (!C) throw new Error('no offline audio'); const T = def.loop || 0, secs = T ? T + WARM : def.dur; let ctx = null;
-  for (const sr of def.lo ? [rate / 2, rate] : [rate]) { try { ctx = new C(1, Math.round(secs * sr), sr); break; } catch { /* try the next rate */ } } if (!ctx) throw new Error('offline audio refused');
+  for (const sr of def.lo ? [rate / 2, rate] : T >= 3 ? [22050, rate] : [rate]) { try { ctx = new C(1, Math.round(secs * sr), sr); break; } catch { /* try the next rate */ } } if (!ctx) throw new Error('offline audio refused');
   await prime(ctx, hurry); const t0 = performance.now(), s = new Bench(ctx, { T, dur: def.dur, seed: name + '#' + variant, variant }); def.build(s, variant); slices.longest = Math.max(slices.longest, performance.now() - t0); return s.render(hurry);
 }
 // Room response for the shared reverb: a dense early cluster, then a tail that loses its top end as it dies
