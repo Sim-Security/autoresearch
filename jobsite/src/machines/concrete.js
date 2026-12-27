@@ -14,7 +14,7 @@ import { createTest } from './concrete_test.js';
 import { createFinish } from './concrete_finish.js';
 export { DEFICIENCIES };
 
-const FLAT = { metal: 'paint', plastic: 'paint', lumber: 'paint', galv: 'paint', rubber: 'paint', fabric: 'paint' }, CSS_ID = 'css-concrete'; let C = null;
+const FLAT = { metal: 'paint', plastic: 'paint', lumber: 'paint', galv: 'paint', rubber: 'paint', fabric: 'paint', ply: 'paint' }, CSS_ID = 'css-concrete'; let C = null;
 export default {
   id: 'concrete',
   init(sim) {

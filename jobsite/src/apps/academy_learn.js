@@ -35,7 +35,7 @@ export function numberSheets(topics) { const out = new Map(); for (const s of ne
 export const tradeName = (k) => TRADES[k] || k;
 
 // ---------- search ----------
-const STOP = new Set('a about an and any are as at be been but by can could did do does each explain for from get give go had has have how i if in into is it its job just like make me mean means more much my need of on one or our out please say she he should so some tell than that the their them then there these they thing this to us use was we were what when where which who whom why will with work would you your difference between actually really site'.split(' '));
+const STOP = new Set('a about an and any are as at be been but by can could did do does each explain for from get give go had has have how i if in into is it its job just like many make me mean means more much my need of on one or our out please say she he should so some tell than that the their them then there these they thing this to us use was we were what when where which who whom why will with work would you your difference between actually really site'.split(' '));
 export const fold = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2019']/g, '');
 const SAME = { __proto__: null, labor: 'labour', color: 'colour', mobilization: 'mobilisation', program: 'programme', utilization: 'utilisation', retainage: 'holdback', sub: 'subcontractor', subs: 'subcontractor', forman: 'foreperson', foreman: 'foreperson', foremen: 'foreperson', punchlist: 'punch', snag: 'punch', snags: 'punch', elevator: 'elevator', lift: 'lift', sheetrock: 'drywall', gib: 'drywall', lookahead: 'look', cpm: 'critical', nonconformance: 'ncr', nonconforming: 'ncr' };
 export const stem = (w) => { w = SAME[w] || w; if (w.length > 5) w = w.replace(/(ings|ing|ied|ies|ed|es)$/, (m) => (m === 'ies' || m === 'ied' ? 'y' : '')); if (w.length > 3) w = w.replace(/([^s])s$/, '$1'); return w.length > 4 ? w.replace(/e$/, '').replace(/(.)\1$/, '$1') : w; };
@@ -43,9 +43,15 @@ export const words = (s) => fold(s).split(/[^a-z0-9]+/).filter(Boolean);
 export const keyWords = (s) => { const all = words(s), k = all.filter((w) => !STOP.has(w) && (w.length > 1 || /\d/.test(w))); return k.length ? k : all; };
 
 // The page as a list of short passages, so an answer can quote the right one instead of the whole page
+const joined = (l) => l.map((x) => String(x).replace(/[.\s]+$/, '')).join('. ') + '.';
 export function passages(t) {
-  const out = [{ h: null, text: t.summary, w: 1.3 }]; for (const b of t.body || []) { const h = b.h || null; if (b.p) out.push({ h, text: b.p }); if (b.list) out.push({ h, text: b.list.join('. '), list: b.list }); if (b.steps) out.push({ h, text: b.steps.join('. '), list: b.steps, steps: true }); if (b.table) for (const r of b.table.rows || []) out.push({ h: b.table.cols?.length === 2 ? String(r[0]) : h, text: b.table.cols?.length === 2 ? String(r[1]) : r.map((c, i) => `${b.table.cols?.[i] || ''}: ${c}`).join('. '), w: .9 }); }
-  if (t.watchFor?.length) out.push({ h: t.watchTitle || 'Watch for', text: t.watchFor.join('. '), list: t.watchFor }); return out.filter((p) => p.text);
+  const out = [{ h: null, text: t.summary, w: 1.3 }];
+  for (const b of t.body || []) {
+    const h = b.h || null; if (b.p) out.push({ h, text: b.p }); if (b.list) out.push({ h, text: joined(b.list), list: b.list }); if (b.steps) out.push({ h, text: joined(b.steps), list: b.steps, steps: true });
+    // Two columns read as question and answer, one passage a row. A wider table only makes sense whole.
+    if (b.table) { const { cols = [], rows = [] } = b.table; if (cols.length === 2 || rows[0]?.length === 2) for (const r of rows) out.push({ h: String(r[0]), text: String(r[1]), w: .9 }); else out.push({ h, text: joined(rows.map((r) => r.join(', '))), table: b.table, w: .9 }); }
+  }
+  if (t.watchFor?.length) out.push({ h: t.watchTitle || 'Watch for', text: joined(t.watchFor), list: t.watchFor, watch: true }); return out.filter((p) => p.text);
 }
 export function createIndex(kn) {
   const docs = [], df = new Map();
@@ -65,7 +71,7 @@ export function createIndex(kn) {
 }
 // One typing mistake: a letter swapped, missing, added or changed
 export function near(a, b) { if (a[0] !== b[0]) return false; let i = 0; while (i < a.length && a[i] === b[i]) i++; const x = a.slice(i), y = b.slice(i); return x.slice(1) === y.slice(1) || x === y.slice(1) || x.slice(1) === y || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2)); }
-export function bestPassages(t, q, n = 2) { const ks = new Set(keyWords(q).map(stem)); const l = passages(t).map((p, i) => { const own = new Set(words((p.h ? p.h + ' ' : '') + p.text).map(stem)); let s = 0; for (const k of ks) if (own.has(k)) s++; const hs = p.h ? words(p.h).map(stem).filter((w) => ks.has(w)).length : 0; return { ...p, s: (s + hs * .8) * (p.w || 1) - i * .01 }; }); return l.filter((p) => p.s > .5).sort((a, b) => b.s - a.s).slice(0, n); }
+export function bestPassages(t, q, n = 2) { const ks = new Set(keyWords(q).map(stem)); const l = passages(t).map((p, i) => { const own = new Set(words((p.h ? p.h + ' ' : '') + (p.table ? p.table.cols.join(' ') + ' ' : '') + p.text).map(stem)); let s = 0; for (const k of ks) if (own.has(k)) s += /\d/.test(k) ? 2 : 1; const hs = p.h ? words(p.h).map(stem).filter((w) => ks.has(w)).length : 0; return { ...p, s: (s + hs * .8) * (p.w || 1) - i * .01 }; }); return l.filter((p) => p.s > .5).sort((a, b) => b.s - a.s).slice(0, n); }
 
 // ---------- tap to define ----------
 // Everyday words that are also site slang. Underlining each one would turn a page into noise, so they are only found by searching.

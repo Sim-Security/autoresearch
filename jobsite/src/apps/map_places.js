@@ -17,7 +17,7 @@ export const PLACES = [
   { id: 'gate-a', view: 'site', name: 'Gate A, trucks in', at: [-1.4, G, 69.6], yaw: 90, text: 'Every delivery enters here on a booked slot and drives one way, along the south face.' },
   { id: 'gate-b', view: 'site', name: 'Gate B, trucks out', at: [58.4, G, 69.8], yaw: -90, text: 'The only way out for trucks. Wheels are checked for mud before they reach the street.' },
   { id: 'pit-rim', view: 'site', name: 'Excavation, east rim', at: [-4.6, G, 5], yaw: 90, text: 'Look at how each side of the hole is held back or cut to a slope. Trucks, spoil and people keep back from the edge because their weight pushes on it.' },
-  { id: 'pit-ramp', view: 'site', name: 'Excavation ramp', at: [-34, G, 43], yaw: 0, text: 'The way down for machines and people. Machines have the ramp first: wait until it is clear.' },
+  { id: 'pit-ramp', view: 'site', name: 'Excavation ramp', at: [-34, G, 43], yaw: 0, text: 'The way down for trucks and machines only. People use the timber stair in the south-east corner of the pit.' },
   { id: 'excavation', view: 'site', name: 'Excavation, bottom', at: [-32, SITE.pitDepth, 10], yaw: 0, text: 'Five metres down, where the future parkade starts. Know your way out before you start work.' },
   { id: 'muster-1', view: 'site', name: 'Muster point 1', at: [-45, G, 45], yaw: -90, text: 'For everyone west of the hoist. Go to your foreperson and be counted. Nobody goes back in for tools.' },
   { id: 'muster-2', view: 'site', name: 'Muster point 2', at: [95, G, 27], yaw: 90, text: 'For everyone east of the hoist, and the trailers. Forepersons report names, not numbers.' },

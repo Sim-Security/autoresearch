@@ -93,7 +93,7 @@ export default {
     const mkPin = (c) => { const d = h('b'), el = h('div', { class: 'hud-pin ' + c }, h('div', null, d, h('div', { html: '<svg viewBox="0 0 18 13"><path d="M1.5 0h15L9 11.5z" fill="#ffe100" stroke="#15181a" stroke-width="2" stroke-linejoin="round"/></svg>' }))); return { el, d, last: '', w: 0, dx: 0 }; }, pin = mkPin('goal'), pinW = mkPin('way');
     const dot = h('div', { class: 'hud-dot' });
     const uIc = h('span', { style: { display: 'grid' } }), uTx = h('span'), hold = h('span', { class: 'ho' }), use = h('button', { class: 'hud-use', type: 'button', 'aria-label': 'Use', data: { k: 'use' } }, hold, uIc, uTx, h('kbd', null, 'E')); let holdT = 0;
-    press(use, () => { if (st.cur?.hold) return; if (st.cur) go('use')(); }); use.addEventListener('pointerdown', () => { if (st.cur?.hold) holdT = .0001; }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) use.addEventListener(t, () => { holdT = 0; hold.style.setProperty('--h', 0); });
+    press(use, () => { if (st.cur?.hold) return; if (st.cur) go('use')(); else if (st.act) { sim.audio.play('ui-tap'); st.act.run(); } }); use.addEventListener('pointerdown', () => { if (st.cur?.hold) holdT = .0001; }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) use.addEventListener(t, () => { holdT = 0; hold.style.setProperty('--h', 0); });
     const B = {
       inspect: key('hud-k', 'inspect', 'camera', 'Inspect', go('inspect'), 'F'), tablet: key('hud-k', 'tablet', 'tablet', 'Tablet', () => { sim.audio.play('ui-tap'); if (ui.apps.get('home')) sim.input.press('tablet'); else menu(); }, 'Tab'),
       jump: key('hud-s', 'jump', 'jump', 'Jump', () => sim.input.press('jump'), null, { down: true }), crouch: key('hud-s', 'crouch', 'crouch', 'Crouch', () => sim.input.press('crouch'), 'C'), torch: key('hud-s', 'torch', 'torch', 'Torch', () => api.torch(), 'T'),
@@ -133,7 +133,12 @@ export default {
     const point = (o) => { const a = o && (typeof o.at === 'function' ? o.at() : o.at || o.pos); if (!a) return null; if (Array.isArray(a)) v.set(a[0], a[1], a[2]); else v.copy(a); return Number.isFinite(v.x) ? v : null; };
     const lamp = { x: 0, y: 0, z: 0, color: '#fff3dc', intensity: 9, range: 15 }, lights = sim.scene.children, ray = { excludeBody: sim.player.body, groups: sim.physics.GROUPS?.solidRay }; let lampAt = 1.5, lampT = 0;
     sim.bus.on('map:waypoint', (w) => { st.way = w?.at ? w : null; refresh(); }); sim.bus.on('objective:change', () => refresh());
-    sim.bus.on('interact:current', (c) => { st.cur = c; const on = !!c; use.classList.toggle('on', on); dot.classList.toggle('on', on); const ic = on ? c.icon || 'hand' : 'hand'; if (uIc._i !== ic) { uIc._i = ic; uIc.replaceChildren(icon(ic, 30)); } uTx.textContent = on ? (c.label || 'Use') + (c.hold ? ' (hold)' : '') : ''; use.setAttribute('aria-label', on ? c.label || 'Use' : 'Nothing to use here'); });
+    // The big button: what is in front of you or, with nothing in reach, what the job asks for ("Open Drawings", "Answer now")
+    function showUse() {
+      const c = st.cur, a = st.act = c ? null : sim.objective?.action || null, on = !!(c || a), label = c?.label || a?.label || 'Use'; use.classList.toggle('on', on); dot.classList.toggle('on', !!c);
+      const ic = c ? c.icon || 'hand' : a ? sim.objective.type === 'app' ? 'tablet' : 'chat' : 'hand'; if (uIc._i !== ic) { uIc._i = ic; uIc.replaceChildren(icon(ic, 30)); } uTx.textContent = on ? label + (c?.hold ? ' (hold)' : '') : ''; use.setAttribute('aria-label', on ? label : 'Nothing to use here');
+    }
+    sim.bus.on('interact:current', (c) => { st.cur = c; showUse(); });
     uIc.replaceChildren(icon('hand', 30));
     sim.bus.on('kpi:change', ({ key: k, delta, reason } = {}) => {
       const i = KPIS.findIndex((x) => x.id === k), d = Math.round(delta); if (i < 0 || !delta) return; paintKpi(); const el = bars[i]; el.classList.remove('fu', 'fd'); void el.offsetWidth; el.classList.add(delta > 0 ? 'fu' : 'fd');
@@ -146,7 +151,7 @@ export default {
 
     // What the strip shows: the mission objective, or the waypoint you set yourself
     function refresh() {
-      const o = sim.objective || null, g = o || st.way; st.goal = o; const on = !!g; goalEl.classList.toggle('hidden', !on); goalEl.classList.toggle('way', !o && on); if (on) { set(gText, (g.text || g.label || g.title || 'Current objective') + (g.progress ? ` (${g.progress.have} of ${g.progress.need})` : '')); goalEl.setAttribute('aria-label', gText.textContent); } const has = !!point(g); goalEl.firstChild.classList.toggle('hidden', !has); gDist.classList.toggle('hidden', !has); place();
+      const o = sim.objective || null, g = o || st.way; st.goal = o; const on = !!g; goalEl.classList.toggle('hidden', !on); goalEl.classList.toggle('way', !o && on); if (on) { set(gText, (g.text || g.label || g.title || 'Current objective') + (g.progress ? ` (${g.progress.have} of ${g.progress.need})` : '')); goalEl.setAttribute('aria-label', gText.textContent); } const has = !!point(g); goalEl.firstChild.classList.toggle('hidden', !has); gDist.classList.toggle('hidden', !has); showUse(); place();
     }
     let lastPx = 1e9, W = 0;
     function mark(o, m, p, eye) { // compass flag and marker in the world. Returns bearing in degrees relative to the view

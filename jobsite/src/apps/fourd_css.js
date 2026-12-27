@@ -1,7 +1,7 @@
 // Styles for the 4D build theatre. Same drawing-sheet identity as the rest of the tablet: ink, bond paper, yellow for what is current, red for critical.
 export const css = `
 .app-body.app-fourd{overflow:hidden;padding-bottom:0;display:flex;flex-direction:column;background:var(--paper)}
-.app-fourd .f4{flex:1;min-height:0;display:grid;grid-template:minmax(0,1fr) auto minmax(0,var(--pan,40%))/minmax(0,1fr);grid-template-areas:"stage" "time" "panel"}
+.app-fourd .f4{flex:1;min-height:0;display:grid;grid-template:minmax(0,1fr) auto minmax(0,var(--pan,36%))/minmax(0,1fr);grid-template-areas:"stage" "time" "panel"}
 .app-fourd .f4-stage{grid-area:stage;position:relative;overflow:hidden;background:#e4e6e3;border-bottom:2px solid var(--ink)}
 .app-fourd .f4-gl,.app-fourd .f4-ov{position:absolute;inset:0;width:100%;height:100%;display:block}.app-fourd .f4-ov{touch-action:none;cursor:grab}
 .app-fourd .f4-date{position:absolute;left:8px;top:8px;pointer-events:none;background:var(--paper);border:2px solid var(--ink);display:flex}
@@ -15,7 +15,7 @@ export const css = `
 .app-fourd .f4-none{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;background:#eceeeb}
 .app-fourd .f4-time{grid-area:time;background:var(--paper);border-bottom:2px solid var(--ink)}
 .app-fourd .f4-time canvas{display:block;width:100%;touch-action:none}.app-fourd .f4-map{height:66px;cursor:ew-resize}.app-fourd .f4-tape{height:42px;cursor:grab;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
-.app-fourd .f4-run{display:flex;height:48px}.app-fourd .f4-run button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700;font-size:15px;border-left:1px solid var(--line);white-space:nowrap}.app-fourd .f4-run button:first-child{border-left:0}.app-fourd .f4-run button:active{background:var(--hl)}.app-fourd .f4-run .go{flex:1.5;background:var(--ink);color:#fff;font-size:17px}.app-fourd .f4-run .go:active,.app-fourd .f4-run .go[aria-pressed=true]{background:var(--hl);color:var(--ink)}
+.app-fourd .f4-run{display:flex;height:48px}.app-fourd .f4-run button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700;font-size:15px;border-left:1px solid var(--line);white-space:nowrap}.app-fourd .f4-run button:first-child{border-left:0}.app-fourd .f4-run button:active{background:var(--hl)}.app-fourd .f4-run span{display:inline-flex}.app-fourd .f4-run .go{flex:1.5;background:var(--ink);color:#fff;font-size:17px}.app-fourd .f4-run .go:active,.app-fourd .f4-run .go[aria-pressed=true]{background:var(--hl);color:var(--ink)}
 .app-fourd .f4-panel{grid-area:panel;display:flex;flex-direction:column;background:var(--sheet);min-height:0}.app-fourd .f4-panel>.tabs .tab{flex:1 0 auto;justify-content:center;padding:9px 10px;min-height:44px}
 .app-fourd .f4-body{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:calc(10px + var(--sb))}
 .app-fourd .f4-sum{display:flex;gap:0;background:var(--paper);border-bottom:2px solid var(--ink)}.app-fourd .f4-sum div{flex:1;padding:6px 10px 7px;border-left:1px solid var(--ink);font-size:13.5px;line-height:1.2;color:var(--ink-2)}.app-fourd .f4-sum div:first-child{border-left:0}.app-fourd .f4-sum b{display:block;font:700 25px/1 var(--head);color:var(--ink);font-variant-numeric:tabular-nums}.app-fourd .f4-sum .red b{color:var(--red)}
@@ -32,5 +32,7 @@ export const css = `
 .f4-views{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 14px}.f4-views button{min-height:48px;border:2px solid var(--ink);border-radius:4px;font-weight:700;background:var(--paper);line-height:1.1}.f4-views button:active,.f4-views [aria-pressed=true]{background:var(--hl)}.f4-set{display:flex;align-items:center;gap:12px;padding:5px 0;border-bottom:1px solid var(--line)}.f4-set>div:first-child{flex:1}.f4-set b{display:block;line-height:1.2}.f4-set small{color:var(--ink-2);font-size:14px;line-height:1.3;display:block}.f4-views+h3,.f4-sheet h3{font:700 20px/1.1 var(--head);margin:14px 0 6px}
 @media (max-width:389px){.app-fourd .f4-btns .t{display:none}}
 .app-fourd .f4.land{grid-template:minmax(0,1fr) auto/minmax(0,1fr) 316px;grid-template-areas:"stage panel" "time panel"}.app-fourd .f4.land .f4-panel{border-left:2px solid var(--ink)}.app-fourd .f4.land .f4-time{border-bottom:0;padding-bottom:var(--sb)}.app-fourd .f4.land .f4-map{height:50px}.app-fourd .f4.land .f4-tape{height:36px;border-bottom:0}.app-fourd .f4.land .f4-run{height:46px;border-bottom:2px solid var(--ink);background:var(--paper);flex:none}.app-fourd .f4.land .f4-flag{bottom:58px}
+.app-fourd .f4-body .ui-seg button{padding-left:4px;padding-right:4px;min-width:0}.app-fourd .f4.land:not(.wide) .f4-body .ui-seg button{font-size:14.5px}
+.app-fourd .f4.land:not(.wide) .f4-panel>.tabs .tab{padding:9px 5px;min-width:0}
 .app-fourd .f4.land.wide{grid-template-columns:minmax(0,1fr) 400px}.app-fourd .f4.land.wide .f4-map{height:92px}.app-fourd .f4.land.wide .f4-tape{height:44px}
 `;

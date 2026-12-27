@@ -31,7 +31,7 @@ function carrier(k) {
   k.cyl(P, -.86, 1.58, -1.12, .09, .012, { seg: 16, color: '#f0f0ea', ...N }); k.cyl(P, -.86, 1.592, -1.12, .07, .006, { seg: 16, color: '#b7d94c', ...N }); k.cyl(P, -.852, 1.599, -1.115, .02, .003, { seg: 10, color: '#fbfdf0', ...N }); // bubble level
   both((s) => { k.box(P, s * 2.05, .66, 0, .34, .34, 1.7, { color: DK }); k.sphere(P, s * 2.05, .82, 0, .3, { color: '#2f3335', seg: 10 }); }); k.box(P, -3.35, 1.44, 0, .7, .06, 2.3, { color: '#3a4043' });
   k.box(P, -3.4, 1.12, .8, .5, .34, .7, { color: '#a78f6c' }); for (let i = 0; i < 3; i++) k.box('lumber', -3.4, 1.5 + i * .09, -.75, .6, .085, .12, { ry: i % 2 ? 1.2 : 0, ...N }); k.cyl(P, 3.35, 1.44, .7, .19, .24, { seg: 14, color: DK }); for (let i = 0; i < 3; i++) k.tube(P, [[3.1, 1.48 + i * .03, -.9], [3.55, 1.48 + i * .03, -.92], [3.6, 1.48 + i * .03, -.5], [3.15, 1.48 + i * .03, -.48], [3.1, 1.48 + i * .03, -.88]], .018, { color: '#d98d1c', bend: .12, ...N });
-  k.cyl(P, 0, 1.42, 0, .84, .3, { seg: 28, color: DK }); k.cyl('metal', 0, 1.56, 0, .9, .07, { seg: 28, color: GR, ...N }); k.sign({ text: 'RT60', bg: 'none', fg: CREAM, px: 200, weight: 800 }, -1.0, 1.17, .522, .5, .2);
+  k.cyl(P, 0, 1.42, 0, .84, .3, { seg: 28, color: DK }); k.cyl('metal', 0, 1.56, 0, .9, .07, { seg: 28, color: GR, ...N }); k.sign({ text: 'MC-2', bg: 'none', fg: CREAM, px: 200, weight: 800 }, -1.0, 1.17, .522, .5, .2);
 }
 function upper(k) {
   k.box(P, -.35, 0, 0, 4.4, .16, 1.7, { color: TEALD }); both((s) => { plate(k, P, [[1.5, .14], [.9, .56], [-.7, 1.38], [-1.15, 1.5], [-1.65, 1.5], [-2.55, .8], [-2.55, .14]], s > 0 ? .42 : -.5, s > 0 ? .5 : -.42, { color: TEAL, holes: [[-1.95, .55, .16]] }); pin(k, P, -1.4, 1.0, s * .5, s * .58, .17, { color: GR }); });
@@ -60,7 +60,7 @@ function section(k, i) {
   both((s) => k.box(P, end - .06, -h / 2 - .02, s * (w / 2 + .012), .14, h + .04, .03, { color: DK })); k.box(P, end - .06, h / 2, 0, .14, .03, w + .05, { color: DK, ...N }); k.box(P, end - .06, -h / 2 - .03, 0, .14, .03, w - b, { color: DK, ...N });
 }
 function boomBase(k) {
-  section(k, 0); both((s) => { k.box(P, 3.9, .1, s * .304, 8.6, .16, .008, { color: TEAL, ...N }); k.sign({ text: 'RT60   60 t', bg: 'none', fg: '#17191b', px: 160, weight: 800 }, 5.6, -.1, s * .31, 2.2, .3, { ry: s > 0 ? 0 : Math.PI }); k.box(P, 5.2, -.56, s * .16, .5, .3, .06, { color: DK }); pin(k, P, 0, 0, s * .3, s * .42, .2, { color: GR }); });
+  section(k, 0); both((s) => { k.box(P, 3.9, .1, s * .304, 8.6, .16, .008, { color: TEAL, ...N }); k.sign({ text: 'MC-2   60 t', bg: 'none', fg: '#17191b', px: 160, weight: 800 }, 5.6, -.1, s * .31, 2.2, .3, { ry: s > 0 ? 0 : Math.PI }); k.box(P, 5.2, -.56, s * .16, .5, .3, .06, { color: DK }); pin(k, P, 0, 0, s * .3, s * .42, .2, { color: GR }); });
   k.box(P, 0, -.3, 0, .9, .6, .62, { color: TEALD }); pin(k, P, 1.9, .16, .31, .45, .3, { color: DK }); pin(k, P, 1.9, .16, .45, .47, .22, { color: LG }); k.tube(P, [[2.1, .4, .4], [6, .44, .36], [10.1, .44, .32]], .01, { color: '#1b1d1f', ...N }); k.cyl(P, 2.9, -.02, -.33, .16, .03, { rx: HP, seg: 18, color: '#f0f0ea', ...N }); rod(k, [2.9, -.02, -.345], [2.9, -.14, -.345], .008, RD); // reel for the length cable, angle dial
 }
 function boomHead(k) { // origin at the end of the last section, tip at x = .75

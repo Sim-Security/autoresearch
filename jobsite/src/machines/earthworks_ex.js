@@ -23,7 +23,7 @@ export function solve(r, y, c, out = {}) {
 export function createExcavator(E, unit) {
   const { sim, soil } = E, T = () => sim.terrain, u = unit, b = u.b, H = (x, z) => T()?.height(x, z) ?? E.floor;
   const S = { x: -29.6, y: E.floor, z: 2, yaw: PI / 2, pitch: 0, roll: 0, swing: 0, boom: .5, stick: 1.5, bucket: 1.6, tl: 0, tr: 0, fill: 0 }, P = { ...S }, v = { swing: 0, boom: 0, stick: 0, bucket: 0, tl: 0, tr: 0 }, cmd = { swing: 0, boom: 0, stick: 0, bucket: 0, tl: 0, tr: 0 };
-  const L = { lean: 0, leanV: 0, jack: 0, gp: 0, gr: 0, tip: 0, res: 0, pen: 0, stall: false, hit: 0, dug: 0, load: 0, over: false, bump: 0 };
+  const L = { lean: 0, leanV: 0, jack: 0, gp: 0, gr: 0, tip: 0, res: 0, pen: 0, gap: 1, pull: false, stall: false, hit: 0, dug: 0, load: 0, over: false, bump: 0 };
   const f = {}, tooth = [V(), V(), V()], prevT = V(), velT = V(), heel = V(), mouth = V(), pts = Array.from({ length: 9 }, () => V()), n1 = V(), n2 = V(), J = new THREE.Matrix4(), keep = {};
   let tick = 0, spill = 0, spillAt = V(), bodies = [], still = 0;
 
@@ -56,7 +56,7 @@ export function createExcavator(E, unit) {
     keep.swing = S.swing; keep.boom = S.boom; keep.stick = S.stick; keep.bucket = S.bucket; S.swing += v.swing * dt;
     for (const [k, lo, hi] of [['boom', EX.boomMin, EX.boomMax], ['stick', EX.stickMin, EX.stickMax], ['bucket', EX.bucketMin, EX.bucketMax]]) { S[k] += v[k] * dt; if (S[k] < lo || S[k] > hi) { S[k] = clamp(S[k], lo, hi); L.bump = abs(v[k]) > .3 ? 1 : L.bump; v[k] = 0; } }
     travel(dt, o); ground(dt); lean(dt); pose(S, false); sample();
-    if (!o.virtual) { const t = touching(); if (t) { const sp = abs(v.swing) * f.r + abs(v.boom) * f.r * .5 + abs(v.stick) * 2 + .1; for (const k of JOINTS) { const was = keep[k]; keep[k] = S[k]; S[k] = was; } pose(S, false); if (touching()) { for (const k of JOINTS) { S[k] = keep[k]; v[k] *= .9; } pose(S, false); } /* already in contact: let it work free */ else for (const k of JOINTS) v[k] *= -.12; sample(); if (sim.elapsed - L.hit > 1.2) { L.hit = sim.elapsed; E.onHit?.(t, sp); } } dig(dt); } else { L.pen = o.pen || 0; L.res = o.pen ? .35 : 0; L.stall = false; }
+    if (!o.virtual) { const t = touching(); if (t) { const sp = abs(v.swing) * f.r + abs(v.boom) * f.r * .5 + abs(v.stick) * 2 + .1; for (const k of JOINTS) { const was = keep[k]; keep[k] = S[k]; S[k] = was; } pose(S, false); if (touching()) { for (const k of JOINTS) { S[k] = keep[k]; v[k] *= .9; } pose(S, false); } /* already in contact: let it work free */ else for (const k of JOINTS) v[k] *= -.12; sample(); if (sim.elapsed - L.hit > 1.2) { L.hit = sim.elapsed; E.onHit?.(t, sp); } } dig(dt); } else { L.pen = o.pen || 0; L.gap = 1; L.pull = false; L.res = o.pen ? .35 : 0; L.stall = false; }
     pour(dt); velT.subVectors(tooth[1], prevT).divideScalar(dt); move(); return S;
   }
   function travel(dt, o) {
@@ -71,9 +71,9 @@ export function createExcavator(E, unit) {
     if (r > 1 && air) { if (!L.over) { L.over = true; E.onTip?.(r); } } else if (r < .93) L.over = false; const want = air ? .006 * r + max(0, r - .82) * .34 : -L.jack, kick = -(v.boom - (L.vb || 0)) / dt * .0016 * clamp(f.r / 6) - (v.stick - (L.vs || 0)) / dt * .0008; L.vb = v.boom; L.vs = v.stick; L.leanV += ((min(want, .085) - L.lean) * 26 - L.leanV * 3.4 + kick * 26) * dt; L.lean = clamp(L.lean + L.leanV * dt, -.07, .1); S.roll = L.gr - L.lean * sin(th); S.pitch = L.gp - L.lean * cos(th);
   }
   function dig(dt) {
-    let pen = 0; for (const p of tooth) pen = max(pen, H(p.x, p.z) - p.y); const hp = H(heel.x, heel.z) - heel.y, down = tooth[1].y < prevT.y - 1e-4 || heel.y < H(heel.x, heel.z) - .1, A = T()?.pit?.digArea, soft = A && tooth[1].x > A[0] + .5 && tooth[1].x < A[2] - .5 && tooth[1].z > A[1] + .5 && tooth[1].z < A[3] - .5; L.pen = pen; L.heel = hp; L.stall = false;
+    let pen = 0; for (const p of tooth) pen = max(pen, H(p.x, p.z) - p.y); const hp = H(heel.x, heel.z) - heel.y, down = tooth[1].y < prevT.y - 1e-4 || heel.y < H(heel.x, heel.z) - .1, A = T()?.pit?.digArea, soft = A && tooth[1].x > A[0] + .5 && tooth[1].x < A[2] - .5 && tooth[1].z > A[1] + .5 && tooth[1].z < A[3] - .5; L.pen = pen; L.gap = tooth[1].y - H(tooth[1].x, tooth[1].z); L.heel = hp; L.stall = false;
     const c = f.c = S.boom - S.stick - S.bucket + S.pitch, tx = cos(c), ty = sin(c), ox = sin(c), oy = -cos(c); // tooth direction and opening direction in the boom plane
-    const cs = cos(S.yaw + S.swing), sn = -sin(S.yaw + S.swing), vr = ((tooth[1].x - prevT.x) * cs + (tooth[1].z - prevT.z) * sn) / dt, vy = (tooth[1].y - prevT.y) / dt, cut = vr * tx + vy * ty, sweep = vr * ox + vy * oy, biting = cut > .02 || sweep > .02;
+    const cs = cos(S.yaw + S.swing), sn = -sin(S.yaw + S.swing), vr = ((tooth[1].x - prevT.x) * cs + (tooth[1].z - prevT.z) * sn) / dt, vy = (tooth[1].y - prevT.y) / dt, cut = vr * tx + vy * ty, sweep = vr * ox + vy * oy, biting = cut > .02 || sweep > .02; L.pull = biting;
     // pressing the back of the bucket, or digging too deep in one bite: the ground pushes back and the front of the machine comes up
     const limit = soft ? .62 : .05; if ((hp > (soft ? .46 : .06) && down && cmd.boom < 0) || (pen > limit && down)) { S.boom = keep.boom; S.stick = keep.stick; S.bucket = keep.bucket; v.boom = max(0, v.boom) * .5; v.stick *= .4; v.bucket *= .5; L.stall = true; L.jack = min(.05, L.jack + dt * .08); pose(S, false); sample(); } else L.jack = max(0, L.jack - dt * .12);
     L.res += ((pen > 0 ? clamp(.12 + pen * 1.15 + (soft ? 0 : .5)) : 0) - L.res) * min(1, dt * 12);
@@ -83,7 +83,7 @@ export function createExcavator(E, unit) {
     }
   }
   function pour(dt) { // soil stays while the opening faces up, then runs out over the lip
-    if (S.fill <= 0 || L.pen > .02) return; /* in the cut the ground holds it in */ const c = S.boom - S.stick - S.bucket + S.pitch, up = -cos(c), rate = up < .58 ? (.58 - up) * 1.9 : S.fill > EX.capacity ? .25 : 0; if (!rate) return; const q = min(S.fill, rate * dt + (S.fill < .06 && up < .3 ? S.fill : 0)); S.fill -= q; b.bucket.localToWorld(n2.set(1.1, -.05, 0)); soil.emit(n2, q, .42); E.onDump?.(n2, q);
+    if (S.fill <= 0 || L.pen > .02 || (L.gap < .12 && L.pull)) return; /* in the cut the ground holds it in, and a flat finishing pass drags its shavings along */ const c = S.boom - S.stick - S.bucket + S.pitch, up = -cos(c), rate = up < .58 ? (.58 - up) * 1.9 : S.fill > EX.capacity ? .25 : 0; if (!rate) return; const q = min(S.fill, rate * dt + (S.fill < .06 && up < .3 ? S.fill : 0)); S.fill -= q; b.bucket.localToWorld(n2.set(1.1, -.05, 0)); soil.emit(n2, q, .42); E.onDump?.(n2, q);
     const t = E.truckAt?.(S.x, S.z); if (t && t.receive(n2, q)) return; spill += q; spillAt.copy(n2); if (spill > .12) { T()?.fill?.(spillAt.x, spillAt.z, .95, clamp(spill * .42, .03, .3)); E.onSpill?.(spillAt, spill); spill = 0; }
   }
   // ---- solid parts -----------------------------------------------------------------------------------------------------------
