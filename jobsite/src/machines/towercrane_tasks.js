@@ -43,7 +43,7 @@ export function createTasks(C) {
     if (j.stage === 'clear') { const up = S.hook.y - .74 - C.topOf(l); if (up > 3.5) return { text: j.done || 'Down, square and unhooked.', progress: 1, done: true, notes: j.notes }; return { text: 'Raise the hook clear before you move away.', progress: .95 }; }
     return { text: '', progress: 0 };
   }
-  const cap = (s) => s[0].toUpperCase() + s.slice(1);
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   function yawError(l, yaw) { const q = l.body.rotation(), a = 2 * Math.atan2(q.y, q.w); let d = yaw - a; d -= Math.PI * Math.round(d / Math.PI); return -d; }
   function settle(j, p) { // judge the landing once, when the riggers unhook
     const miss = Math.hypot(p.x - j.drop.x, p.z - j.drop.z), hard = j.load.impact, turn = j.yaw == null ? 0 : Math.abs(yawError(j.load, j.yaw)) * 57.3; j.notes = [{ good: miss < j.tol, text: `${miss.toFixed(2)} m from the middle of the landing` }, { good: hard < .35, text: hard < .12 ? 'Touchdown you could not feel' : `Touchdown at ${hard.toFixed(2)} m/s` }, { good: j.swing < 2.2, text: `Largest swing ${j.swing.toFixed(1)} m` }]; if (j.tested) j.notes.push({ good: true, text: 'Test lift held before flying' });

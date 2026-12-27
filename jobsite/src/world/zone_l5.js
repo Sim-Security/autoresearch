@@ -1,11 +1,13 @@
 // LEVEL 5 (y 18). Stripped on Monday 5 October 2026 and standing on reshores.
 //
 // Story of the day, Tuesday 6 October 2026
-//  - West of the pour break (x < 33.6) the forms under Level 6 pour 13 came down yesterday. Reshores went straight back in to drawing RS-05.
-//  - East of the pour strip (x > 34.8) the shoring still holds the Level 6 deck for pour 14 on Thursday at 05:00. Nobody touches it.
+//  - Pour 13 above grids 1 to 4 is 12 days old. Its forms came down yesterday and reshores went straight back in to drawing RS-05.
+//  - Two areas still stand on their original shoring: pour 13B (north side, grid 3 to 4.7, placed Saturday, three days old) and everything
+//    east of the joint at x 33.6, which carries the Level 6 deck for pour 14 on Thursday at 05:00. Nobody touches those.
 //  - Stonepath stacks tables and plywood in the south-west bays to fly up for pour 15. Bea lays out the first priority walls: shafts and corridors.
 //  - One core is being drilled for the medication room, the riser crew sets pipe in the shaft, Ola sprays the fireproofing mock-up,
-//    Queenie runs the test cylinders, and last night's rain came in through the open pour strip.
+//    Queenie runs the test cylinders, and last night's rain dripped in through the shaft opening and the construction joint.
+// The Level 6 deck itself (plywood, joists, bearers down to y 21.822) is built by zone_l6.js. This file owns the shoring under it.
 //
 // Plan (x east, z south): corridor N z 10.2..12.9, corridor S z 23.1..25.8, corridor W x 6..8.7, corridor E x 45.3..48, hoist aisle x 15.2..19 z 26..36.
 // Everything inside build() is relative to the slab: k.push(0, Y, 0). Gameplay points use world coordinates through at().
@@ -21,8 +23,8 @@ const HAND = '"Chalkboard SE","Segoe Print","Comic Sans MS",Barlow,sans-serif', 
 // ---- deficiencies ----------------------------------------------------------------------------------------------------------------------
 const D = (id, title, kind, category, severity, trade, roles, at, r, look, answers, action, why, fix, spec) => ({ id, title, kind, category, severity, trade, roles, at, r, look, answers: answers.map((t) => (t[0] === '*' ? { t: t.slice(1), ok: true } : { t })), action, why, fix, ref: { spec } });
 export const DEFICIENCIES = [
-  D('l5-reshore-removed', 'Reshore taken out of the pattern', 'hazard', 'safety', 3, 'formwork', ['superintendent', 'field-coordinator', 'hse'], W(19.125, .25, 5.6), 1.1,
-    'Room 5104, second row in from the north edge. Compare the posts with drawing RS-05.',
+  D('l5-reshore-removed', 'Reshore taken out of the pattern', 'hazard', 'safety', 3, 'formwork', ['superintendent', 'field-coordinator', 'hse'], W(16.875, .25, 5.6), 1.1,
+    'Room 5103, third row in from the north edge. Compare the posts with drawing RS-05.',
     ['The bay is only waiting for paint', '*One post is lying on the slab and its spot in the pattern is empty', 'The posts are too close together for the drywall crew'], 'stop-work',
     'Level 6 is 12 days old and still gaining strength. The posts share its weight, and the weight of the next pour, with the floors below. Take one away and the slab spans further than the engineer checked.',
     'Keep people out of the bay and call Stonepath and the structural engineer. The post goes back on its paint mark, snug and plumb, only after Brightwater says how. Then find out who moved it and why.', 'Reshoring drawing RS-05 and concrete formwork section'),
@@ -96,11 +98,11 @@ export const DEFICIENCIES = [
     ['The lamps are the wrong colour', '*The light string is dead and its plug is lying on the floor', 'The lobby does not need light until the elevators run'], 'observation',
     'Six open hoistways face this lobby. People cut through it to reach the shaft crew. In the dark they cannot see a missing barricade or a cord on the floor.',
     'Get Voltline to plug it in on its own circuit, test every lamp and tag the plug so nobody borrows it. Close the lobby until it is lit.', 'Site safety plan, temporary lighting'),
-  D('l5-ladder', 'Access ladder is not tied off', 'hazard', 'safety', 2, 'formwork', ['hse', 'field-coordinator'], W(33.75, 3.3, 27.9), 1.2,
-    'Ladder at the pour strip up to the Level 6 deck.',
-    ['*Nothing holds the ladder at the top or the foot', 'Extension ladders are not allowed on a jobsite', 'The ladder is too tall for the opening'], 'stop-work',
-    'The rebar crew uses it all day with tools in their hands, and it stands on a wet slab. When the top slides sideways nobody can hold it from below.',
-    'Close the ladder, tie the top on both sides, block the foot and check that it stands about 1 m above the landing. Better: send the crew up stair A.', 'Site safety plan, ladders'),
+  D('l5-ladder', 'Access ladder is not tied off', 'hazard', 'safety', 2, 'fireproofing', ['hse', 'field-coordinator'], W(31.5, 3.5, 27.24), 1,
+    'Ladder leaning on the steel beam between grids D/4 and D/5.',
+    ['*Nothing holds the ladder at the top or the foot', 'Extension ladders are not allowed on a jobsite', 'The ladder should lean on the column, not on the beam'], 'stop-work',
+    'The top rests on a narrow, dusty flange and the feet stand on a damp slab. When it slides sideways nobody can hold it from below, and the person on it has a trowel in one hand.',
+    'Take it down until it is tied at the top on both sides with the feet blocked. For work along the whole beam, a rolling scaffold is the right tool. There is one in room 5102.', 'Site safety plan, ladders'),
   D('l5-good-reshore', 'Reshores match the drawing', 'good', 'coordination', 1, 'formwork', ['superintendent', 'field-coordinator', 'qaqc'], W(5.72, 1.7, 17.2), 1.5,
     'Row of posts on the west corridor, in front of the RS-05 drawing.',
     ['The posts block the way to the rooms and should be moved', 'Every second post can come out this week', '*Nothing wrong: spacing, plumb, plates and paint marks all match RS-05'], 'praise',
@@ -139,10 +141,10 @@ const stain = (k, x, z, a, b, color, o = {}) => k.sign(CELLS['soft' + (o.v ?? Ma
 const tag = (k, x, y, z, head, text, o = {}) => k.sign({ head, headBg: o.headBg || GREEN, headFg: o.headFg || '#fff', text, bg: o.bg || '#f6f4ec', px: 620, headH: .28 }, x, y, z, o.w || .14, o.h || .2, { ry: o.ry || 0, rz: o.rz ?? .05 });
 
 // ---- reshoring pattern (drawing RS-05 is drawn from the same list, so the paper always matches the floor) -------------------------------------
-const MISSING = [19.125, 5.6];
+const MISSING = [16.875, 5.6], YOUNG = [19.05, -.45, 33.55, 9.85], HEAD = 3.822; // pour 13B, and the underside of the bearers that carry it
 const atDrop = (x, z) => { const dx = abs(x - round(x / 9) * 9), dz = abs(z - round(z / 9) * 9); return dx < 1.28 && dz < 1.28 && !(round(x / 9) === 3 && round(z / 9) === 2); };
 function reshores() {
-  const out = [], add = (x, z) => { if (!atDrop(x, z) && !(x > 15.1 && x < 19.1 && z > 26)) out.push([x, z]); }, X = []; for (let i = 0; i < 15; i++) X.push(1.125 + 2.25 * i);
+  const out = [], add = (x, z) => { if (!atDrop(x, z) && !(x > 15.1 && x < 19.1 && z > 26) && !(x > YOUNG[0] - .1 && z < 9.7)) out.push([x, z]); }, X = []; for (let i = 0; i < 15; i++) X.push(1.125 + 2.25 * i);
   for (const x of X) for (const z of [1.3, 3.45, 5.6, 7.65, 28.3, 30.45, 32.6, 34.75]) add(x, z);             // rooms, north and south
   for (let i = 0; i < 22; i++) { const x = .75 + 1.5 * i; add(x, 9.9); add(x, 26.1); if (x < 5.9 || (x > 8.9 && x < 12.2)) add(x, 13.15); if (x < 5.9 || (x > 8.9 && x < 20.9)) add(x, 22.85); } // tighter along the aisles
   for (let i = 0; i < 6; i++) add(5.72, 14.65 + 1.5 * i);                                                     // west corridor
@@ -172,7 +174,7 @@ function holeMesh(list) {
       }` })); m.name = 'l5-holes'; m.matrixAutoUpdate = false; return m;
 }
 
-// ---- standing water: a thin sheet that mirrors the soffit, the open pour strip and the sky. The slab above is a plane, so the reflection is exact
+// ---- standing water: a thin sheet that mirrors the soffit, the shaft opening and the sky. The slab above is a plane, so the reflection is exact
 // apart from the posts. list: [x, z, a, b, ry, keep] with keep = how much of the floor still shows through the film.
 function waterMesh(sim, list, rand) {
   const p = [], e = [], idx = [], N = 60; for (const [x, z, a, b, ry = 0, keep = .72] of list) {
@@ -187,19 +189,19 @@ function waterMesh(sim, list, rand) {
       float h2(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 4375.5); }
       float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }
       void main(){
-        vec2 q = vW.xz * 5.; vec3 n = normalize(vec3((n2(q + uT * .5) - .5) * .022, 1., (n2(q.yx - uT * .4) - .5) * .022)), V = normalize(cameraPosition - vW), R = reflect(-V, n); R.y = max(R.y, .004);
-        vec3 Q = vW + R * ((22.2 - vW.y) / R.y), sky = mix(uHor, uZen, 1. - exp(-R.y * 3.6)) * .85, c;
+        vec2 q = vW.xz * 2.2; vec3 n = normalize(vec3((n2(q + uT * .3) - .5) * .007, 1., (n2(q.yx - uT * .25) - .5) * .007)), V = normalize(cameraPosition - vW), R = reflect(-V, n); R.y = max(R.y, .004);
+        vec3 Q = vW + R * ((22.2 - vW.y) / R.y), sky = mix(uHor, uZen, 1. - exp(-R.y * 3.6)) * .5, c;
         float side = min(min(Q.x + .5, 54.5 - Q.x), min(Q.z + .5, 36.5 - Q.z)), day = dot(uHor, vec3(.33)), rim = exp(-max(side, 0.) / 2.4);
-        if (side < 0.) c = (Q.x > 54.5 || Q.z > 36.5) ? sky * vec3(.42, .66, .52) : sky;
-        else if (Q.x < 33.6) { c = vec3(.052, .048, .043) * (.65 + .7 * n2(Q.xz * .7)) * (.35 + day) * (1. + 2.6 * rim); float a = min(abs(Q.z - 11.6), abs(Q.z - 24.5)), b = (fract((Q.x - 1.1) / 3.) - .5) * 3.; c += vec3(1.7, 1.2, .62) * exp(-(a * a + b * b) * 55.) + vec3(.10, .072, .04) * exp(-(a * a + b * b) * 1.1); }
-        else if (Q.x < 34.8) { c = sky * mix(1., .14, step(fract(Q.z / .4), .07)); }
-        else { float j = abs(fract((Q.x - 35.05) / .55 + .5) - .5) * .55; c = mix(vec3(.17, .105, .035), vec3(.060, .030, .016), step(.04, j)) * (.35 + day) * (1. + 2. * rim); }
+        if (side < 0.) c = (Q.x > 54.5 || Q.z > 36.5) ? sky * vec3(.52, .66, .56) : sky;
+        else if (Q.x > 34.5 && Q.x < 38. && Q.z > 14.5 && Q.z < 17.5) c = sky;
+        else if (Q.x < 33.6 && !(Q.x > 19.05 && Q.z < 9.85)) { c = vec3(.052, .048, .043) * (.65 + .7 * n2(Q.xz * .7)) * (.35 + day) * (1. + 2.6 * rim); float a = min(abs(Q.z - 11.6), abs(Q.z - 24.5)), b = (fract((Q.x - 1.1) / 3.) - .5) * 3.; c += vec3(1.7, 1.2, .62) * exp(-(a * a + b * b) * 55.) + vec3(.10, .072, .04) * exp(-(a * a + b * b) * 1.1); }
+        else { float j = abs(fract((Q.x - .1) / .46 + .5) - .5) * .46, b = abs(fract((Q.z + .85) / 1.795 + .5) - .5) * 1.795; c = mix(vec3(.17, .105, .035), vec3(.060, .030, .016), step(.04, j) * step(.05, b)) * (.35 + day) * (1. + 2. * rim); }
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-        float f = 1. - max(dot(n, V), 0.), F = clamp(.09 + 1.5 * f * f * f, 0., .97), e = smoothstep(0., .55, vE.x + (n2(vW.xz * 22.) - .5) * .35);
+        float f = 1. - max(dot(n, V), 0.), F = clamp(.08 + 1.35 * f * f * f, 0., .95), e = smoothstep(0., .55, vE.x + (n2(vW.xz * 22.) - .5) * .35);
         gl_FragColor = vec4(gl_FragColor.rgb * F * e, (1. - (1. - F) * vE.y) * e);
-      }` })); m.name = 'l5-water'; m.renderOrder = 2; m.matrixAutoUpdate = false; return m;
+      }` })); m.name = 'l5-water'; m.renderOrder = 4; m.matrixAutoUpdate = false; return m;
 }
 
 // ---- things only this floor has -----------------------------------------------------------------------------------------------------------
@@ -238,8 +240,8 @@ export default { id: 'l5', init(sim) {
 
       // ---- reshores ------------------------------------------------------------------------------------------------------------------------
       for (const [x, z] of posts) { if (hypot(x - MISSING[0], z - MISSING[1]) < .2) continue; k.prop('shore-post', x, 0, z, { inst: true, h: H, color: (round(x * 3 + z) % 7 < 2 ? '#d8a21a' : '#b8402c'), ry: round(k.rand() * 4) * PI / 2 }); }
-      k.prop('shore-post', 20.3, .075, 4.55, { h: H - .9, color: '#b8402c', rz: PI / 2, ry: .22, solid: false, rx: 0 }); k.collider(18.7, 0, 4.9, 3.3, .14, .16, { ry: .22 });
-      spray(k, 18.97, 5.44, 19.28, 5.44, .03, ORANGE); spray(k, 18.97, 5.76, 19.28, 5.76, .03, ORANGE); spray(k, 18.97, 5.44, 18.97, 5.76, .03, ORANGE); spray(k, 19.28, 5.44, 19.28, 5.76, .03, ORANGE); word(k, 'RS', 19.55, 5.6, .3, .2);
+      k.prop('shore-post', 17.95, .075, 4.45, { h: H - .9, color: '#b8402c', rz: PI / 2, ry: .22, solid: false, rx: 0 }); k.collider(16.35, 0, 4.8, 3.3, .14, .16, { ry: .22 });
+      { const [x, z] = MISSING, q = .16; for (const [a, b, c, d] of [[-q, -q, q, -q], [-q, q, q, q], [-q, -q, -q, q], [q, -q, q, q]]) spray(k, x + a, z + b, x + c, z + d, .03, ORANGE); word(k, 'RS', x + .42, z, .3, .2); }
       wall(k, 'concreteRaw', 0, 0, 0, .001, .001); // keeps the raw concrete batch alive when patches move
       posts.forEach(([x, z], i) => { if (i % 3 === 0 && x > 4 && x < 21 && (z === 9.9 || z === 26.1)) { spray(k, x - .13, z + .16, x + .13, z + .16, .025, ORANGE); spray(k, x + .16, z - .13, x + .16, z + .13, .025, ORANGE); } });
       for (const [x, z, ry] of [[11.25, 9.9, 0], [24.75, 9.9, 0], [5.72, 16.15, PI / 2], [14.25, 26.1, PI], [23.25, 26.1, PI]]) k.at(x, 0, z, ry, () => k.sign({ head: 'RESHORE', headBg: RED, headFg: '#fff', text: 'DO NOT MOVE\nLoad above is on this post', bg: '#fff', px: 420, headH: .34 }, 0, 1.72, .05, .3, .22));
@@ -284,7 +286,7 @@ export default { id: 'l5', init(sim) {
       for (const [c, w, num] of doors) { for (const s of [c - w / 2, c + w / 2]) spray(k, ...P(s, -.16), ...P(s, .16), .028, ORANGE); const q = P(c, o.side ?? .3); if (num) word(k, `DR ${num}\n${round(w * 1000)}`, q[0], q[1], .62, .24, { ry: o.ry || 0 }); }
       for (let s = o.from ?? 1.6; s < L - .4; s += 5.2) if (!doors.some(([c, w]) => abs(c - s) < w / 2 + .3)) { const q = P(s, o.side ?? .3); word(k, type, q[0], q[1], .3, .19, { ry: o.ry || 0, fg: o.first ? ORANGE : CHALK }); }
     };
-    // corridor walls first: north line, south line, ends (west of the pour strip only: nobody can walk a chalk line through the shoring)
+    // corridor walls first: north line, south line, ends (west of the joint only: nobody can snap a chalk line through the shoring)
     const N = [[9 - .55, 5102, 6], [15 + .55, 5103, 12], [21 - .55, 5104, 18], [27 + .55, 5105, 24]], dN = N.map(([x, n]) => [x - 6, 1.2, n]); run(6, 10.2, 33.4, 10.2, 'P3', dN, { side: .34, first: true });
     run(33.4, 25.8, 6, 25.8, 'P3', [[33.4 - 27.55, 1.2, 5117], [33.4 - 20.45, 1.2, 5118], [33.4 - 15.55, 1.2, 5119], [33.4 - 8.45, 1.2, 5120]].sort((a, b) => a[0] - b[0]), { side: .34, ry: PI, first: true });
     run(6, 25.8, 6, 10.2, 'P3', [[2.6, 1.2, 5122], [6.8, 1.2, 5123], [11.0, 1.2, 5124]], { side: .36, ry: PI / 2 });
@@ -293,7 +295,7 @@ export default { id: 'l5', init(sim) {
     // demising walls between patient rooms: single control line only, the full layout follows next week
     for (const x of [6, 12, 18, 24, 30]) { snap(k, x, .2, x, 10.1, .012); snap(k, x, 25.9, x, 35.8, .012); } for (const z of [11.7, 15.9, 20.1, 24.3]) snap(k, .2, z, 5.9, z, .012);
     // washroom corners: north rooms against the corridor wall
-    for (let i = 0; i < 5; i++) { const x0 = 6 + 6 * i, wx = i % 2 ? x0 : x0 + 3.5; if (i > 3) continue; snap(k, wx, 7.5, wx + 2.5, 7.5, .012); snap(k, i % 2 ? wx + 2.5 : wx, 7.5, i % 2 ? wx + 2.5 : wx, 10.1, .012); word(k, 'WC', wx + 1.25, 8.35, .5, .3, { fg: CHALK });
+    for (let i = 0; i < 4; i++) { const x0 = 6 + 6 * i, wx = i % 2 ? x0 : x0 + 3.5; snap(k, wx, 7.5, wx + 2.5, 7.5, .012); snap(k, i % 2 ? wx + 2.5 : wx, 7.5, i % 2 ? wx + 2.5 : wx, 10.1, .012); word(k, 'WC', wx + 1.25, 8.35, .5, .3, { fg: CHALK });
       for (const [a, b, col] of [[.5, 9.5, '#2f6fc4'], [1.05, 9.5, '#2f6fc4'], [1.9, 8.2, '#e0772a']]) { k.cyl('plastic', wx + a, 0, b, a > 1.5 ? .062 : .038, .11, { seg: 10, color: col, cast: false }); k.cyl('fabric', wx + a, .108, b, a > 1.5 ? .064 : .04, .008, { seg: 10, color: '#9aa0a4', cast: false }); } spray(k, wx + 1.9 - .16, 8.2, wx + 1.9 + .16, 8.2, .02, PINK); spray(k, wx + 1.9, 8.04, wx + 1.9, 8.36, .02, PINK); }
     // room numbers: big in marking paint, and a printed card taped to the nearest post
     const rooms = [[3, 5, 5101, 'PATIENT', 0], [9, 5.9, 5102, 'PATIENT', 0], [15, 6.4, 5103, 'PATIENT', 0], [21, 6.4, 5104, 'PATIENT', 0], [27, 6.0, 5105, 'PATIENT', 0], [27, 28.9, 5117, 'MOCK-UP', PI], [21.4, 27.3, 5118, 'PATIENT', PI], [12.2, 28.5, 5119, 'PATIENT', PI], [8.6, 28.9, 5120, 'PATIENT', PI], [3, 26.9, 5121, 'PATIENT', PI], [4.4, 22.4, 5122, 'PATIENT', PI / 2], [4.4, 18.3, 5123, 'PATIENT', PI / 2], [4.4, 13.9, 5124, 'PATIENT', PI / 2],
@@ -315,19 +317,21 @@ export default { id: 'l5', init(sim) {
   const c1 = { cast: false };
 
   // ================================================================================================================================================
-  // East half: the shoring for pour 14 is loaded with rebar and forms. The deck itself belongs to Level 6, this is what you see from below.
+  // Loaded shoring: the 13B bay in the north, and everything east of the joint under the Level 6 deck. Heads stop at the bearers.
   // ================================================================================================================================================
   function eastShoring(k) {
-    const holes = [[34.4, 14.4, 38.1, 17.6], [41.6, 14.4, 44.8, 21.6]]; k.slab('ply', [34.8, -.45, 54.4, 36.45], 4.19, .018, holes, { solid: false, color: '#a87450', cast: false });
-    for (let x = 35.05; x < 54.3; x += .55) { const cuts = holes.filter((q) => x > q[0] - .05 && x < q[2] + .05); let z = -.4; for (const q of cuts) { k.boxMM('lumber', x - .04, 4.0, z, x + .04, 4.17, q[1], { color: '#e6b850', cast: false, skip: '+y' }); z = q[3]; } k.boxMM('lumber', x - .04, 4.0, z, x + .04, 4.17, 36.4, { color: '#e6b850', cast: false, skip: '+y' }); }
-    // bulkhead along the strip and the bars that lap across it
-    k.boxMM('ply', 34.78, 4.15, -.45, 34.8, 4.55, 36.45, { color: '#b98a62', cast: false }); for (let z = -.2; z < 36.4; z += .4) { if (z > 27.3 && z < 28.5) continue; k.pipe('rebar', [33.55, 4.27, z], [34.8, 4.27, z], .008, { seg: 4 }); k.pipe('rebar', [33.55, 4.43, z + .06], [34.8, 4.43, z + .06], .008, { seg: 4 }); }
-    const frames = []; for (const z of [2.3, 6.3, 29.4, 33.4]) for (const x of [36.9, 40.6, 50.6]) frames.push([x, z, 0]); for (const z of [14.2, 18, 21.9]) frames.push([50.9, z, 0]); frames.push([43.9, 6.3, 0], [43.9, 29.4, 0]);
-    for (const [x, z, ry] of frames) k.prop('shore-frame', x, 0, z, { inst: true, len: 1.8, h: 4.0, ry });
-    for (const [x, z] of [[38.75, 4.3], [38.75, 8.2], [42.4, 4.3], [42.4, 8.2], [46.7, 4.3], [46.7, 8.2], [48.3, 13.2], [48.3, 16.2], [48.3, 19.4], [48.3, 22.6], [52.9, 16.1], [52.9, 20], [38.75, 27.6], [38.75, 31.4], [42.4, 27.6], [42.4, 31.4], [46.7, 27.6], [46.7, 31.4], [38.7, 13.2], [41.2, 13.2], [38.7, 18.6], [41.2, 18.6], [35.2, 10], [35.2, 26.1], [38.2, 10], [41, 10], [44, 10], [38.2, 26.1], [41, 26.1], [44, 26.1], [46.7, 34.6], [46.7, 1.4]]) k.prop('shore-post', x, 0, z, { inst: true, h: 4.0, color: '#d8a21a' });
-    for (const [x, z] of [[36, 9], [45, 9], [36, 27], [45, 27], [54, 9], [54, 18], [54, 27], [45, 18], [36, 18]]) { if (x === 54) continue; for (const s of [-1, 1]) { k.box('ply', x + s * 1.24, 4.04, z, .02, .15, 2.5, { color: '#a87450', cast: false }); k.box('ply', x, 4.04, z + s * 1.24, 2.5, .15, .02, { color: '#a87450', cast: false }); } } // drop panel sides
-    k.at(35.2, 0, 10, 0, () => { tag(k, 0, 1.5, .045, 'SHORING', 'Checked 5 Oct\nPour 14 east', { ry: 0 }); }); for (const [x, z, ry] of [[35.2, 26.1, PI], [48.3, 13.2, -PI / 2]]) k.at(x, 0, z, ry, () => tag(k, 0, 1.5, .045, 'SHORING', 'Checked 5 Oct\nPour 14 east'));
-    for (const [x, z, ry] of [[39.6, 9.92, 0], [43, 26.18, PI], [48.22, 17.8, -PI / 2]]) k.at(x, 0, z, ry, () => { k.prop('tape-run', 0, 0, 0, { len: ry === -PI / 2 ? 3.2 : 2.7, posts: false, text: 'LOADED SHORING   KEEP OUT', color: 'red', y: 1.05 }); k.sign({ head: 'LOADED SHORING', headBg: RED, headFg: '#fff', text: 'Level 6 deck, pour 14, Thu 8 Oct 05:00\nNo entry. No braces out.', bg: '#fff', px: 260 }, 0, 1.35, .05, .72, .42); });
+    // forms under pour 13B: plywood, joists north to south, bearers east to west (same system and heights as the Level 6 deck)
+    const [x0, z0, x1, z1] = YOUNG, drops = [[25.8, -1.2, 28.2, 1.2], [25.8, 7.8, 28.2, 10.2]], over = (a, b, hs) => { let s = [[a, b]]; for (const [p, q] of hs) s = s.flatMap(([c, d]) => (q <= c || p >= d ? [[c, d]] : [[c, p], [q, d]])); return s.filter(([c, d]) => d - c > .06); };
+    k.slab('ply', [x0, z0, x1, z1], H - .001, .018, drops, { solid: false, color: '#b08a62', cast: false }); for (let x = x0 + .12; x < x1; x += .46) for (const [a, b] of over(z0, z1, drops.filter((d) => x > d[0] - .05 && x < d[2] + .05).map((d) => [d[1], d[3]]))) k.boxMM('lumber', x - .04, HEAD + .2, a, x + .04, H - .018, b, { color: '#e3b04c', cast: false, skip: '+y' });
+    const B = [.4, 2.2, 4, 5.8, 7.6, 9.4]; for (const z of B) for (const [a, b] of over(x0, x1, drops.filter((d) => z > d[1] - .06 && z < d[3] + .06).map((d) => [d[0], d[2]]))) k.boxMM('lumber', a, HEAD, z - .05, b, HEAD + .2, z + .05, { color: '#d9a03c', cast: false });
+    // towers sit under two bearers each, single posts pick up the bearers in between
+    const T = [], P = []; for (const x of [20.6, 23.8, 30.4]) for (const z of [3.1, 6.7]) T.push([x, z]); for (const x of [20.4, 22.7, 25, 29, 31.2, 33.2]) for (const z of [.4, 9.4]) P.push([x, z]);
+    for (const z of [1.84, 5.43, 28.77, 32.36]) for (const x of [36.9, 40.6, 50.6]) T.push([x, z]); for (const z of [14.41, 18, 21.59]) T.push([50.9, z]); T.push([43.9, 5.43], [43.9, 28.77]);
+    for (const [x, z] of [[38.75, 4.535], [38.75, 8.125], [42.4, 2.74], [42.4, 8.125], [46.7, 4.535], [46.7, 8.125], [48.3, 13.51], [48.3, 15.31], [48.3, 18.9], [48.3, 22.49], [52.9, 15.31], [52.9, 20.69], [38.75, 27.87], [38.75, 31.46], [42.4, 26.08], [42.4, 31.46], [46.7, 27.87], [46.7, 31.46], [38.75, 13.0], [41.2, 13.51], [38.75, 18.9], [41.2, 18.9], [35.2, 9.92], [35.2, 26.08], [38.2, 9.92], [41, 9.92], [43.4, 9.92], [38.2, 26.08], [41, 26.08], [46.7, 35.05], [46.7, .945], [34, 6.33], [34, 2.74], [34, 31.46]]) P.push([x, z]);
+    for (const [x, z] of T) k.prop('shore-frame', x, 0, z, { inst: true, len: 1.8, h: HEAD, ry: PI / 2 }); for (const [x, z] of P) k.prop('shore-post', x, 0, z, { inst: true, h: HEAD, color: '#d8a21a' });
+    for (const [x, z, ry, t] of [[35.2, 9.92, 0, 'Checked 5 Oct\nPour 14 east'], [35.2, 26.08, PI, 'Checked 5 Oct\nPour 14 east'], [48.3, 13.51, -PI / 2, 'Checked 5 Oct\nPour 14 east'], [22.7, 9.4, 0, 'Pour 13B, 3 Oct\nStays until released'], [31.2, 9.4, 0, 'Pour 13B, 3 Oct\nStays until released']]) k.at(x, 0, z, ry, () => tag(k, 0, 1.5, .045, 'SHORING', t));
+    const keep = (x, z, ry, len, text) => k.at(x, 0, z, ry, () => { k.prop('tape-run', 0, 0, 0, { len, posts: false, text: 'LOADED SHORING   KEEP OUT', color: 'red', y: 1.05 }); if (text) k.sign({ head: 'LOADED SHORING', headBg: RED, headFg: '#fff', text, bg: '#fff', px: 260 }, 0, 1.35, .05, .72, .42); }), E = 'Level 6 deck, pour 14, Thu 8 Oct 05:00\nNo entry. No braces out.', G = 'Pour 13B above, placed Sat 3 Oct\nThree days old. Do not strip.';
+    keep(39.6, 9.96, 0, 2.7, E); keep(41.6, 26.04, PI, 1.6, E); keep(48.26, 17.1, -PI / 2, 3.5, E); keep(21.55, 9.44, 0, 2.2, G); keep(23.85, 9.44, 0, 2.2); keep(30.1, 9.44, 0, 2.1, G); keep(32.2, 9.44, 0, 1.9);
   }
 
   // ================================================================================================================================================
@@ -429,10 +433,10 @@ export default { id: 'l5', init(sim) {
   // Mechanical shaft riser crew, dowels, propane, standpipe
   // ================================================================================================================================================
   function shafts(k) {
-    const z = 15.35; for (const [x, r, top] of [[35.05, .084, 4.6], [35.5, .084, 1.15], [36.55, .057, 4.6], [36.95, .057, 1.25]]) { k.pipe('pipeBlack', [x, -.6, z], [x, top, z], r, { seg: 14, cast: true, caps: true }); if (top < 2) k.cyl('plastic', x, top, z, r + .006, .03, { seg: 12, color: '#e0301e', cast: false }); for (const s of [-1, 1]) k.box('paint', x, .1, z + s * (r + .008), .46, .06, .012, { color: '#c9a21c', cast: false }); for (const s of [-1, 1]) k.pipe('metal', [x + s * (r + .06), .13, z - r - .03], [x + s * (r + .06), .13, z + r + .03], .008, { seg: 6 }); k.sign({ text: x < 36 ? 'HWS 150' : 'CHWS 100', bg: '#fdfdfb', fg: '#111', px: 500, font: COND }, x, .85, z - r - .004, .13, .05, { ry: PI }); }
+    const z = 15.35; for (const [x, r, top] of [[35.05, .084, 3.3], [35.5, .084, 1.15], [36.55, .057, 3.35], [36.95, .057, 1.25]]) { k.pipe('pipeBlack', [x, -.6, z], [x, top, z], r, { seg: 14, cast: true, caps: true }); k.cyl('plastic', x, top, z, r + .006, .03, { seg: 12, color: '#e0301e', cast: false }); for (const s of [-1, 1]) k.box('paint', x, .1, z + s * (r + .008), .46, .06, .012, { color: '#c9a21c', cast: false }); for (const s of [-1, 1]) k.pipe('metal', [x + s * (r + .06), .13, z - r - .03], [x + s * (r + .06), .13, z + r + .03], .008, { seg: 6 }); k.sign({ text: x < 36 ? 'HWS 150' : 'CHWS 100', bg: '#fdfdfb', fg: '#111', px: 500, font: COND }, x, .85, z - r - .004, .13, .05, { ry: PI }); }
     for (const s of [-.17, .17]) { k.box('galv', 36.25, .02, z + s, 3.5, .08, .045, { cast: true }); }
     // next length hanging on the chain fall from a beam across the Level 6 opening
-    k.ibeam('steelGrey', [34.2, 4.32, z], [38.3, 4.32, z], .15, .2, { cast: true }); k.box('paint', 35.5, 3.9, z, .2, .26, .16, { color: '#e0a81c', cast: true }); k.pipe('metal', [35.5, 4.16, z], [35.5, 4.25, z], .012, { color: '#3a3f45' }); k.pipe('metal', [35.5, 3.45, z], [35.5, 3.9, z], .008, { color: '#8a9096' }); k.pipe('pipeBlack', [35.5, 1.28, z], [35.52, 3.3, z], .084, { seg: 14, caps: true, cast: true }); k.tube('fabric', [[35.5, 3.45, z], [35.4, 3.1, z + .05], [35.52, 2.9, z + .095], [35.62, 3.1, z + .05], [35.5, 3.45, z]], .012, { color: '#8a4fbf', bend: .1 }); for (const [dx, y] of [[.09, 1.1], [.13, .9]]) k.pipe('metal', [35.5 + dx, 3.9, z + .05], [35.5 + dx, y, z + .06], .006, { color: '#8a9096' });
+    for (const x of [34.3, 38.25]) k.prop('shore-post', x, 0, z, { inst: true, h: HEAD, color: '#d8a21a' }); k.ibeam('steelGrey', [34.15, HEAD + .1, z], [38.4, HEAD + .1, z], .15, .2, { cast: true }); k.pipe('metal', [35.5, 3.62, z], [35.5, HEAD, z], .012, { color: '#3a3f45' }); k.box('paint', 35.5, 3.4, z, .2, .26, .16, { color: '#e0a81c', cast: true }); k.pipe('metal', [35.5, 3.05, z], [35.5, 3.4, z], .008, { color: '#8a9096' }); k.pipe('pipeBlack', [35.5, 1.28, z], [35.52, 2.9, z], .084, { seg: 14, caps: true, cast: true }); k.tube('fabric', [[35.5, 3.05, z], [35.4, 2.75, z + .05], [35.52, 2.6, z + .095], [35.62, 2.75, z + .05], [35.5, 3.05, z]], .012, { color: '#8a4fbf', bend: .1 }); for (const [dx, y] of [[.09, 1.1], [.13, .9]]) k.pipe('metal', [35.5 + dx, 3.4, z + .05], [35.5 + dx, y, z + .06], .006, { color: '#8a9096' });
     tag(k, 38.04, .82, 15.7, 'LIFT PLAN', 'Riser length 2 of 6\n95 kg', { headBg: '#1f5fd6', ry: PI / 2, w: .2, h: .22, rz: 0 });
     k.prop('pipe-rack', 39.9, 0, 14.2, { len: 3, kind: 'black' }); k.prop('gang-box', 40.6, 0, 16.6, { ry: -PI / 2, label: 'NORTHFORK 11', color: '#1f5c9e', open: true });
     // dowels for the equipment curb
@@ -474,20 +478,20 @@ export default { id: 'l5', init(sim) {
     k.prop('stud-bundle', 24.4, 0, 23.22, { len: 3.66 }); k.prop('drywall-stack', 28.7, 0, 23.5, { n: 14, type: 'liner' }); k.sign({ head: 'PLUMBLINE', headBg: '#5a4a9c', headFg: '#fff', text: 'Shaft wall, Level 5\nStarts Thu 8 Oct at 5210', bg: '#fff', px: 300 }, 26.6, 1.35, 22.812, .56, .36);
     for (const [i, x] of [22.6, 25.0, 27.4, 29.8].entries()) { for (const s of [-.55, .55]) { k.pipe('galv', [x, 3.42, 12.3 + s], [x, H, 12.3 + s], .006, { seg: 5 }); k.cyl('galv', x, H - .02, 12.3 + s, .022, .02, { seg: 7, cast: false }); } k.box('galv', x, 3.4, 12.3, .041, .041, 1.3, { cast: true }); if (i !== 2) tag(k, x + .03, 3.28, 12.75, 'NM-11', `Supply duct\nHanger ${i + 1} of 14`, { headBg: '#1f5c9e', ry: -PI / 2, w: .16, h: .2 }); }
     // layout table and the surveyor's kit
-    k.prop('plan-table', 19.4, 0, 8.82, { ry: 0 }); k.prop('total-station', 17, 0, 11.7, { ry: PI / 2, h: 1.38 }); k.at(16.1, 0, 12.45, .5, () => { k.box('plastic', 0, 0, 0, .44, .36, .32, { color: '#e0a81c', cast: true }); k.box('plastic', 0, .34, 0, .46, .03, .34, { color: '#23272b', cast: false }); }); for (let i = 0; i < 4; i++) k.cyl('paint', 16.55 + i * .08, 0, 12.6 + (i % 2) * .06, .032, .2, { seg: 10, color: [PINK, ORANGE, PINK, '#2a5fd0'][i], cast: true });
+    k.prop('plan-table', 15.3, 0, 8.72, { ry: 0 }); k.prop('total-station', 17, 0, 11.7, { ry: PI / 2, h: 1.38 }); k.at(16.1, 0, 12.45, .5, () => { k.box('plastic', 0, 0, 0, .44, .36, .32, { color: '#e0a81c', cast: true }); k.box('plastic', 0, .34, 0, .46, .03, .34, { color: '#23272b', cast: false }); }); for (let i = 0; i < 4; i++) k.cyl('paint', 16.55 + i * .08, 0, 12.6 + (i % 2) * .06, .032, .2, { seg: 10, color: [PINK, ORANGE, PINK, '#2a5fd0'][i], cast: true });
     k.at(30.5, 0, 11.7, 0, () => { k.pipe('paint', [0, .0, 0], [0, 1.72, 0], .012, { seg: 7, color: '#f2f2ee', cast: true }); for (const y of [.3, .9, 1.5]) k.cyl('paint', 0, y, 0, .0135, .3, { seg: 7, color: '#d8241c', cast: false }); k.cyl('paint', 0, 1.72, 0, .045, .1, { seg: 10, color: '#e0a81c', cast: true }); k.cyl('glassDark', -.045, 1.77, 0, .03, .01, { rz: PI / 2, seg: 10, cast: false }); for (const a of [.6, 2.6]) k.pipe('paint', [0, 1.15, 0], [cos(a) * .42, .01, sin(a) * .42], .009, { seg: 6, color: '#2b2f33', cast: true }); k.sign({ text: 'PRISM SET\nDo not touch', bg: '#f7c600', fg: '#111', px: 420 }, -.02, 1.32, 0, .16, .11, { ry: -PI / 2 }); });
     // north rooms: soffit patching off a rolling scaffold, the electricians' first drop, track for the corridor walls
-    k.prop('rolling-scaffold', 8.9, 0, 4.52, { tag: 'green' }); stain(k, 8.8, 4.5, 1.7, 1.1, '#d3d0c8'); k.prop('bucket', 7.2, 0, 5.0, { color: '#6d7378' }); k.prop('gang-box', 2.25, 0, 8.75, { label: 'VOLTLINE 03', color: '#c46a1c' }); k.prop('cable-reel', 3.9, 0, 6.7, { ry: .5 }); k.prop('stud-bundle', 28.6, 0, 4.52, { len: 3.66, ry: .02 }); k.prop('work-light', 10.9, 0, 6.5, { on: true, ry: -2.5 });
+    k.prop('rolling-scaffold', 8.9, 0, 4.52, { tag: 'green' }); stain(k, 8.8, 4.5, 1.7, 1.1, '#d3d0c8'); k.prop('bucket', 7.2, 0, 5.0, { color: '#6d7378' }); k.prop('gang-box', 2.25, 0, 8.75, { label: 'VOLTLINE 03', color: '#c46a1c' }); k.prop('cable-reel', 3.9, 0, 6.7, { ry: .5 }); k.prop('work-light', 10.9, 0, 6.5, { on: true, ry: -2.5 });
     // dust and boot traffic along the corridors
     for (const [x, z, a, b] of [[11, 11.8, 4, .8], [26, 11.9, 4.5, .7], [12, 24.4, 4, .8], [7.4, 18, .8, 4], [46.7, 18, .8, 5], [17, 30, 1.2, 4], [24, 24.5, 5, .9], [15, 18, 2.6, 2]]) stain(k, x, z, a, b, '#c6bdab');
   }
 
   // ================================================================================================================================================
-  // Rain came in through the pour strip overnight
+  // Rain dripped in through the shaft opening and the construction joint overnight
   // ================================================================================================================================================
   function water(k) {
-    for (const [x, z, a, b] of [[35.9, 24.7, 2.2, .72], [34.32, 28.7, .5, 1.9], [34.28, 21.2, .42, 1.7], [38.3, 24.1, .75, .34], [34.3, 11.6, .5, 1.0], [34.2, 6.2, .45, 1.6], [34.25, 33.6, .45, 1.3]]) { stain(k, x, z, a * 1.25, b * 1.3, '#96928a'); wet.push([x, z, a, b]); }
-    k.prop('ladder', 34.37, 0, 27.9, { ry: PI / 2, h: 5.2, lean: .17, tied: false }); k.prop('bucket', 39.6, 0, 25.4, { color: '#f0c020' }); k.at(40.2, 0, 25.5, .8, () => { k.cyl('metal', 0, .1, 0, .2, .42, { seg: 16, color: '#c4c9cd', cast: true }); k.cyl('paint', 0, .52, 0, .21, .14, { r2: .16, seg: 16, color: '#1f5c9e', cast: true }); k.tube('rubber', [[.15, .4, .1], [.5, .1, .3], [.9, .03, -.1], [1.3, .03, -.3]], .022, { bend: .2, seg: 7 }); k.collider(0, 0, 0, .42, .66, .42); });
+    for (const [x, z, a, b] of [[35.9, 24.7, 2.2, .72], [34.32, 28.7, .5, 1.9], [34.28, 21.2, .42, 1.7], [38.3, 24.1, .75, .34], [34.3, 11.6, .5, 1.0], [33.9, 13.9, .5, .55]]) { stain(k, x, z, a * 1.25, b * 1.3, '#96928a'); wet.push([x, z, a, b]); }
+    k.prop('ladder', 31.5, 0, 27.95, { ry: 0, h: 4.05, lean: .2, tied: false }); k.prop('bucket', 39.6, 0, 25.4, { color: '#f0c020' }); k.at(40.2, 0, 25.5, .8, () => { k.cyl('metal', 0, .1, 0, .2, .42, { seg: 16, color: '#c4c9cd', cast: true }); k.cyl('paint', 0, .52, 0, .21, .14, { r2: .16, seg: 16, color: '#1f5c9e', cast: true }); k.tube('rubber', [[.15, .4, .1], [.5, .1, .3], [.9, .03, -.1], [1.3, .03, -.3]], .022, { bend: .2, seg: 7 }); k.collider(0, 0, 0, .42, .66, .42); });
     k.sign({ head: 'CAUTION', headBg: '#f7c600', headFg: '#111', text: 'Wet floor', bg: '#fff', px: 300 }, 33.2, .62, 24.75, .3, .34, { ry: -PI / 2, rx: -.16 }); k.box('plastic', 33.26, .0, 24.75, .02, .82, .32, { rz: .0, color: '#f7c600', cast: true });
   }
 
@@ -498,10 +502,10 @@ export default { id: 'l5', init(sim) {
     // RS-05 on the wall of stair A
     k.at(9.292, 0, 19.75, -PI / 2, () => { k.box('ply', 0, 1.0, .012, 1.9, 1.3, .02, { cast: false }); k.sign({ key: 'l5rs05', px: 380, custom(g, w, hh) {
       g.fillStyle = '#fbfaf5'; g.fillRect(0, 0, w, hh); const s = w * .74 / 56, X = (x) => w * .035 + (x + .5) * s, Z = (z) => hh * .1 + (z + .5) * s, T = (t, x, y, px, c = INK, a = 'left', wt = 700) => { g.font = `${wt} ${px}px ${COND}`; const m = g.measureText(t).width, room = w * .985 - x; if (a === 'left' && x > w * .7 && m > room) g.font = `${wt} ${px * room / m}px ${COND}`; g.fillStyle = c; g.textAlign = a; g.textBaseline = 'middle'; g.fillText(t, x, y); };
-      g.fillStyle = '#e9f1da'; for (const [a, b, c, d] of [[0, 10.2, 54, 12.9], [0, 23.1, 54, 25.8], [6, 10.2, 8.7, 25.8], [45.3, 10.2, 48, 25.8], [15.2, 25.8, 19, 36]]) g.fillRect(X(a), Z(b), (c - a) * s, (d - b) * s); g.fillStyle = '#f6dcd2'; g.fillRect(X(34.8), Z(-.5), 19.7 * s, 10.5 * s); g.fillRect(X(34.8), Z(26), 19.7 * s, 10.5 * s); g.fillRect(X(48), Z(10), 6.5 * s, 16 * s);
+      g.fillStyle = '#e9f1da'; for (const [a, b, c, d] of [[0, 10.2, 54, 12.9], [0, 23.1, 54, 25.8], [6, 10.2, 8.7, 25.8], [45.3, 10.2, 48, 25.8], [15.2, 25.8, 19, 36]]) g.fillRect(X(a), Z(b), (c - a) * s, (d - b) * s); g.fillStyle = '#f6dcd2'; g.fillRect(X(19.05), Z(-.5), 14.5 * s, 10.3 * s); g.fillRect(X(33.6), Z(-.5), 20.9 * s, 10.5 * s); g.fillRect(X(33.6), Z(26), 20.9 * s, 10.5 * s); g.fillRect(X(48), Z(10), 6.5 * s, 16 * s);
       g.strokeStyle = INK; g.lineWidth = 2; g.strokeRect(X(-.5), Z(-.5), 55 * s, 37 * s); g.lineWidth = 1.4; for (const [a, b, c, d] of [[21, 13.2, 33, 16.6], [21, 19.4, 33, 22.8], [9.3, 14.5, 12.3, 21.5], [41.7, 14.5, 44.7, 21.5], [34.5, 14.5, 38, 17.5]]) g.strokeRect(X(a), Z(b), (c - a) * s, (d - b) * s);
-      g.fillStyle = INK; for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) if (!(i === 3 && j === 2)) g.fillRect(X(i * 9) - 2.5, Z(j * 9) - 2.5, 5, 5); g.fillStyle = '#c8102e'; for (const [x, z] of posts) { g.beginPath(); g.arc(X(x), Z(z), 1.9, 0, 7); g.fill(); } g.setLineDash([6, 4]); g.strokeStyle = '#1f5fd6'; g.beginPath(); g.moveTo(X(34.2), Z(-.5)); g.lineTo(X(34.2), Z(36.5)); g.stroke(); g.setLineDash([]);
-      T('RESHORING PLAN, LEVEL 5', w * .035, hh * .045, hh * .055, INK, 'left', 800); T('SHORING STAYS, POUR 14', X(44.6), Z(4.6), hh * .03, '#b03a1c', 'center'); T('STAYS', X(44.6), Z(31), hh * .03, '#b03a1c', 'center'); const L = w * .79; T('RS-05', L, hh * .09, hh * .1, INK, 'left', 800);
+      g.fillStyle = INK; for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) if (!(i === 3 && j === 2)) g.fillRect(X(i * 9) - 2.5, Z(j * 9) - 2.5, 5, 5); g.fillStyle = '#c8102e'; for (const [x, z] of posts) { g.beginPath(); g.arc(X(x), Z(z), 1.9, 0, 7); g.fill(); } g.setLineDash([6, 4]); g.strokeStyle = '#1f5fd6'; g.beginPath(); g.moveTo(X(33.6), Z(-.5)); g.lineTo(X(33.6), Z(36.5)); g.stroke(); g.setLineDash([]);
+      T('RESHORING PLAN, LEVEL 5', w * .035, hh * .045, hh * .055, INK, 'left', 800); T('SHORING STAYS, POUR 14', X(44.6), Z(4.6), hh * .03, '#b03a1c', 'center'); T('STAYS', X(44.6), Z(31), hh * .03, '#b03a1c', 'center'); T('STAYS, POUR 13B', X(26.3), Z(4.6), hh * .03, '#b03a1c', 'center'); const L = w * .79; T('RS-05', L, hh * .09, hh * .1, INK, 'left', 800);
       [['Posts: ' + count, INK], ['Rooms 2250 x 2150', INK], ['Aisles 1500', INK], ['Snug, plumb, on paint', INK], ['Aisles stay open', '#3f7a1c'], ['', INK], ['Nothing comes out', RED], ['without a letter from', RED], ['Brightwater Structural', RED]].forEach(([q, c], i) => T(q, L, hh * (.22 + i * .062), hh * .046, c)); g.strokeStyle = INK; g.strokeRect(L - 4, hh * .8, w * .2, hh * .15); T('Sheet reviewed 2 Oct', L + 2, hh * .845, hh * .035); T('W. Bright', L + 6, hh * .905, hh * .05, '#1f5fd6'); g.font = `700 ${hh * .04}px ${HAND}`; g.fillStyle = '#c8102e'; g.fillText('walked Mon 16:30, all in', w * .4, hh * .965);
     } }, 0, 1.65, .024, 1.8, 1.2); });
     // break results: big board on timber legs, facing the hoist aisle
@@ -528,7 +532,7 @@ export default { id: 'l5', init(sim) {
     n('l5-strip-a', 'Rui Tavares', 'formwork', 10.4, 32.15, 0, 'hammer', 'Nails out, then stack. If it lands on the floor with the nails in, it finds a boot.', { low: true, look: { hat: '#1f8a4c', age: 50 } });
     n('l5-strip-b', 'Deepa Nair', 'formwork', 10.6, 27.2, -90, 'carry', 'We strip, we reshore, we fly it up. Six tables for pour 15 as soon as the crane is free of pour 14.', { path: [W(10.4, 0, 27.25), W(13.2, 0, 27.25)], pathSpeed: .8, pause: 2.5, look: { gender: 'f', hat: '#1f8a4c' } });
     n('l5-core', 'Jamal Carter', 'plumbing', 14.22, 18.42, 0, 'operate', 'Scan first, permit on the post, water on, vacuum on. The vacuum quit ten minutes ago, I know, I know.', { look: { hat: '#1f5fae', skin: 5 } });
-    n('l5-squeegee', 'Mirela Popa', 'labour', 38.9, 24.7, 90, 'sweep', 'All of that came in through the pour strip last night. Water, then dust, then water again. That is Level 5.', { look: { gender: 'f', hat: '#f2c500' } });
+    n('l5-squeegee', 'Mirela Popa', 'labour', 38.9, 24.7, 90, 'sweep', 'All of that dripped in through the joint and the shaft last night. Water, then dust, then water again. That is Level 5.', { look: { gender: 'f', hat: '#f2c500' } });
     n('l5-riser-a', 'Tom Sikora', 'pipefitting', 38.62, 15.0, 90, 'hammer', 'The riser clamp carries the pipe, not the hanger above. Both ears sit on steel or I do not let go of the chain.', { look: { hat: '#1f5fae', age: 38 } });
     n('l5-riser-b', 'Hana Suzuki', 'pipefitting', 35.7, 13.75, 180, 'signal', 'Hold it there. Down ten. Down five. Stop.', { look: { gender: 'f', hat: '#1f5fae' } });
     n('l5-shore', 'Vince Amato', 'formwork', 10, 10.85, -90, 'walk', 'I tap every post on the way past. A snug one rings. A loose one just clunks, and then I get the wrench.', { path: [W(9.8, 0, 10.85), W(21.8, 0, 10.85)], pause: 3, look: { hat: '#1f8a4c', age: 58 } });
@@ -541,14 +545,14 @@ export default { id: 'l5', init(sim) {
     const show = (title, kicker, body) => sim.ui.modal({ title, kicker, body });
     k.interact({ id: 'l5-rs05', at: W(9.2, 1.6, 19.75), r: 2.6, label: 'Read the reshoring plan', icon: 'doc', use: () => { learn('process-reshoring', 'trade-formwork'); show('RS-05, reshoring plan', 'Drawing on the wall of stair A', [
       p('When the forms come down, posts go straight back in. The new slab is strong enough to hold itself but not the next wet floor above it. The posts pass part of that load down to the floors below.'), p('Three things to check on every post: it stands on its paint mark, it is plumb, and it is snug without lifting the slab. A post that is too tight pushes the slab up and cracks it.'),
-      p('The aisles are wider than the rooms on purpose, so crews can walk and pull carts. The posts beside them are closer together to make up for it.'), p('East of the pour strip the original shoring has not moved. RFI-0404 keeps it there until Wes Bright releases it in writing, after the Level 6 cylinders break.')]); } });
+      p('The aisles are wider than the rooms on purpose, so crews can walk and pull carts. The posts beside them are closer together to make up for it.'), p('Two areas are red on the plan. Pour 13B was placed on Saturday, so its forms and shoring have not moved. East of the joint the shoring carries the deck for pour 14. RFI-0404 keeps both in place until Wes Bright releases them in writing, after the cylinders break.')]); } });
     k.interact({ id: 'l5-breaks', at: W(20.45, 1.35, 29.36), r: 2.6, label: 'Read the break results', icon: 'list', use: () => { learn('process-concrete-testing', 'trade-concrete'); show('Cylinder breaks', 'Test board, hoist aisle', [
       sim.ui.table([{ key: 0, label: 'Pour' }, { key: 1, label: 'Cast' }, { key: 2, label: '7 day', align: 'right' }, { key: 3, label: '28 day', align: 'right' }], BREAKS), p('Strength in MPa. The slab is specified at 35 MPa, measured at 28 days. The 7 day break is an early warning: a normal mix is at about 65 to 75 percent by then.'),
       p('Lab cylinders sit in a perfect bath. The slab sits in the wind. So to strip early, the crew breaks a second set that was cured beside the slab. For pour 13 that set gave 28.1 and 28.9 MPa on 4 October. The limit was 26.3, so Wes released it.'), p('If a 28 day break comes in low, nobody demolishes anything that day. Check the test first, then ask the engineer. Cores from the slab are the next step.')]); } });
     k.interact({ id: 'l5-curebox', at: W(20.1, .75, 31.75), r: 2.2, label: 'Check the cure box', icon: 'eye', use: () => { learn('process-concrete-testing'); show('Cure box, 19.4 C', 'Sets 6C-01 and 6C-02, Level 6 columns', 'Twelve cylinders, cast yesterday. They stay in this box for the first day or two, then travel to the lab in a padded rack.\n\nThe temperature matters more than people think. Too cold and the break reads low. Too hot and it reads high at 7 days and low at 28.\n\nThe log on the lid says 21 on Monday and 19 this morning. That is a good box. Now count the sets: 6C-03 is not in it.'); } });
     k.interact({ id: 'l5-core-permit', at: W(15.36, 1.4, 16.75), r: 2.4, label: 'Read the coring permit', icon: 'shield', use: () => { learn('process-coring', 'trade-plumbing'); show('Coring permit C-112', 'Medication room 5204, 127 mm core', [
       h('ul', null, ...['Slab scanned from the top, 5 October. Bars are marked on the floor: blue on top, red below.', 'Clear square between the bars is marked in green.', 'No conduit found. Level 4 is taped off below, with a person watching.', 'Approved by Brightwater Structural. More than 900 mm from any column.', 'Water and vacuum running the whole time. Plug catcher below.'].map((s) => h('li', null, s))), p('A scan takes twenty minutes. Hitting a bar takes a review by the engineer. Hitting a live conduit can kill the driller.'), p('Good permit. The vacuum, on the other hand, is not running.')]); } });
-    k.interact({ id: 'l5-points', at: W(19.4, 1.05, 9.15), r: 2.3, label: 'Look at the point list', icon: 'list', use: () => { learn('trade-survey', 'process-layout'); show('Layout, Level 5 west', 'Point list for Tuesday', [
+    k.interact({ id: 'l5-points', at: W(15.3, 1.05, 9.05), r: 2.3, label: 'Look at the point list', icon: 'list', use: () => { learn('trade-survey', 'process-layout'); show('Layout, Level 5 west', 'Point list for Tuesday', [
       sim.ui.table([{ key: 'p', label: 'Point' }, { key: 'w', label: 'What' }, { key: 'd', label: 'Error', align: 'right' }], [{ p: 'CP-5-03', w: 'Control, station', d: '0 mm' }, { p: 'CP-5-04', w: 'Control, back sight', d: '1 mm' }, { p: '5210-A', w: 'Shaft wall, corner', d: '2 mm' }, { p: 'P3-N1', w: 'Corridor wall, north', d: '1 mm' }, { p: 'DR 5104', w: 'Door centre', d: '2 mm' }]),
       p('Order matters. Shaft walls and the corridor walls go first because they run through every floor and the ducts and pipes are hung from them. Patient room walls follow.'), p('Blue chalk is the edge of the track. Orange paint is what you build: wall type, door number, stud marks. Pink belongs to survey control. If you scuff a line, do not guess it back. Tell Bea.')]); } });
     k.interact({ id: 'l5-sfrm', at: W(29.25, 1.05, 31.35), r: 2.3, label: 'Push the thickness gauge in', icon: 'wrench', use: () => { learn('trade-fireproofing'); show('Gauge reads 40 mm', 'Fireproofing mock-up, column', 'The tag asks for 38 mm on the column for a two hour rating. You take several readings around the section and average them. One good spot proves nothing.\n\nA mock-up settles three arguments early: how thick, how rough, and how it sticks to primed steel. Everybody signs one piece, then the rest of the building has to match it.\n\nTiming is the hard part. Clamps and hangers go on the steel first. If they come later, somebody scrapes the fireproofing off and it has to be patched.'); } });

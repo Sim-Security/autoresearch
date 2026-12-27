@@ -144,7 +144,7 @@ export const coordination = {
 };
 
 export const preinstall = {
-  id: 'preinstall', no: 'PIM-07 84', title: 'Before the first seal', short: 'Firestopping pre-install', brief: 'Firestopping starts on Level 3. Agree on the tested systems, the holes, the order and who checks, before any of it is covered.',
+  id: 'preinstall', no: 'PIM-07 84', title: 'Before the first seal', short: 'Pre-installation', brief: 'Firestopping starts on Level 3. Agree on the tested systems, the holes, the order and who checks, before any of it is covered.',
   roles: ['qaqc', 'field-coordinator', 'project-coordinator', 'superintendent'], mins: 8, topic: 'process-meeting-preinstall', set: 'floor', table: false, hats: true,
   when: 'Wednesday 7 October 2026, 09:00', start: 540, len: 45, where: 'Level 3, at the riser shaft wall', role: 'You run it, standing up, in front of the real wall.',
   cast: ['fire-ola', 'dry-tasha', 'elec-sunny', 'plumb-rosa', 'qc-lena'],

@@ -1,5 +1,6 @@
 // Sky, light and weather play-test. Checks the numbers other modules rely on, then takes one picture per situation.
 //   node tools/play.mjs tests/sky.play.mjs --size 844x390 --out /tmp/sky/shots --query "skip=1&fresh=1&q=medium&only=materials,structure,sky"
+// By default it takes the CORE pictures, which fit in one shared-browser slot. SKY_SHOTS=fog,wind,2100 picks others by part of their name.
 // Add any exterior or interior modules to --only to judge the light on the real site. Without an interior zone a small mock bay is built on Level 4.
 const SHOTS = [
   // name, clock, weather, feet or camera position, yaw, pitch, fly
@@ -10,9 +11,10 @@ const SHOTS = [
   ['rain-yard', '11:00', 'rain', [70, -.13, 66], 28, 2], ['rain-ground', '11:00', 'rain', [66, -.13, 60], 40, -24], ['rain-from-bay', '11:00', 'rain', [30, 13.52, 30.5], 180, -8], ['rain-l6', '11:00', 'rain', [14, 22.52, 20], -60, -6],
   ['snow-yard', '14:00', 'snow', [70, -.13, 66], 28, 2], ['snow-from-bay', '14:00', 'snow', [30, 13.52, 30.5], 200, -8], ['fog-yard', '08:00', 'fog', [70, -.13, 66], 28, 4], ['cloud-yard', '12:00', 'cloud', [70, -.13, 66], 28, 8], ['wind-l6', '14:00', 'wind', [14, 22.52, 20], -70, 6],
 ];
+const CORE = ['0700-yard', '1000-yard', '1300-yard', '1730-yard', 'dusk-tower', 'bay-1300', 'rain-yard', 'snow-yard'];
 export default async ({ sim, step, shot, log }) => {
   const ok = (name, c, v) => { log((c ? 'PASS ' : 'FAIL ') + name, JSON.stringify(v ?? '')); if (!c) throw new Error(name); };
-  const only = process.env.SKY_SHOTS?.split(',');
+  const only = process.env.SKY_SHOTS ? process.env.SKY_SHOTS.split(',') : CORE;
   await sim(() => { const S = window.__sim; S.ui?.hud?.visible?.(false); S.events = []; S.bus.on('weather:change', (e) => S.events.push(e.kind)); S.time.scale = 0; });
 
   // sun: rises in the east, south at midday at about 36 degrees, low in the west at closing time, gone by 18:30

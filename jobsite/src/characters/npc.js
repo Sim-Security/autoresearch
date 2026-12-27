@@ -94,7 +94,7 @@ export default {
 
     // ---- arrivals ------------------------------------------------------------------------------------------------------------------------
     function onSpawn(n) {
-      if (n.person) return n; const key = n.id || 'worker-' + (++auto); n.key = key; if (!n.id) n.id = key; all.set(key, n); const look = makeLook({ ...n, seed: n.seed ?? key }), r = rng('name' + key); n.look_ = look; n.auto = !n.name; if (!n.name) n.name = r.pick(look.woman ? WOMEN : MEN); n.first = String(n.name).split(' ')[0]; n.trade = n.trade || 'labour';
+      if (n.person) return n; let key = n.id || 'worker-' + (++auto); while (all.has(key)) key += '+'; n.key = key; if (!n.id) n.id = key; all.set(key, n); const look = makeLook({ ...n, seed: n.seed ?? key }), r = rng('name' + key); n.look_ = look; n.auto = !n.name; if (!n.name) n.name = r.pick(look.woman ? WOMEN : MEN); n.first = String(n.name).split(' ')[0]; n.trade = n.trade || 'labour';
       n.job = (n.role && (sim.cfg.ROLES[n.role]?.name || n.role)) || JOB[n.trade] || sim.cfg.TRADES[n.trade] || 'Worker'; n.company = n.company || COMPANY[n.trade] || 'Kestrel Vale Constructors';
       const p = n.person = new Person(look); n.anim = ANIMS.includes(n.anim) ? n.anim : 'idle'; n.yaw = n.yaw || 0; p.pos.copy(n.pos); n.heading = n.yaw * RAD + Math.PI; p.yaw = n.heading; n.seg = 0; n.avoid = 0; n.wait = 0; n.next = r() * .15; n.slow = 1; n.barkAt = 0; n.shown = false; n.lod = 2; n.lastY = n.pos.y; n.homeYaw = n.yaw; dress(n);
       sim.interact.add({ id: 'npc:' + key, at: () => a.set(p.pos.x, p.pos.y + (n.anim === 'kneel' || n.anim === 'sit' ? .95 : 1.35), p.pos.z), r: 2.5, label: 'Talk to ' + n.first, icon: 'chat', fov: .7, when: () => n.shown && !talk && !n.hidden, use: () => api.talk(key), zone: n.zone }); return n;
@@ -127,14 +127,14 @@ export default {
     const DOWN = new THREE.Vector3(0, -1, 0);
     function settle(n) { n.settled = true; if (n.anim === 'ladder' || n.floating) return; a.set(n.pos.x, n.pos.y + .6, n.pos.z); const g = sim.physics.ray(a, DOWN, 1.05, { groups: FLOOR_RAY }); if (g) { n.pos.y = g.point.y; n.person.pos.y = g.point.y; } }
 
-    // ---- solid bodies: a small pool of capsules follows whoever is close to the player ------------------------------------------------------------
+    // ---- solid bodies: a small pool of cylinders follows whoever is close to the player (a capsule sometimes holds on to the character controller) ------------------------------------------------------------
     const bodies = [], PARK = new THREE.Vector3(0, -200, 0); let bt = 0;
-    const body = () => { const k = sim.physics.kinematic(null, { pos: PARK, colliders: [{ capsule: [.23, .57] }], groups: BODY_GROUP, tag: 'npc', info: { tag: 'npc' } }); k.col = k.body.collider(0); k.at = new THREE.Vector3(); k.half = .57; bodies.push(k); return k; };
+    const body = () => { const k = sim.physics.kinematic(null, { pos: PARK, colliders: [{ cyl: [.24, .8] }], groups: BODY_GROUP, tag: 'npc', info: { tag: 'npc' } }); k.col = k.body.collider(0); k.at = new THREE.Vector3(); k.half = .8; bodies.push(k); return k; };
     function assign(dt) {
       bt -= dt; if (bt > 0) return; bt = .2; const pp = sim.player.pos; for (const k of bodies) if (k.n && (!k.n.shown || k.n.person.pos.distanceToSquared(pp) > 144)) { k.n.body = null; k.n = null; k.move(PARK); }
-      for (const n of vis) { if (n.body || n.solid === false) continue; const d = n.person.pos.distanceToSquared(pp); if (d > 100 || (d < .3 && Math.abs(n.person.pos.y - pp.y) < 1.5)) continue; let k = bodies.find((q) => !q.n) || (bodies.length < 20 ? body() : null); if (!k) break; const low = n.anim === 'kneel' || n.anim === 'sit', half = low ? .32 : .57; if (k.half !== half) { k.half = half; k.col.setHalfHeight(half); } k.n = n; n.body = k; sim.physics.meta.get(k.col.handle).npc = n.key; place(k); k.body.setTranslation(k.at, false); k.cur.p.copy(k.at); k.move(k.at); }
+      for (const n of vis) { if (n.body || n.solid === false) continue; const d = n.person.pos.distanceToSquared(pp); if (d > 100 || (d < .3 && Math.abs(n.person.pos.y - pp.y) < 1.5)) continue; let k = bodies.find((q) => !q.n) || (bodies.length < 20 ? body() : null); if (!k) break; const low = n.anim === 'kneel' || n.anim === 'sit', half = low ? .5 : .8; if (k.half !== half) { k.half = half; k.col.setHalfHeight(half); } k.n = n; n.body = k; sim.physics.meta.get(k.col.handle).npc = n.key; place(k); k.body.setTranslation(k.at, false); k.cur.p.copy(k.at); k.move(k.at); }
     }
-    const place = (k) => { const p = k.n.person; k.at.set(p.pos.x, p.pos.y + k.half + .24 + p.climb + (k.n.anim === 'ladder' ? .3 : 0), p.pos.z); };
+    const place = (k) => { const p = k.n.person; k.at.set(p.pos.x, p.pos.y + k.half + .04 + p.climb + (k.n.anim === 'ladder' ? .3 : 0), p.pos.z); };
 
     // ---- props carried in the hands -----------------------------------------------------------------------------------------------------------------
     const held = new Map(); function carryProp(n) { let q = held.get(n.prop); if (!q) { if (!sim.props.has(n.prop)) return; const pr = sim.props.proto(n.prop, {}); q = { n: 0, ms: pr.parts.map((part) => { const m = new THREE.InstancedMesh(part.geometry, part.material, 8); m.frustumCulled = false; m.castShadow = part.cast; m.receiveShadow = true; m.matrixAutoUpdate = false; crowd.root.add(m); return m; }) }; held.set(n.prop, q); } if (q.n >= 8) return; n.person.rooted(mat); for (const m of q.ms) { m.setMatrixAt(q.n, mat); m.instanceMatrix.needsUpdate = true; } q.n++; }
@@ -190,11 +190,12 @@ export default {
       stats: () => ({ people: list.length, drawn: crowd.used, lods: [0, 1, 2].map((l) => vis.filter((n) => n.lod === l && n.drawn).length), bodies: bodies.filter((k) => k.n).length }),
     };
     for (const n of list) onSpawn(n);
+    addEventListener('keydown', (e) => { if (talk && /^Digit[1-5]$/.test(e.code)) talk.pick(+e.code[5] - 1); });
 
     // ---- every frame ------------------------------------------------------------------------------------------------------------------------------------------
     this.fixed = () => { for (const k of bodies) if (k.n && (k.n.person.speed > .01 || k.n.climb)) { place(k); k.move(k.at); } };
     this.update = (dt) => {
-      tick++; if (sim.ui.openApp && !talk && !document.body.classList.contains('see-through')) return; if (talk) frameTalk(dt); else if (camBack > 0) { camBack = Math.max(0, camBack - dt / .3); const e = camBack * camBack * (3 - 2 * camBack); cam.position.lerp(keepP, e); cam.quaternion.slerp(keepQ, e); cam.updateMatrixWorld(); }
+      tick++; if (sim.ui.openApp && !talk && !document.body.classList.contains('see-through')) return; if (talk && sim.input.pressed('back')) talk.modal.close(null); if (talk) frameTalk(dt); else if (camBack > 0) { camBack = Math.max(0, camBack - dt / .3); const e = camBack * camBack * (3 - 2 * camBack); cam.position.lerp(keepP, e); cam.quaternion.slerp(keepQ, e); cam.updateMatrixWorld(); }
       const q = LODS[Q.qualityName] || LODS.medium, far = Q.quality.npcFar, pl = sim.player, walkMode = sim.input.mode === 'walk'; eye.copy(cam.position); vis.length = 0; frustum.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse.copy(cam.matrixWorld).invert()));
       for (const n of list) { // who can be seen at all?
         if (!n.person) onSpawn(n); const p = n.person; if (!n.path && !n.dest && (p.pos.x !== n.pos.x || p.pos.z !== n.pos.z || (n.settled && p.pos.y !== n.pos.y))) p.pos.copy(n.pos); n.d2 = p.pos.distanceToSquared(eye); n.shown = false; if (n.hidden || n.d2 > far * far * (Q.showAll ? 4 : 1)) continue; if (n.zoneOf === undefined || (tick + n.d2 | 0) % 97 === 0) n.zoneOf = n.zone ? sim.zones.get(n.zone) || null : sim.zones.at(p.pos); const z = n.zoneOf; if (z && z.bounds && !z.visible) continue; if (n.zone && !z && Math.abs(p.pos.y - eye.y) > 6 && n.d2 > 900) continue; n.shown = true; vis.push(n);

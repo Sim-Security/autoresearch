@@ -31,7 +31,7 @@ export function createPlayer(sim) {
       const sp = api.speed * (api.crouch ? .5 : sim.input.sprint ? 1.65 : 1); want.set(m.x * c - m.y * s, 0, -m.x * s - m.y * c).multiplyScalar(sp); const k = api.grounded ? 14 : 3; v.x += (want.x - v.x) * Math.min(1, k * dt); v.z += (want.z - v.z) * Math.min(1, k * dt);
       if (api.grounded && sim.input.pressed('jump') && !api.crouch) { v.y = 3.6; api.grounded = false; sim.bus.emit('player:jump'); } else v.y = api.grounded ? Math.max(v.y, -.5) - 9.81 * dt : v.y - 9.81 * dt; v.y = Math.max(v.y, -40);
       const d = { x: v.x * dt, y: v.y * dt, z: v.z * dt }; if (plat) carry(d);
-      let touching = false; cc.computeColliderMovement(col, d, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, GROUPS.player); const o = cc.computedMovement();
+      sim.physics.settle(); let touching = false; cc.computeColliderMovement(col, d, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, GROUPS.player); const o = cc.computedMovement();
       // The controller pushes dynamic bodies but never wakes sleeping ones, so settled props would feel bolted down.
       for (let i = 0, n = cc.numComputedCollisions(); i < n; i++) { const b = cc.computedCollision(i)?.collider?.parent(); if (!b || !b.isDynamic()) continue; if (b.isSleeping()) b.wakeUp(); touching = true; }
       // Lean on it: people push with their hands at chest height, about 300 N, which is what tips tall stacks and drums.

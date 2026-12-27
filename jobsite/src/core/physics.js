@@ -2,11 +2,11 @@
 import * as THREE from '../../vendor/three.js';
 import RAPIER from '../../vendor/rapier.js';
 // collision groups: membership << 16 | filter
-export const G = { STATIC: 1, DYNAMIC: 2, PLAYER: 4, MACHINE: 8, SENSOR: 16, NPC: 32, TERRAIN: 64 };
+export const G = { STATIC: 1, DYNAMIC: 2, PLAYER: 4, MACHINE: 8, SENSOR: 16, NPC: 32, TERRAIN: 64, TWIN: 128 };
 const ALL = 0xffff;
 const pack = (m, f) => ((m & 0xffff) << 16) | (f & 0xffff);
 export const GROUPS = {
-  static: pack(G.STATIC, ALL), terrain: pack(G.TERRAIN, ALL), dynamic: pack(G.DYNAMIC, ALL & ~G.SENSOR), player: pack(G.PLAYER, G.STATIC | G.DYNAMIC | G.MACHINE | G.TERRAIN),
+  static: pack(G.STATIC, ALL), terrain: pack(G.TERRAIN, ALL), dynamic: pack(G.DYNAMIC, ALL & ~G.SENSOR), player: pack(G.PLAYER, G.STATIC | G.DYNAMIC | G.MACHINE | G.TERRAIN | G.TWIN),
   machine: pack(G.MACHINE, ALL & ~G.SENSOR), npc: pack(G.NPC, G.DYNAMIC | G.PLAYER | G.MACHINE), ray: pack(ALL, G.STATIC | G.DYNAMIC | G.MACHINE | G.TERRAIN | G.NPC), dynamicRay: pack(ALL, G.DYNAMIC), solidRay: pack(ALL, G.STATIC | G.TERRAIN | G.MACHINE),
 };
 const _q = new THREE.Quaternion(), _v = new THREE.Vector3();
@@ -39,7 +39,11 @@ export async function createPhysics() {
     kinematic(obj, { pos, quat, colliders, tag, groups, platform = false, info = {} }) {
       const bd = RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x, pos.y, pos.z); if (quat) bd.setRotation(quat);
       const body = world.createRigidBody(bd); api._attach(body, colliders, { tag, groups: groups ?? GROUPS.machine, info: { ...info, kinematic: true } });
-      const k = { body, obj, platform, prev: { p: new THREE.Vector3().copy(pos), q: quat ? quat.clone() : new THREE.Quaternion() }, cur: { p: new THREE.Vector3().copy(pos), q: quat ? quat.clone() : new THREE.Quaternion() }, move(p, q) { k.next = k.next || { p: new THREE.Vector3(), q: new THREE.Quaternion() }; k.next.p.copy(p); if (q) k.next.q.copy(q); else k.next.q.copy(k.cur.q); body.setNextKinematicTranslation(k.next.p); body.setNextKinematicRotation(k.next.q); }, next: null };
+      // The character controller zeroes the player's movement when it touches a kinematic body, so the player never meets one: they collide with a fixed twin
+      // that is moved to the same place, while loose objects, people and rays keep meeting the real body.
+      const mine = colliders.map((c) => c.groups ?? groups ?? GROUPS.machine), meets = mine.map((g) => (g >>> 16) & (GROUPS.player & 0xffff) && g & G.PLAYER); let twin = null;
+      if (meets.some(Boolean)) { const fd = RAPIER.RigidBodyDesc.fixed().setTranslation(pos.x, pos.y, pos.z); if (quat) fd.setRotation(quat); twin = world.createRigidBody(fd); api._attach(twin, colliders.filter((_, i) => meets[i]).map((c) => ({ ...c, groups: pack(G.TWIN, G.PLAYER) })), { tag, info: { ...info, kinematic: true, twin: true } }); for (let i = 0; i < mine.length; i++) if (meets[i]) body.collider(i).setCollisionGroups(((mine[i] >>> 16) << 16) | (mine[i] & 0xffff & ~G.PLAYER)); }
+      const k = { body, obj, platform, prev: { p: new THREE.Vector3().copy(pos), q: quat ? quat.clone() : new THREE.Quaternion() }, cur: { p: new THREE.Vector3().copy(pos), q: quat ? quat.clone() : new THREE.Quaternion() }, move(p, q) { k.next = k.next || { p: new THREE.Vector3(), q: new THREE.Quaternion() }; k.next.p.copy(p); if (q) k.next.q.copy(q); else k.next.q.copy(k.cur.q); body.setNextKinematicTranslation(k.next.p); body.setNextKinematicRotation(k.next.q); if (twin) { twin.setTranslation(k.next.p, false); twin.setRotation(k.next.q, false); api.moved = true; } }, next: null, twin };
       body.userData = k; kin.add(k); return k;
     },
     _attach(body, colliders, { mass, tag, groups, info }) {
@@ -51,7 +55,7 @@ export async function createPhysics() {
         const col = world.createCollider(d, body); meta.set(col.handle, { tag, ...info });
       }
     },
-    removeBody(t) { const b = t.body || t; for (let i = 0; i < b.numColliders(); i++) meta.delete(b.collider(i).handle); world.removeRigidBody(b); const i = tracked.indexOf(t); if (i >= 0) tracked.splice(i, 1); kin.delete(t); },
+    removeBody(t) { const b = t.body || t; for (let i = 0; i < b.numColliders(); i++) meta.delete(b.collider(i).handle); world.removeRigidBody(b); if (t.twin) { for (let i = 0; i < t.twin.numColliders(); i++) meta.delete(t.twin.collider(i).handle); world.removeRigidBody(t.twin); t.twin = null; } const i = tracked.indexOf(t); if (i >= 0) tracked.splice(i, 1); kin.delete(t); },
     // Raycast. Returns null or {dist, point, normal, info, collider, body}
     ray(from, dir, max = 50, { groups = GROUPS.ray, exclude = null, excludeBody = null, solid = true } = {}) {
       const r = new RAPIER.Ray(from, dir); const h = world.castRayAndGetNormal(r, max, solid, undefined, groups, exclude, excludeBody); if (!h) return null;
@@ -59,6 +63,8 @@ export async function createPhysics() {
     },
     // is there a clear line between two points (ignores the last `slack` metres)?
     clear(a, b, slack = .35) { _v.subVectors(b, a); const d = _v.length(); if (d < slack + .05) return true; _v.divideScalar(d); return !api.ray(a, _v, d - slack, { groups: GROUPS.solidRay }); },
+    // call before a character sweep: scripted bodies moved this step, so their player-only twins must be where they are going
+    settle() { if (api.moved) { api.moved = false; world.propagateModifiedBodyPositionsToColliders(); } },
     // main step: calls fixed(dt) before each sub step
     step(dt, fixed) {
       acc = Math.min(acc + dt, 3 / 60); let n = 0;
@@ -66,7 +72,7 @@ export async function createPhysics() {
         fixed?.(1 / 60);
         world.step(); acc -= 1 / 60; n++; api.steps++;
         for (const t of tracked) { const asleep = t.body.isSleeping(); if (asleep && !t.awake) continue; t.awake = !asleep; t.prev.p.copy(t.cur.p); t.prev.q.copy(t.cur.q); const p = t.body.translation(), q = t.body.rotation(); t.cur.p.set(p.x, p.y, p.z); t.cur.q.set(q.x, q.y, q.z, q.w); t.dirty = 2; }
-        for (const k of kin) { k.prev.p.copy(k.cur.p); k.prev.q.copy(k.cur.q); if (k.next) { k.cur.p.copy(k.next.p); k.cur.q.copy(k.next.q); } }
+        for (const k of kin) { if (k.twin && k.twin.isEnabled() !== k.body.isEnabled()) k.twin.setEnabled(k.body.isEnabled()); k.prev.p.copy(k.cur.p); k.prev.q.copy(k.cur.q); if (k.next) { k.cur.p.copy(k.next.p); k.cur.q.copy(k.next.q); } }
       }
       const a = api.alpha = acc * 60;
       for (const t of tracked) { if (!t.dirty) continue; t.dirty--; if (t.obj) { t.obj.position.lerpVectors(t.prev.p, t.cur.p, a); t.obj.quaternion.slerpQuaternions(t.prev.q, t.cur.q, a); } t.onMove?.(t.prev, t.cur, a); }

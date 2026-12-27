@@ -1,12 +1,12 @@
 // Level 5: walk the main loop on foot from stair A to the hoist landing and back, and check that every deficiency can be seen from the floor.
-//   node tools/play.mjs tests/l5.play.mjs --query "skip=1&fresh=1&q=low&only=structure,materials,sky,terrain,facade,props-site,props-mep,props-interior,props-medical,npc,score,inspect,l5"
+//   node tools/play.mjs tests/l5.play.mjs --query "skip=1&fresh=1&q=low&only=structure,materials,sky,terrain,facade,props-site,props-mep,props-interior,props-medical,npc,score,inspect,l5,l6"
 export default async ({ sim, step, log }) => {
   let bad = 0; const ok = (name, c, v = '') => { log((c ? 'PASS ' : 'FAIL ') + name, typeof v === 'string' ? v : JSON.stringify(v)); if (!c) bad++; };
   const routes = {
     'stair A, north corridor, stair B': [[10.9, 15.4], [8, 15.4], [7.4, 11.4], [14.6, 10.9], [22, 10.9], [24.6, 12], [32.6, 12.4], [37, 11.6], [45.2, 12], [46.9, 15.4], [43.6, 15.4]],
     'stair B, east and south corridors, hoist landing': [[43.6, 15.4], [46.9, 15.4], [47.1, 21], [47, 24.6], [42, 23.6], [36.6, 23.8], [32.8, 25.4], [26.6, 25.2], [20, 24.6], [18.1, 26.4], [17.4, 31], [17.1, 35.4]],
     'hoist landing, stripping bay, west corridor, stair A': [[17.1, 35.4], [17.4, 27.6], [15.4, 24.8], [9.7, 24.2], [9.6, 28.2], [7.3, 30.2], [7, 28.4], [6.9, 24.6], [7.3, 19], [8, 15.4], [10.9, 15.4]],
-    'north rooms and the empty post': [[8, 13.6], [8.3, 11.4], [12.4, 8.8], [14.6, 6.6], [20.3, 6.7], [23.2, 4.6], [24.8, 8.6], [23.2, 11.4]],
+    'north rooms and the empty post': [[8, 13.6], [8.3, 11.4], [12.4, 8.8], [14.6, 6.6], [17.9, 6.6], [17.8, 3], [12.4, 2.4], [6.4, 6.7], [7.3, 11.4]],
     'elevator lobby to the shaft': [[20.2, 18], [22, 18], [32, 18], [33.8, 17.2], [33.8, 13.4], [38.4, 13.8]],
   };
   await sim(() => { window.__sim.falls = []; window.__sim.bus.on('player:fall', (f) => window.__sim.falls.push(f.height)); });

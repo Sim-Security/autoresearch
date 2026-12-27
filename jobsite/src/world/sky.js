@@ -330,6 +330,13 @@ const INDOOR = { hemi: .80, exposure: 1.02, sky: hex('#fdf5ec'), ground: hex('#a
 const DEFAULT_LIGHT = { exposure: 1.26, hemi: 1.02, sun: 1.1 };          // for a floor that does not set its own zone.light
 const COUNT = { low: 1400, medium: 2800, high: 4500 };
 const S = { trueSun: { x: 0, y: 1, z: 0 }, indoor: 0, indoorTo: 0, inside: .7, held: -99, snap: 3, lastMin: -1, envEl: 99, envKey: -1, envAt: 0, drift: [0, 0, 0, 0], fall: vec(), flicker: 1 };
+// The clear-sky colour for this hour with the weather's own colour laid over it, dimmed at night and tinted by the horizon
+const blend = { P: null, grey: 0, dim: 1, lift: 1, day: 1 };
+function skyColour(out, at, kindAt) {
+  const b = blend, top = Math.max(row[L.hor], row[L.hor + 1], row[L.hor + 2], .01), t = .75 + .25 * b.day;
+  for (let k = 0; k < 3; k++) tmpC[k] = 1 - Math.pow(1 - clamp(mix(row[at + k], b.P[kindAt + k] * b.dim * mix(row[L.hor + k] / top, 1, t), b.grey)), b.lift);
+  put(out, tmpC); return tmpC;
+}
 let sky, fall, halo, roof, env, u, fu, V = new THREE.Vector3();
 
 export default {
@@ -366,25 +373,24 @@ export default {
   update(dt, sim) {
     const w = sim.weather, { engine, scene, camera } = sim, P = w.params; w.step(dt); const minutes = ((sim.time.minutes % 1440) + 1440) % 1440; if (Math.abs(minutes - S.lastMin) > 4 || w.jumped) { S.snap = Math.max(S.snap, 1); w.jumped = false; S.envEl = 99; } S.lastMin = minutes;
     // where the sun is
-    sunAt(minutes, S.trueSun); const el = Math.asin(S.trueSun.y) / DEG; const day = smooth(-7, 8, el), night = 1 - smooth(-9, -2, el); Object.assign(sim.sky, { elevation: el, azimuth: (Math.atan2(S.trueSun.x, -S.trueSun.z) / DEG + 360) % 360, day, night, indoor: S.indoor });
+    sunAt(minutes, S.trueSun); const el = Math.asin(S.trueSun.y) / DEG; const day = smooth(-7, 8, el), night = 1 - smooth(-9, -2, el); const K = sim.sky; K.elevation = el; K.azimuth = (Math.atan2(S.trueSun.x, -S.trueSun.z) / DEG + 360) % 360; K.day = day; K.night = night; K.indoor = S.indoor;
     if (Math.abs(minutes - S.held) >= .75) { S.held = minutes;                   // the light moves in steps too small to notice, so shadow edges stay still in between
       if (el > -3.5) { const flat = Math.hypot(S.trueSun.x, S.trueSun.z) || 1, e = Math.max(LIGHT_MIN, el * DEG); engine.sunDir.set(S.trueSun.x / flat * Math.cos(e), Math.sin(e), S.trueSun.z / flat * Math.cos(e)); } else engine.sunDir.copy(MOON); }
     // clear-sky look for this elevation, then the weather's own colours over it
     let i = 0; while (i < LOOK.length - 2 && el > LOOK[i + 1][0]) i++; const a = LOOK[i], b = LOOK[i + 1], f = clamp((el - a[0]) / (b[0] - a[0])); for (let k = 0; k < row.length; k++) row[k] = mix(a[k], b[k], f);
     const grey = P[W.grey], dim = mix(.10, 1, day), lift = 1 + Math.max(0, S.indoor) * .22;                    // looking out from a dim room, outside is a touch overexposed
-    const col = (o, at, kindAt) => { for (let k = 0; k < 3; k++) tmpC[k] = 1 - Math.pow(1 - clamp(mix(row[at + k], P[kindAt + k] * dim * mix(row[L.hor + k] / Math.max(row[L.hor], row[L.hor + 1], row[L.hor + 2], .01), 1, .75 + .25 * day), grey)), lift); if (o) put(o, tmpC); return tmpC; };
-    col(u.uZen.value, L.zen, W.zen); col(u.uLit.value, L.lit, W.lit); col(u.uDark.value, L.dark, W.dark); const c = col(u.uHor.value, L.hor, W.hor); hor[0] = c[0]; hor[1] = c[1]; hor[2] = c[2]; scene.fog.color.setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace); if (scene.background?.isColor) scene.background.copy(scene.fog.color);
+    blend.P = P; blend.grey = grey; blend.dim = dim; blend.lift = lift; blend.day = day; skyColour(u.uZen.value, L.zen, W.zen); skyColour(u.uLit.value, L.lit, W.lit); skyColour(u.uDark.value, L.dark, W.dark); const c = skyColour(u.uHor.value, L.hor, W.hor); hor[0] = c[0]; hor[1] = c[1]; hor[2] = c[2]; scene.fog.color.setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace); if (scene.background?.isColor) scene.background.copy(scene.fog.color);
     const clearK = 1 - grey, low = el > -3.5 ? smooth(-3.4, 1, el) : smooth(-3.6, -7, el) * .9; for (let k = 0; k < 3; k++) tmpC[k] = row[L.glow + k] * clearK * lift; put(u.uGlow.value, tmpC); put(live.siteGlow, tmpC);
     const disc = smooth(-1.2, .3, el) * clearK * clearK; for (let k = 0; k < 3; k++) tmpC[k] = Math.pow(row[L.sun + k], 1 / 2.2); put(u.uSun.value, tmpC, disc); u.uNight.value.set(night * clearK, disc);
     // clouds drift with the wind; broken cloud shades the site now and then
-    const wx = w.vec.x * dt * .00042, wz = w.vec.z * dt * .00042, D = u.uDrift.value; D.x -= wx + dt * .0002; D.y -= wz; D.z -= wx * .3 + dt * .00012; D.w -= wz * .3; const cover = P[W.cover]; Object.assign(u.uCloud.value, { x: cover, y: P[W.soft], z: 1, w: P[W.cirrus] * mix(.5, 1, day) });
+    const wx = w.vec.x * dt * .00042, wz = w.vec.z * dt * .00042, D = u.uDrift.value; D.x -= wx + dt * .0002; D.y -= wz; D.z -= wx * .3 + dt * .00012; D.w -= wz * .3; const cover = P[W.cover]; const C = u.uCloud.value; C.x = cover; C.y = P[W.soft]; C.z = 1; C.w = P[W.cirrus] * mix(.5, 1, day);
     const pass = smooth(.35, .95, .5 + .5 * Math.sin(D.x * 210 + 1) * Math.sin(D.x * 93 + 2.2)), shade = 1 - pass * .5 * clamp((cover - .32) * 5) * clearK; S.flicker += (shade - S.flicker) * Math.min(1, dt * .8);
     // are we under a roof? five rays up, a few times a second
     if (engine.frame % 12 === 0 || S.snap > 0) S.indoorTo = overhead(sim); S.indoor += (S.indoorTo - S.indoor) * (S.snap > 0 ? 1 : Math.min(1, dt * 2)); const inK = S.indoor;
     // lights
     const sunI = row[L.sunI] * P[W.sun] * S.flicker * low, B = engine.base; B.sun = sunI * mix(1, 1.12, inK); const hOut = row[L.hemi] * P[W.hemi], hIn = INDOOR.hemi * mix(.80, 1, day); B.hemi = mix(hOut, hIn, inK); B.exposure = mix(row[L.expo] * mix(1, 1.06, grey * day), INDOOR.exposure * mix(1.12, 1, day), inK);
     engine.sun.color.setRGB(mix(row[L.sun], .9, grey * .6), mix(row[L.sun + 1], .95, grey * .6), mix(row[L.sun + 2], 1, grey * .6), THREE.SRGBColorSpace);
-    const hs = engine.hemi, cloudy = grey * day * .8; cOut.setRGB(mix(row[L.sky], .86, cloudy), mix(row[L.sky + 1], .90, cloudy), mix(row[L.sky + 2], .94, cloudy), THREE.SRGBColorSpace); cIn.setRGB(...INDOOR.sky, THREE.SRGBColorSpace).lerp(cOut, .28); hs.color.lerpColors(cOut, cIn, inK);
+    const hs = engine.hemi, cloudy = grey * day * .8; cOut.setRGB(mix(row[L.sky], .86, cloudy), mix(row[L.sky + 1], .90, cloudy), mix(row[L.sky + 2], .94, cloudy), THREE.SRGBColorSpace); cIn.setRGB(INDOOR.sky[0], INDOOR.sky[1], INDOOR.sky[2], THREE.SRGBColorSpace).lerp(cOut, .28); hs.color.lerpColors(cOut, cIn, inK);
     const warm = inK * .72;
     const snowy = w.snowCover * (1 - inK) * day; hs.groundColor.setRGB(mix(mix(row[L.ground], INDOOR.ground[0], warm), .85, snowy), mix(mix(row[L.ground + 1], INDOOR.ground[1], warm), .88, snowy), mix(mix(row[L.ground + 2], INDOOR.ground[2], warm), .92, snowy), THREE.SRGBColorSpace);
     hs.position.set(mix(engine.sunDir.x * .4, .24, inK), 1, mix(engine.sunDir.z * .4, .15, inK));                 // sky light leans a little to one side so the four walls of a room never read as one flat tone
@@ -419,7 +425,7 @@ function precipitation(sim, dt, day) {
 function halos(sim, night, inK) {
   const uH = halo.material.uniforms.uH.value; uH.x = clamp(night * .95 + inK * .30 + (1 - sim.sky.day) * .35); halo.visible = uH.x > .02 && sim.engine.fixtures.length > 0; if (!halo.visible) return; uH.z = Math.max(60, sim.scene.fog.far * .6);
   if (sim.engine.frame % 20 !== 3 && S.snap < 1) return; const g = halo.geometry, P = g.attributes.lamp, T = g.attributes.tint, c = sim.camera.position; let n = 0, over = false; const R2 = halo.userData.reach ** 2, outside = inK < .5;
-  for (const f of sim.engine.fixtures) { if (f.on === false) continue; const d = (f.x - c.x) ** 2 + (f.y - c.y) ** 2 + (f.z - c.z) ** 2; if (d > R2 || (!outside && Math.abs(f.y - c.y) > 5)) continue; if (n === 96) { over = true; break; } const k = clamp((f.intensity || 14) / 22, .35, 1.6); P.setXYZW(n, f.x, f.y, f.z, .32 + .42 * k); V.set(...lampColor(f.color)); T.setXYZ(n, V.x * k, V.y * k, V.z * k); n++; }
+  for (const f of sim.engine.fixtures) { if (f.on === false) continue; const d = (f.x - c.x) ** 2 + (f.y - c.y) ** 2 + (f.z - c.z) ** 2; if (d > R2 || (!outside && Math.abs(f.y - c.y) > 5)) continue; if (n === 96) { over = true; break; } const k = clamp((f.intensity || 14) / 22, .35, 1.6); P.setXYZW(n, f.x, f.y, f.z, .32 + .42 * k); V.fromArray(lampColor(f.color)); T.setXYZ(n, V.x * k, V.y * k, V.z * k); n++; }
   halo.userData.reach = clamp(halo.userData.reach * (over ? .82 : n < 60 ? 1.12 : 1), 14, 170); g.instanceCount = n; P.needsUpdate = T.needsUpdate = true;
 }
 const lampCache = new Map(); const lampColor = (c) => { let v = lampCache.get(c); if (!v) { const k = new THREE.Color(c); v = [k.r, k.g, k.b].map((x) => Math.pow(x, 1 / 2.2)); lampCache.set(c, v); } return v; };

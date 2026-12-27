@@ -242,7 +242,7 @@ g.rgb = mix(g.rgb, mix(vec3(.42, .2, .045), vec3(.5, .34, .06), t2.a) * (.5 + t0
 float lat = vTrk.x + (mac - .5) * .9, side = abs(abs(lat) - 1.); float rut = (1. - smoothstep(.2, .42, side)) * vTrk.z, tread = smoothstep(.1, .5, sin((vTrk.y + (side - .1) * sign(lat) * .8) * 23.)) * rut * (1. - smoothstep(6., 26., length(vViewPosition)));  g.rgb *= 1. - rut * .24 + tread * .2;
 float pool = vW1.z; gPud = smoothstep(.47, .54, pool + (.5 - g.a) * .3 + (mac - .5) * .7 + (uWet - .3) * .35) * step(.03, pool); gWet = clamp(smoothstep(.08, .5, pool) + rut * .35 + smoothstep(.55, .75, mac) * .35 * soil + uWet * .55 * (1. - .4 * a4.w * sum) - .1, 0., 1.);
 g.rgb *= mix(1., .58, gWet); g.rgb = mix(g.rgb, g.rgb * .5 + vec3(.05, .043, .032), gPud); float snow = clamp(uRain.y * 1.6 - g.a * .5 - mac * .4 - rut * .5, 0., 1.) * (1. - gPud); diffuseColor.rgb = mix(g.rgb, vec3(.8, .83, .87), snow); gWet *= 1. - snow;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.97, .5, gWet), .07, gPud);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gPud > .5 ? .07 : mix(.97, .64, gWet);')
       .replace('#include <normal_fragment_maps>', `
 vec3 upV = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz); normal = normalize(normal - ((viewMatrix * vec4(1., 0., 0., 0.)).xyz * gSlope.x + (viewMatrix * vec4(0., 0., 1., 0.)).xyz * gSlope.y));
 normal = normalize(mix(normal, upV, gPud));`)

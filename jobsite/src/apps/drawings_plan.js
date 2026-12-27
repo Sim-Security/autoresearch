@@ -1,4 +1,5 @@
 // The sheet list, title block, shared symbols, and the Level 3 and 4 floor model that every trade draws over.
+import { bedRooms, buildLevel3, bedFixtures, supportFixtures } from './drawings_l3.js';
 import { GRID, PLAN, COL } from '../config.js';
 import { Pen, INK, GREY, WHITE, BLUE, STUD, CONC, W, H, TB, A } from './drawings_pen.js';
 
@@ -76,33 +77,34 @@ export function mark(p, x, y, n, sheet, o = {}) { p.mm(x, y, (m) => { if (o.dir 
 export const TYPE_AT = { P1: [28, 16, 226, 104], P2: [28, 124, 226, 108], P3: [28, 236, 226, 108], P4: [28, 348, 226, 114], S1: [28, 466, 226, 112], head: [262, 16, 238, 278], base: [262, 300, 238, 278] };
 export function typeTag(p, x, y, t) { p.mm(x, y, (m) => m.poly([[0, -4], [4.6, 0], [0, 4], [-4.6, 0]], .25, { close: true, fill: WHITE, c: BLUE }).text(t, 0, 0, 2.6, { a: 'c', b: true, c: BLUE }).link(-6, -6, 12, 12, { sheet: 'A-501', rect: TYPE_AT[t] })); }
 
-// ---------------------------------------------------------------- the inpatient floor, shared by Levels 3 and 4
+// ---------------------------------------------------------------- the inpatient floors
 const T = { P1: .124, P2: .156, P3: .156, P4: .188, S1: .121, C3: .3, C2: .2 };
-// rooms are drafted in local axes: u along the corridor, v away from it
+// Level 4 rooms are drafted in local axes: u along the corridor, v away from it
 const roomAxes = [];
 export function patientRooms() {
-  if (roomAxes.length) return roomAxes; let n = 101; const add = (o) => roomAxes.push({ n: n++, ...o });
+  if (roomAxes.length) return roomAxes; let n = 102; const add = (o) => roomAxes.push({ n: n++, ...o }); // same numbers as the door signs: 4102 to 4110 north, 4111 to 4119 south
   add({ kind: 'corner', at: [0, 11.7], ux: 1, vz: -1, W: 6, D: 11.7, side: 'N' });
   for (let i = 0; i < 7; i++) { const flip = i % 2 === 0; add({ kind: 'std', at: [flip ? 12 + 6 * i : 6 + 6 * i, 10.2], ux: flip ? -1 : 1, vz: -1, W: 6, D: 10.2, side: 'N' }); }
   add({ kind: 'corner', at: [54, 11.7], ux: -1, vz: -1, W: 6, D: 11.7, side: 'N' });
-  for (let i = 0; i < 3; i++) add({ kind: 'end', at: [48, 11.7 + 4.2 * i], uz: 1, vx: 1, W: 4.2, D: 6, side: 'E' });
   add({ kind: 'corner', at: [54, 24.3], ux: -1, vz: 1, W: 6, D: 11.7, side: 'S' });
   for (let i = 6; i >= 0; i--) { const flip = i % 2 === 0; add({ kind: 'std', at: [flip ? 12 + 6 * i : 6 + 6 * i, 25.8], ux: flip ? -1 : 1, vz: 1, W: 6, D: 10.2, side: 'S', i }); }
   add({ kind: 'corner', at: [0, 24.3], ux: 1, vz: 1, W: 6, D: 11.7, side: 'S' });
   for (let i = 2; i >= 0; i--) add({ kind: 'end', at: [6, 11.7 + 4.2 * i], uz: 1, vx: -1, W: 4.2, D: 6, side: 'W' });
+  for (let i = 0; i < 3; i++) add({ kind: 'end', at: [48, 11.7 + 4.2 * i], uz: 1, vx: 1, W: 4.2, D: 6, side: 'E' });
   for (const r of roomAxes) r.p = (u, v) => r.uz ? [r.at[0] + r.vx * v, r.at[1] + r.uz * u] : [r.at[0] + r.ux * u, r.at[1] + r.vz * v];
   return roomAxes;
 }
 // walls: [x1, z1, x2, z2, type, [openings {at, w, side, hinge, id, kind}]]; `at` measured from the first point
 function floorModel(L, rev) {
   const walls = [], doors = [], rooms = [], w = (a, b, t, ops = []) => walls.push({ a, b, t, ops }); const N = (n) => L * 1000 + n; const v4 = L === 4 && rev >= 4;
+  if (L === 3) { buildLevel3(w, rooms, N); return finish({ L, rev, walls, doors, rooms, N, v4, beds: bedRooms }); }
   for (const r of patientRooms()) {
     const P = r.p, id = N(r.n), q = (u1, v1, u2, v2, t, ops) => w(P(u1, v1), P(u2, v2), t, ops);
     const door = (at, wd, o) => ({ at, w: wd, ...o });
     if (r.kind === 'std') { q(0, 0, 6, 0, 'P3', [door(3.55, 1.2, { hinge: 1, into: P(3.55, 1), id, entry: true })]); q(2.5, 0, 2.5, 2.7, 'P1', [door(1.75, .95, { hinge: 1, into: P(3.4, 1.75), id: id + 'A', wc: true })]); q(0, 2.7, 2.5, 2.7, 'P1'); }
     if (r.kind === 'end') { q(0, 0, 4.2, 0, 'P3', [door(3.2, 1.2, { hinge: 1, into: P(3.2, 1), id, entry: true })]); q(2.2, 0, 2.2, 2.2, 'P1', [door(1.35, .9, { hinge: 1, into: P(3.1, 1.35), id: id + 'A', wc: true })]); q(0, 2.2, 2.2, 2.2, 'P1'); }
     if (r.kind === 'corner') { q(4.2, 1.5, 6, 1.5, 'P3', [door(.9, 1.2, { hinge: 1, into: P(5.1, 2.5), id, entry: true })]); q(4.2, 0, 4.2, 1.5, 'P3'); q(2.5, 0, 2.5, 2.7, 'P1', [door(1.9, .95, { hinge: 1, into: P(3.4, 1.9), id: id + 'A', wc: true })]); q(0, 2.7, 2.5, 2.7, 'P1'); }
-    const [cx, cz] = r.kind === 'end' ? P(3.25, 3.9) : P(3.9, r.kind === 'std' ? 7.9 : 8.2); rooms.push({ n: id, name: v4 && r.n === 108 ? 'Isolation room' : 'Patient room', x: cx, z: cz, area: r.kind === 'end' ? 24.1 : r.kind === 'std' ? 59.6 : 65.2, r });
+    const [cx, cz] = r.kind === 'end' ? P(3.25, 3.9) : P(3.9, r.kind === 'std' ? 7.9 : 8.2); rooms.push({ n: id, name: v4 && r.n === 109 ? 'Isolation room' : 'Patient room', x: cx, z: cz, area: r.kind === 'end' ? 24.1 : r.kind === 'std' ? 59.6 : 65.2, r });
   }
   // demising walls run full height, corridor to curtain wall
   for (const x of [6, 12, 18, 24, 30, 36, 42, 48]) { w([x, 10.2], [x, -.2], 'P2'); w([x, 25.8], [x, 36.2], 'P2'); }
@@ -115,10 +117,13 @@ function floorModel(L, rev) {
   w([34.5, 12.9], [34.5, 23.1], 'P4', [D(7.3, 1.2, { hinge: 1, into: [33.5, 20.2], id: N(212) })]); w([34.5, 12.9], [41.7, 12.9], 'P1', [D(1.75, .95, { hinge: 1, into: [36.2, 13.7], id: N(209) }), D(5.4, .95, { hinge: 1, into: [39.9, 14], id: N(213) })]); w([38, 12.9], [38, 23.1], 'P4');
   w([34.5, 14.5], [38, 14.5], 'S1'); w([34.5, 17.5], [38, 17.5], 'S1'); w([34.5, 18.5], [38, 18.5], 'P4'); w([34.5, 21.5], [38, 21.5], 'P4'); w([34.5, 23.1], [41.7, 23.1], 'P1', [D(1.75, .95, { hinge: 1, into: [36.2, 22.2], id: N(214) }), D(5.4, 1.2, { hinge: 1, into: [39.9, 22], id: N(215) })]); w([38, 18.2], [41.7, 18.2], v4 ? 'P3' : 'P1');
   w([41.7, 12.9], [45.3, 12.9], 'P1', [D(1.4, .95, { hinge: 1, into: [43.1, 13.9], id: N(216) })]); w([45.3, 12.9], [45.3, 14.5], 'P1'); w([45.3, 21.5], [45.3, 23.1], 'P1'); w([41.7, 23.1], [45.3, 23.1], 'P1', [D(1.4, .95, { hinge: 1, into: [43.1, 22.1], id: N(217) })]); w([41.7, 12.9], [41.7, 14.5], 'P1'); w([41.7, 21.5], [41.7, 23.1], 'P1'); w([44.7, 14.5], [45.3, 14.5], 'P1'); w([44.7, 21.5], [45.3, 21.5], 'P1');
-  if (v4) w([45.5, 7.5], [42, 7.5], 'P3', [D(1.35, 1.2, { hinge: 1, into: [44.1, 6.4], id: N(108) + 'B' })]); // isolation room gains an anteroom
-  const R = (n, name, x, z, area) => rooms.push({ n: N(n), name, x, z, area }); R(201, 'Linen', 10.1, 13.6, 5.5); R(202, 'Equipment', 10, 22.5, 5.5); R(203, 'Care team station', 15.5, 14.9, 21.4); R(204, 'Medication', 13.85, 18.5, v4 ? 11.4 : 9.6); R(205, 'Clean utility', v4 ? 17.2 : 16.9, 18.95, v4 ? 8 : 9.8); R(206, 'Soiled utility', 13.8, 20.6, 10.4); R(207, 'Nourishment', 17, 20.6, 10.8); R(208, 'Elevator lobby', 27, 18, 33.6); R(209, 'Housekeeping', 37.1, 13.45, 5.2); R(210, 'Mech shaft', 36.25, 16.9, 10.5); R(211, 'Pipe chase', 36.25, 18, 3.3); R(212, 'Electrical', 36.25, 19.4, 10.2); R(213, 'Staff lounge', 39.8, 16.8, 18.9); R(214, 'Storage', 37.1, 22.5, 5.2); R(215, 'Equipment storage', 39.8, 20.4, 17.6); R(216, 'Comms', 44.3, 13.7, 5.1); R(217, 'Linen', 44.3, 22.5, 5.1);
-  for (const q of walls) { const dx = q.b[0] - q.a[0], dz = q.b[1] - q.a[1], len = Math.hypot(dx, dz), a = [dx / len, dz / len]; q.len = len; q.dir = a; q.ops.sort((m, n) => m.at - n.at); for (const o of q.ops) { o.c = [q.a[0] + a[0] * o.at, q.a[1] + a[1] * o.at]; o.dir = a; const nn = [-a[1], a[0]]; o.s = Math.sign((o.into[0] - o.c[0]) * nn[0] + (o.into[1] - o.c[1]) * nn[1]) || 1; o.nn = nn; doors.push(o); } }
-  return { L, rev, walls, doors, rooms, N, v4 };
+  if (v4) w([45.5, 7.5], [42, 7.5], 'P3', [D(1.35, 1.2, { hinge: 1, into: [44.1, 6.4], id: N(109) + 'B' })]); // isolation room gains an anteroom
+  const R = (n, name, x, z, area) => rooms.push({ n: N(n), name, x, z, area }); R(201, 'Linen', 10.1, 13.6, 5.5); R(202, 'Equipment', 10, 22.5, 5.5); R(203, 'Care team station', 15.5, 14.9, 21.4); R(204, 'Medication', 13.85, 18.5, v4 ? 11.4 : 9.6); R(205, 'Clean utility', v4 ? 17.2 : 16.9, 18.95, v4 ? 8 : 9.8); R(206, 'Soiled utility', 13.8, 20.6, 10.4); R(207, 'Nourishment', 17, 20.6, 10.8); R(208, 'Elevator lobby', 27, 18, 33.6); R(209, 'Housekeeping', 37.1, 13.45, 5.2); R(210, 'Mech shaft', 36.25, 16.9, 10.5); R(211, 'Pipe chase', 37.2, 18, 3.3); R(212, 'Electrical', 36.25, 19.4, 10.2); R(213, 'Staff lounge', 39.8, 16.8, 18.9); R(214, 'Storage', 37.1, 22.5, 5.2); R(215, 'Equipment storage', 39.8, 20.4, 17.6); R(216, 'Comms', 44.3, 13.7, 5.1); R(217, 'Linen', 44.3, 22.5, 5.1);
+  return finish({ L, rev, walls, doors, rooms, N, v4, beds: patientRooms() });
+}
+function finish(f) { // resolve every opening to a point, a direction and the side it swings to
+  for (const q of f.walls) { const dx = q.b[0] - q.a[0], dz = q.b[1] - q.a[1], len = Math.hypot(dx, dz), a = [dx / len, dz / len]; q.len = len; q.dir = a; q.ops.sort((m, n) => m.at - n.at); for (const o of q.ops) { o.c = [q.a[0] + a[0] * o.at, q.a[1] + a[1] * o.at]; o.dir = a; const nn = [-a[1], a[0]]; o.s = Math.sign((o.into[0] - o.c[0]) * nn[0] + (o.into[1] - o.c[1]) * nn[1]) || 1; o.nn = nn; f.doors.push(o); } }
+  return f;
 }
 const models = new Map(); export const floor = (L, rev) => { const k = L + '/' + (rev >= 4 ? 4 : 3); if (!models.has(k)) models.set(k, floorModel(L, rev)); return models.get(k); };
 
@@ -148,7 +153,7 @@ function patientFixtures(m, r, flip) { // bed, headwall, washroom, sink
 export function drawFloor(p, L, rev, o = {}) {
   const f = floor(L, rev);
   p.model((m) => {
-    if (o.fixtures !== false) { for (const r of patientRooms()) patientFixtures(m, r, f.v4 && r.n === 116); drawSupport(m, f); }
+    if (o.fixtures !== false) { if (L === 3) { f.beds.forEach((r) => bedFixtures(m, r)); supportFixtures(m); } else { for (const r of f.beds) patientFixtures(m, r, f.v4 && r.n === 114); drawSupport(m, f); } }
     drawWalls(m, f.walls); drawShell(m); for (const d of f.doors) drawDoor(m, d);
     if (o.rooms !== false) for (const r of f.rooms) { const small = r.area < 6; if (r.name === 'Pipe chase' || r.name === 'Mech shaft') { m.text(r.name, r.x, r.z, 1.9, { a: 'c', mask: true }); continue; } m.text(r.name, r.x, r.z - (small ? .16 : .22), small ? 1.9 : 2.5, { a: 'c', b: !small, mask: !!o.mask }); m.mm(r.x, r.z + (small ? .18 : .26), (q) => { const wd = small ? 8 : 10.5; q.rect(-wd / 2, -1.9, wd, 3.8, .2, { fill: WHITE }).text(String(r.n), 0, 0, small ? 1.9 : 2.5, { a: 'c', b: true }); if (o.areas && !small) q.text(r.area.toFixed(1) + ' m\u00b2', 0, 4.2, 2, { a: 'c' }); }); }
   });

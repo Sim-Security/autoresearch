@@ -71,7 +71,7 @@ export const kickoff = {
 
 export const difficult = {
   id: 'difficult', no: 'NOTE-19', title: 'Somebody cut my wall', short: 'De-escalation', brief: 'Tasha finished a wall on Friday. On Tuesday it has a hole in it. Calm it down, find out what happened, and fix it.',
-  roles: ['superintendent', 'field-coordinator', 'project-coordinator', 'project-manager'], mins: 7, topic: 'process-meeting-deescalation', set: 'floor', table: false, hats: true,
+  roles: ['superintendent', 'field-coordinator', 'project-coordinator', 'project-manager'], mins: 7, topic: 'process-meeting-deescalation', set: 'corridor', table: false, hats: true,
   when: 'Tuesday 6 October 2026, 11:20', start: 680, len: 60, where: 'Level 2, operating room corridor, beside door 2203', role: 'You were walking past. Now you are in it.',
   cast: ['dry-tasha', 'medgas-eli', 'me-coord-viktor'],
   want: { 'dry-tasha': 'Somebody to see what this costs her crew. An apology would help too.', 'medgas-eli': 'Not to be the bad guy. He was told to open it.', 'me-coord-viktor': 'An answer on the valve box, quietly.' },

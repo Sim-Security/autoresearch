@@ -212,7 +212,7 @@ export default {
       },
     };
     sim.ui.apps.register({ id: 'map', name: 'Site map', icon: 'map', group: 'site', order: 1, blurb: 'Where you are, what is where, and the way there', mount: mountMap });
-    sim.bus.on('zone:built', () => { if (api.open) api.stale = true; });
+    sim.bus.on('zone:built', () => { if (api.open) });
   },
   update(dt, sim) {
     const api = sim.map; if (sim.input.pressed('map') && !sim.ui.blocking && sim.input.mode !== 'none') sim.ui.apps.open('map');

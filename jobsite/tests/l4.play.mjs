@@ -14,7 +14,7 @@ export default async ({ sim, step, log }) => {
     S.l4grid = { G, NX, NZ, free, count: q.length, at: (x, z) => free[cell(x, z)] === 1 };
   });
   await step(10);
-  const z = await sim(() => { const Z = window.__sim.zones.get('l4'); return { built: Z.built, ...Z.stats, meshes: Z.detail.children.length, casting: Z.detail.children.filter((m) => m.castShadow).length, cells: window.__sim.l4grid.count, finds: window.__sim.inspect.list?.filter?.((d) => d.id.startsWith('l4-')).length }; }); ok('zone built within budget', z.built && z.tris <= 160000 && z.meshes <= 70, z);
+  const z = await sim(() => { const Z = window.__sim.zones.get('l4'); return { built: Z.built, ...Z.stats, meshes: Z.detail.children.length, casting: Z.detail.children.filter((m) => m.castShadow).length, cells: window.__sim.l4grid.count }; }); ok('zone built within budget', z.built && z.tris <= 160000 && z.meshes <= 70, z);
 
   // the way a visitor walks it: out of stair A, round the corridors, back through the elevator lobby
   const walk = (from, pts) => sim(([f, p]) => { const S = window.__sim; S.goto(f[0], 13.53, f[1], 0); S.step(6); return S.steer(p); }, [from, pts]);
@@ -27,7 +27,7 @@ export default async ({ sim, step, log }) => {
 
   // every find: a reachable standing spot within 8 m with a clear line to it
   const seen = await sim(() => {
-    const S = window.__sim, g = S.l4grid, V = S.THREE.Vector3, eye = new V(), at = new V(), out = []; const list = [...(S.inspect.list || [])].filter((d) => d.id.startsWith('l4-'));
+    const S = window.__sim, g = S.l4grid, V = S.THREE.Vector3, eye = new V(), at = new V(), out = []; const list = S.inspect.list((d) => d.id.startsWith('l4-'));
     for (const D of list) { at.set(...(D.at.toArray ? D.at.toArray() : D.at)); let best = null, n = 0; for (let i = 0; i < g.free.length; i++) { if (g.free[i] !== 1) continue; const x = (i % g.NX) * g.G, z = ((i / g.NX) | 0) * g.G; eye.set(x, 13.5 + 1.66, z); const r = eye.distanceTo(at); if (r > 8 || r < 1.2) continue; if (!S.physics.clear(eye, at, D.r)) continue; n++; const score = Math.abs(r - 3.4); if (!best || score < best.score) best = { score, x: +x.toFixed(2), z: +z.toFixed(2), r: +r.toFixed(2), yaw: Math.round(Math.atan2(-(at.x - x), -(at.z - z)) * 180 / Math.PI), pitch: Math.round(Math.atan2(at.y - eye.y, Math.hypot(at.x - x, at.z - z)) * 180 / Math.PI) }; } if (best) delete best.score; out.push({ id: D.id, spots: n, best }); }
     return out;
   });
@@ -36,11 +36,13 @@ export default async ({ sim, step, log }) => {
   // hands on: every interaction can be reached from the slab, and opens something with words in it
   const touch = await sim(() => {
     const S = window.__sim, g = S.l4grid, V = S.THREE.Vector3, eye = new V(), at = new V(), out = []; for (const id of ['l4-board', 'l4-totalstation', 'l4-gauge', 'l4-itp', 'l4-threader', 'l4-rack', 'l4-liftcard', 'l4-sleeves', 'l4-tablet']) {
-      const it = S.interact.list?.find?.((i) => i.id === id) || S.interact.get?.(id); if (!it) { out.push({ id, missing: true }); continue; } const p = typeof it.at === 'function' ? it.at() : it.at; at.set(...(p.toArray ? p.toArray() : p)); let n = 0; for (let i = 0; i < g.free.length; i++) if (g.free[i] === 1) { eye.set((i % g.NX) * g.G, 15.16, ((i / g.NX) | 0) * g.G); if (eye.distanceTo(at) < it.r && S.physics.clear(eye, at, .5)) n++; }
+      const it = S.interact.items.get(id); if (!it) { out.push({ id, missing: true }); continue; } const p = typeof it.at === 'function' ? it.at() : it.at; at.set(...(p.toArray ? p.toArray() : p)); let n = 0; for (let i = 0; i < g.free.length; i++) if (g.free[i] === 1) { eye.set((i % g.NX) * g.G, 15.16, ((i / g.NX) | 0) * g.G); if (eye.distanceTo(at) < it.r && S.physics.clear(eye, at, .5)) n++; }
       it.use(S); const m = document.querySelector('.modal .modal-body'), words = m ? m.textContent.length : 0; S.ui.closeTop(); document.querySelectorAll('.modal-wrap').forEach((e) => e.remove()); out.push({ id, spots: n, words });
     } return out;
   });
   for (const t of touch) ok('can be used: ' + t.id, !t.missing && t.spots > 0 && t.words > 60, t);
+  // people keep to the floor plan: no leg of a walking route may pass through anything solid
+  const walls = await sim(() => { const S = window.__sim, V = S.THREE.Vector3, out = []; for (const n of S.npc.list.filter((n) => n.path && n.at[1] > 13 && n.at[1] < 17.5)) n.path.forEach((p, i) => { const q = n.path[i + 1] || n.path[0], a = new V(p[0], 14.4, p[p.length - 1]), b = new V(q[0], 14.4, q[q.length - 1]), d = b.clone().sub(a), L = d.length(); if (L < .1) return; const h = S.physics.ray(a, d.divideScalar(L), L); if (h && !h.body?.isKinematic?.()) out.push([n.id, i, p, q]); }); return { walkers: S.npc.list.filter((n) => n.path && n.at[1] > 13 && n.at[1] < 17.5).map((n) => n.id), out }; }); ok('walking crew stay out of the walls', walls.walkers.includes('super-ray') && !walls.out.length, walls);
   const falls = await sim(() => window.__sim.falls); ok('nobody fell', falls.length === 0, falls);
   if (bad.length) throw new Error(bad.length + ' failed: ' + bad.join('; '));
 };
