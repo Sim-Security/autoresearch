@@ -88,3 +88,13 @@ DOM via `sim.ui.h(tag, attrs, ...children)`. Components: `ui.modal, ui.choice, u
 - `node tools/play.mjs tests/<name>.play.mjs --query "skip=1&fresh=1&q=low&only=..."` runs a scripted play-test; write one for anything interactive.
 - Pure logic gets `node --test tests/<name>.test.mjs`.
 - Software rendering is slow; judge speed by draw calls, triangles and JS time, not by fps here.
+
+
+## Phone memory (read before touching rendering, prints or textures)
+A phone closes the page without a word when it holds too much, so memory is a hard limit: `node tools/memory.mjs` must stay under 450 MB at every stop and must not climb on a second tour.
+- **Prints** (`core/signs.js`): a sign is a drawing instruction, painted the first time the camera meets its page and again whenever it returns, at a size that depends on distance. Draw callbacks must give the same picture every time and must not read anything that changes. Prints made while a zone is being built share that zone's pages. Never keep a canvas or a CanvasTexture per object.
+- **Geometry** (`core/kit.js`): vertex arrays are dropped once the graphics chip has them (`attribute.array` is null after the first frame). Set `kit.keep = true` before `finish()` / `group()` if you change vertices later.
+- **Data textures**: set `t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }` unless you update them.
+- **Title role screen**: at most three full-detail people.
+- **Start** (`ui/title.js`): every step out of the title runs on its own feet with a watchdog; a fault is logged and the game still opens.
+- **After a crash** (`core/guard.js`): a note in localStorage shows that the last visit ended badly; the next start uses the low setting and Settings shows where it happened. A lost graphics context reloads by itself.
