@@ -41,7 +41,7 @@ async function start() {
   progress(.9, 'Walking the site');
   const pq = params.get('pos')?.split(',').map(Number); const sp = cfg.SITE.spawn; if (pq) sim.player.teleport(pq[0], pq[1], pq[2], (Number(params.get('yaw')) || 0) * Math.PI / 180, (Number(params.get('pitch')) || 0) * Math.PI / 180); else sim.player.teleport(sp.x, cfg.GRADE + .1, sp.z, sp.yaw * Math.PI / 180);
   for (const z of sim.zones.list) if (z.lazy === false || z.exterior || !z.bounds) { sim.zones.ensure(z); await breathe(); }
-  sim.zones.update(0); progress(.97, 'Toolbox talk');
+  sim.physics.step(1 / 60, () => {}); sim.zones.update(0); progress(.97, 'Toolbox talk'); // one step so that rays find everything that was just built
   if (sim.modules.has('title') && !params.get('skip')) sim.bus.emit('boot:title'); else { sim.input.setMode('walk'); sim.bus.emit('boot:play'); }
   let last = performance.now(), held = 0;
   function tick(now, forced, quiet, drawDt) {

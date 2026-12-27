@@ -59,7 +59,7 @@ const CSS = `
 .dgm-ctl{border-top:1px solid var(--line);padding:6px 14px 10px;display:grid;gap:4px}
 .dgm [hidden]{display:none!important}
 .dgm-seg{display:flex;border:1.5px solid var(--ink);margin:6px 0 2px;background:var(--paper)}
-.dgm-seg button{flex:1 1 0;min-height:44px;padding:4px 4px;font-weight:600;font-size:15px;line-height:1.1;border-right:1px solid var(--ink)}.dgm-seg button:last-child{border-right:0}
+.dgm-seg button{flex:1 1 0;text-align:center!important;min-height:44px;padding:4px 4px;font-weight:600;font-size:15px;line-height:1.1;border-right:1px solid var(--ink)}.dgm-seg button:last-child{border-right:0}
 .dgm-seg button[aria-pressed=true]{background:var(--ink);color:#fff}
 .dgm-range label{display:flex;justify-content:space-between;gap:10px;font-size:15px;padding-top:4px}.dgm-range output{font-weight:700;white-space:nowrap}
 .dgm-range input{-webkit-appearance:none;appearance:none;display:block;width:100%;height:44px;margin:-4px 0 -6px;background:none;cursor:pointer;touch-action:pan-y}

@@ -6,7 +6,7 @@ import { buildHospital, buildBaselineProject, ELEMENT_GROUPS, LEVEL_CODES } from
 import { createStage, DAY0 } from './fourd_view.js';
 import { createTime, swatch } from './fourd_time.js';
 import { createLesson, TASKS, addKnowledge } from './fourd_lesson.js';
-import { WORK, LV_NAMES, LV_OF } from './fourd_model.js';
+import { LV_NAMES, LV_OF } from './fourd_model.js';
 import { css } from './fourd_css.js';
 const { max, min, floor, abs, round } = Math, clamp = (v, a, b) => max(a, min(b, v)), p6 = (iso) => formatDate(iso, 'dow').slice(4), plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const SHORT = { sitework: 'site work', excavation: 'digging', foundation: 'foundations', crane: 'tower crane', hoist: 'hoist removal', 'structure-slab': 'deck and rebar', 'structure-vertical': 'columns, core', reshore: 'strip, reshore', steel: 'steel', envelope: 'curtain wall', 'temp-enclosure': 'rain cover', roofing: 'roofing', 'link-bridge': 'link bridge', fireproofing: 'fireproofing', layout: 'layout', 'overhead-rough': 'overhead', framing: 'framing', 'inwall-rough': 'in-wall', board: 'drywall', ceilings: 'OR ceilings', finishes: 'finishes', equipment: 'devices', plant: 'plant', 'roof-plant': 'air handlers', elevator: 'elevators', inspection: 'inspection', startup: 'balancing', commissioning: 'testing', closeout: 'closeout' };
@@ -15,7 +15,7 @@ const TRADE_COL = { hvac: '#1c8a58', pipefitting: '#2f6fd0', plumbing: '#5a7f8f'
 const nick = (a) => { const l = a.codes.levels ? a.codes.levels[0].toUpperCase() + '-' + a.codes.level.slice(1) : a.codes.level, lv = l === 'roof' ? 'Roof' : l === 'wing' ? 'Wing' : l === 'pit' ? 'Parkade' : /^(site|all)$/.test(l) ? '' : l.toUpperCase(), ph = a.codes.phase; const w = /^EN-1/.test(a.id) ? 'air barrier' : ph === 'structure-slab' && a.codes.trade === 'concrete' ? 'concrete pour' : ph === 'structure-slab' && a.codes.trade === 'rebar' ? 'rebar' : SHORT[ph] || a.name; if (lv === 'Roof' && /^(roofing|air handlers)$/.test(w)) return w[0].toUpperCase() + w.slice(1); return (lv ? lv + ' ' : '') + (lv ? w : w[0].toUpperCase() + w.slice(1)); };
 let base = null; const extra = {}; // the approved plan is worked out once; the schedule app's file reader is loaded on the side
 
-function mount(root, { sim, params = {}, tools, bar }) {
+function mount(root, { sim, params = {}, tools }) {
   const ui = sim.ui, h = ui.h; if (!document.getElementById('css-fourd')) document.head.append(h('style', { id: 'css-fourd' }, css)); const still = () => !!sim.state.get('settings.reducedMotion'), store = () => sim.state.get('apps.fourd') || {}, keep = (o) => sim.state.set('apps.fourd', { ...store(), ...o });
   const cx = { sim, ui, T: 0, t0: 0, t1: 1, dd: 0, must: 0, marks: [], pins: [], playing: false, speed: 1, follow: null, followColor: INKC, sel: null, current: 'now', lesson: null, mode: 'now', glow: store().glow !== false, labels: store().labels !== false }; let gone = false, tween = null, lastDay = -1, lastPaint = 0, flagT = 0, painted = false;
   const official = () => { const p = buildHospital(); return { key: 'official', name: 'Riverbend, current update', p, run: schedule(p) }; }; base ||= (() => { const p = buildBaselineProject(); return { p, run: schedule(p) }; })();

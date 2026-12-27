@@ -52,7 +52,7 @@ function createService(sim) {
 }
 
 // ---------- the app ----------
-function mount(el, { sim, params = {}, close, bar }) {
+function mount(el, { sim, params = {}, close, bar, tools }) {
   const { ui, state } = sim, { h, icon } = ui, A = sim.academy, L = A.lib, head = bar?.querySelector('h1'), region = state.get('settings.region') || 'ca';
   let stack = [], page = null, watch = null; const tap = (n = 'ui-tap') => sim.audio.play(n);
   const sheet = (title, note, ...kids) => h('section', { class: 'ac-s' }, title && h('header', null, h('h2', null, title), note && h('span', null, note)), kids);
@@ -201,7 +201,9 @@ function mount(el, { sim, params = {}, close, bar }) {
 
   // ----- moving around
   const TOP = { topic: 'library', shelf: 'library', quiz: null, diagram: 'diagrams' }; let tab = 'today';
-  function put(node, top) { page = node; el.replaceChildren(nav(), node); if (top) el.scrollTop = 0; return node; }
+  // A phone on its side is only 390 px high, so the tabs move up into the title bar
+  const flat = matchMedia('(orientation:landscape) and (max-height:480px)'), place = () => { const n = nav(); el.querySelector(':scope>.ac-nav')?.remove(); tools.replaceChildren(); (flat.matches ? tools : el).prepend(n); }; flat.addEventListener('change', place);
+  function put(node, top) { page = node; el.replaceChildren(node); place(); if (top) el.scrollTop = 0; return node; }
   function nav() { return h('div', { class: 'ac-nav', role: 'tablist' }, NAV.map(([id, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(id === tab), data: { tab: id }, onClick: () => { tap(); if (stack.length === 1 && stack[0][0] === id) { el.scrollTop = 0; return; } stack = []; go(id); } }, t))); }
   function show(name, arg, y = 0) { watch?.disconnect(); watch = null; const k = name in TOP ? TOP[name] : name; if (k) tab = k; if (head) head.textContent = 'Academy'; const node = (PAGES[name] || PAGES.today)(arg); if (name !== 'quiz') put(node, true); if (y) el.scrollTop = y; }
   function go(name, arg) { if (stack.length) stack.at(-1)[2] = el.scrollTop; stack.push([name, arg, 0]); if (stack.length > 30) stack.splice(1, 1); show(name, arg); }
@@ -211,7 +213,7 @@ function mount(el, { sim, params = {}, close, bar }) {
   const kind = params.kind && SHELVES.some((s) => s.id === params.kind) ? params.kind : null;
   if (params.topic) { stack = [['library', undefined, 0]]; go('topic', params.topic); } else if (params.diagram) { stack = [['diagrams', undefined, 0]]; go('diagram', params.diagram); } else if (kind) { stack = [['library', undefined, 0]]; go('shelf', kind); } else if (params.search) go('library', params.search); else if (params.stage) go('story', params.stage); else go(NAV.some(([id]) => id === params.tab) ? params.tab : 'today');
   return {
-    go, swap, get at() { return stack.at(-1)?.slice(0, 2); }, unmount() { watch?.disconnect(); }, back() { if (stack.length > 1) { back(); return true; } if (stack[0]?.[0] !== 'today') { stack = [['today', undefined, 0]]; show('today'); return true; } return false; },
+    go, swap, get at() { return stack.at(-1)?.slice(0, 2); }, unmount() { flat.removeEventListener('change', place); watch?.disconnect(); }, back() { if (stack.length > 1) { back(); return true; } if (stack[0]?.[0] !== 'today') { stack = [['today', undefined, 0]]; show('today'); return true; } return false; },
     startTask(id) { if (id === 'story') { stack = [['today', undefined, 0]]; go('story', A.get('story', {}).done ? undefined : STAGES.find((s) => (A.get('story', {}).asks || {})[s.id] == null)?.id); } else if (id === 'word-sprint') { stack = [['today', undefined, 0]]; go('words'); } else { stack = []; go('today'); } },
   };
 }

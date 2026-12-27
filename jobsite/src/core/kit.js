@@ -139,7 +139,7 @@ export class Kit {
   ladder(x, y0, y1, z, ry = 0, o = {}) { if (o.visual !== false) this.sim.props.place(this, o.prop || 'ladder', x, y0, z, { ry, h: y1 - y0 + 1.0, ...o }); const p = this.world(x, y0, z); this.sim.player.addLadder({ x: p.x, z: p.z, y0: p.y, y1: p.y + (y1 - y0), ry, zone: this.zone }); return this; }
   // Light fixture: the engine assigns the few real point lights to the nearest fixtures.
   light(x, y, z, o = {}) { const p = this.world(x, y, z); this.sim.engine.addFixture({ x: p.x, y: p.y, z: p.z, color: o.color || '#ffe2b8', intensity: o.intensity ?? 14, range: o.range ?? 11, zone: this.zone, flicker: o.flicker }); return this; }
-  interact(def) { return this.sim.interact.add({ zone: this.zone, ...def }); }
+  interact(def) { if (def.zone === undefined) def.zone = this.zone; return this.sim.interact.add(def); } // the object itself is kept, so `get label()` stays live
   deficiency(def) { return this.sim.inspect.add({ zone: this.zone, ...def }); }
   npc(def) { return this.sim.npc.spawn({ zone: this.zone, ...def }); }
   // ---- output --------------------------------------------------------------

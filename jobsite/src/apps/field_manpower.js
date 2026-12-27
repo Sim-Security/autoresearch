@@ -37,8 +37,8 @@ const HUDDLE = [
     { t: 'Not without the answer. Stay in the south rooms. I will ask Jun to get Priya on the phone at 13:00 with your sketch, so Friday\u2019s answer is the right one.', s: 1, re: 'The call takes nine minutes. Friday\u2019s answer matches Ben\u2019s sketch.', why: 'He has knowledge the engineer needs. Use it to get a faster, better answer instead of a guess in the ceiling.', fx: { schedule: 2, team: 1 } },
     { t: 'Send the duct crew home until Friday.', s: .1, re: 'Six people x 2.5 days = 120 crew-hours gone, and the south rooms stop too.', why: 'Only the corridor is on hold. There are days of released branch duct in the south rooms.', fx: { schedule: -3 } }] },
 ];
-// where 201 people are today, by level
-const WHERE = [['Level 6', 66, 'Forms, rebar, pour set-up'], ['Level 5', 12, 'Strip and reshore'], ['Level 4', 32, 'Overhead rough-in'], ['Level 3', 40, 'Framing, in-wall, board'], ['Level 2', 18, 'Operating rooms'], ['Level 1', 14, 'Finishes'], ['Level B1', 11, 'Plant start-up'], ['Site and wing', 8, 'Steel, hoist, labour']];
+// where 214 people are today, by level: 201 in the trades and 13 of the site team and visitors
+const WHERE = [['Level 6', 66, 'Forms, rebar, pour set-up'], ['Level 5', 12, 'Strip and reshore'], ['Level 4', 32, 'Overhead rough-in'], ['Level 3', 40, 'Framing, in-wall, board'], ['Level 2', 18, 'Operating rooms'], ['Level 1', 14, 'Finishes'], ['Level B1', 11, 'Plant start-up'], ['Site and wing', 8, 'Steel, hoist, labour'], ['Trailers', 13, 'Site team, inspectors, visitors']];
 export default {
   id: 'manpower', no: 'FO-05', name: 'Manpower board', blurb: 'Who is where, and who is in whose way', icon: 'people',
   tasks: [{ id: 'trade-day', title: 'Unstack Levels 3 and 4', brief: 'Five crews in two spaces, one crew missing. Re-plan the morning by area, then run the huddle.', roles: ['superintendent', 'field-coordinator'] }],

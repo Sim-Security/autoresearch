@@ -81,12 +81,12 @@ export const CSS = `
 .academy-m .def{font-size:18px;line-height:1.45}.academy-m .also{color:var(--ink-2);margin-top:10px}
 
 @media (min-width:760px){
- .app-academy .ac{padding:18px 18px 44px}.app-academy .ac.two{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start;gap:18px}.app-academy .ac.two>.wide{grid-column:1/-1}
+ .app-academy .ac{padding:18px 18px 44px}.app-academy .ac.two{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start;gap:18px}.app-academy .ac.two>.wide{grid-column:1/-1}.app-academy .ac.two.finding{grid-template-columns:minmax(0,1fr)}
  .app-academy .ac-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.app-academy .ac-nav button{padding:0 14px}
  .app-academy .ac-act{grid-template-columns:repeat(3,1fr)}.app-academy .ac-act .btn:first-child:nth-last-child(odd){grid-column:auto}
 }
 @media (orientation:landscape) and (min-width:760px){
  .app-academy .ac-build{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);max-width:1240px;margin:0 auto;align-items:start}.app-academy .ac-art{border:2px solid var(--ink);margin:14px 0 14px 14px}.app-academy .ac-art svg{max-width:none}.app-academy .ac-stage{margin:0}
 }
-@media (orientation:landscape) and (max-height:480px){.app-academy .ac-nav{position:static}.app-academy .ac-nav button{min-height:44px}.app-academy .ac-art{top:0;margin:0;border-width:0 2px 0 0;height:calc(100vh - 54px);display:flex;flex-direction:column;justify-content:center}.app-academy .ac-art svg{flex:1;min-height:0}.app-academy .ac-hero h2{font-size:32px}}
+@media (orientation:landscape) and (max-height:480px){.app-tools .ac-nav{display:flex;margin:-4px 0}.app-tools .ac-nav button{min-height:52px;padding:0 13px;font-weight:600;color:var(--ink-2)}.app-tools .ac-nav button[aria-selected=true]{background:var(--hl);color:var(--ink);font-weight:700}.app-academy .ac.ac-build,.app-academy .ac-build{padding:0 16px 0 0}.app-academy .ac-art{top:0;margin:0;border-width:0 2px 0 0;height:calc(100vh - 54px);display:flex;flex-direction:column;justify-content:center}.app-academy .ac-art svg{flex:1;min-height:0}.app-academy .ac-hero h2{font-size:32px}}
 @media (min-width:1100px) and (min-height:600px){.app-academy .ac-stage>header h2{font-size:46px}.app-academy .ac-strip button{height:48px}}`;
