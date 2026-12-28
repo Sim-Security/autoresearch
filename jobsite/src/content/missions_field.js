@@ -18,6 +18,11 @@ function omar(sim) {
   Object.defineProperties(talk, { nodes: { get: () => talk().nodes }, start: { get: () => talk().start } }); sim.npc.addDialogue(id, talk);
   sim.bus.on('npc:dialogue-end', (e) => { if (e.dialogue === id && e.picks?.length && !signed()) sim.state.set('gate', { ...(sim.state.get('gate') || {}), signed: sim.time.day }); });
 }
+// A job that sends somebody to look for a thing makes it that role's business, so the camera's count and the job never disagree. Things arrive with their floor.
+function lookers(sim) {
+  const who = new Map(); for (const m of sim.missions.map.values()) for (const s of m.steps || []) if (s.type === 'inspect') for (const id of s.ids || []) who.set(id, (who.get(id) || new Set()).add(m.role));
+  for (const [id, roles] of who) { const d = sim.inspect.get(id), more = d?.roles?.length ? [...roles].filter((r) => !d.roles.includes(r)) : []; if (more.length) d.roles = [...d.roles, ...more]; }
+}
 // A step with "off" plays that version after the player has called the thing off.
 function callOffs(sim) {
   const off = () => !!sim.missions.impl?.active?.results?.some((r) => /^Cancel\./.test(r?.note || ''));
@@ -29,7 +34,7 @@ export default {
     registerLearning(sim.knowledge); document.head.append(sim.ui.h('style', { id: 'css-missions-field' }, '.ms-debrief .ms-say{white-space:pre-line}')); // debriefs are written in short paragraphs
     for (const [id, d] of Object.entries(TALKS)) sim.npc.addDialogue(id, d); omar(sim); callOffs(sim);
     for (const m of MISSIONS) sim.missions.add(m);
-    sim.bus.on('boot:ready', () => fillCast(sim)); // after every zone and characters/crew.js had their say
+    sim.bus.on('boot:ready', () => { fillCast(sim); lookers(sim); }); sim.bus.on('zone:built', () => lookers(sim)); // after every zone and characters/crew.js had their say
     // Ray and Grace also have a desk in the site office. Build the floor a step plays on before the runner looks for anybody, so it finds the one who is up there.
     const mine = new Set(MISSIONS.map((m) => m.id)); sim.bus.on('mission:step', ({ id, step }) => { const z = mine.has(id) && step?.zone && sim.zones.get(step.zone); if (z && !z.built) sim.zones.ensure(z); });
     stage = createStage(sim, MISSIONS); talks = keepTalk(sim, MISSIONS);

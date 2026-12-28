@@ -187,7 +187,7 @@ export default {
       const dx = v.x - p0.x, dz = v.z - p0.z, far = Math.hypot(dx, dz), rel = ((Math.atan2(dx, -dz) + sim.player.yaw) * RAD % 360 + 540) % 360 - 180, half = W / 2 - 9;
       m.style.display = ''; m.style.transform = `translateX(${Math.max(-half, Math.min(half, rel * PX)).toFixed(1)}px)`;
       // a thing at waist height or above gets its marker just over it, a person or a spot on the floor at head height
-      v.y += way ? 1.75 : eyes ? 0 : o.lift ?? (far > 25 ? 2.6 : o.type === 'use' ? Math.max(.4, 1.9 - Math.max(0, dy)) : 1.9); v.project(sim.camera); const on = v.z < 1 && Math.abs(v.x) < .94 && v.y > -.9 && v.y < .72 && (way ? far > 1 : far > (o.r ?? 2) && !tagged(o, far)); show(p.el, on);
+      v.y += way ? (way.y - p0.y > 1 ? .9 : 1.75) : eyes ? 0 : o.lift ?? (far > 25 ? 2.6 : o.type === 'use' ? Math.max(.4, 1.9 - Math.max(0, dy)) : 1.9); v.project(sim.camera); const on = v.z < 1 && Math.abs(v.x) < .94 && v.y > -.9 && v.y < .72 && (way ? far > 1 : far > (o.r ?? 2) && !tagged(o, far)); show(p.el, on);
       if (on) { const X = (v.x * .5 + .5) * sim.engine.width, dx = Math.round(Math.max(p.w / 2 + 8 - X, Math.min(0, sim.engine.width - p.w / 2 - 8 - X))); if (dx !== p.dx) { p.dx = dx; p.d.style.transform = `translateX(${dx}px)`; } p.el.style.transform = `translate3d(${X.toFixed(1)}px,${((.5 - v.y * .5) * sim.engine.height).toFixed(1)}px,0)`; const t = eyes ? 'Look here' : way ? way.label || 'This way, ' + dist(m.far) : Math.abs(dy) > 3 ? (dy > 0 ? 'Up to ' : 'Down to ') + m.lv : dist(far); if (t !== p.last) { p.last = t; p.d.textContent = t; p.w = p.d.offsetWidth; } } return rel;
     }
     // Close to a person the name tag says who it is, and the marker would lie on top of it
